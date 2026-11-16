@@ -35,7 +35,7 @@ No design/model decisions block this version. Only publishing remains unapproved
 - Annual effective-rate taxes may differ from quarterly workbook taxes. No automatic loss tax benefit. No cash-flow/financing/covenant forecast.
 - Scenarios persist only within one browser/origin; use JSON backups to move or protect them. Maximum 50 cases.
 - QA used the available in-app browser, not multiple browser engines or assistive-technology certification. Source AI boards have different aspect ratios and no authoritative CSS dimensions; design comparisons are structural/content-region comparisons, not pixel-perfect claims.
-- Tin Can relay was unreachable earlier in this session. Project status handoff should be retried on recovery; this does not block local build.
+- Tin Can relay recovered for the final milestone handoff. Cornbot confirmed routing a concise status update to Noah (Notion Organizer); no direct Notion writes were made.
 
 ## References
 
@@ -48,4 +48,4 @@ No design/model decisions block this version. Only publishing remains unapproved
 
 ## Linked PRs and commits
 
-No PR or remote commits. Prior local commits: `1d5a67d` approved scope; `f847e1d` expanded design previews. This session's implementation is committed as `feat: build guided Neuronetics scenario calculator with historical references`.
+No PR or remote commits. Prior local commits: `1d5a67d` approved scope; `f847e1d` expanded design previews. Implementation commit: `c0f8639` — `feat: build guided Neuronetics scenario calculator with historical references`.
