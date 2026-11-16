@@ -1,0 +1,186 @@
+{
+  "history": {
+    "ns": {
+      "revenue": 62.18,
+      "cogs": 16.464,
+      "sga": 36.12,
+      "rd": 6.353
+    },
+    "gb": {
+      "revenue": 86.977,
+      "cogs": 60.385,
+      "sga": 29.528,
+      "rd": 0.231
+    },
+    "corporate": 31.512,
+    "interest": 8.415,
+    "debtLoss": 0,
+    "other": 0.716,
+    "tax": 0,
+    "nci": -0.137,
+    "basic": 65.951,
+    "diluted": 65.951,
+    "adjustment": 0.0,
+    "taxMode": "dollars",
+    "taxRate": 5
+  },
+  "prior": {
+    "ns": {
+      "revenue": 70.445,
+      "cogs": 17.516,
+      "sga": 44.777,
+      "rd": 12.758
+    },
+    "gb": {
+      "revenue": 4.445,
+      "cogs": 3.213,
+      "sga": 0.854,
+      "rd": 0.013
+    },
+    "corporate": 30.322
+  },
+  "base": {
+    "ns": {
+      "revenue": 62.57755,
+      "cogs": 14.1972765,
+      "sga": 27.623,
+      "rd": 4.935
+    },
+    "gb": {
+      "revenue": 101.3108848,
+      "cogs": 65.623803,
+      "sga": 29.021,
+      "rd": 0.266
+    },
+    "corporate": 31.187,
+    "interest": 8.675277778,
+    "debtLoss": 0.539,
+    "other": 1.229,
+    "tax": 0,
+    "nci": 0.239083272,
+    "basic": 76.78663455,
+    "diluted": 76.78663455,
+    "adjustment": 0,
+    "taxMode": "dollars",
+    "taxRate": 5
+  },
+  "forecast": {
+    "2027": {
+      "ns": {
+        "revenueGrowth": 12.180806055845906,
+        "costGrowth": 11.25373236197802,
+        "margin": 77.5,
+        "sgaGrowth": 1.3648046917423828,
+        "rdGrowth": 1.317122593718345
+      },
+      "gb": {
+        "revenueGrowth": 7.589623972961301,
+        "costGrowth": 3.5508411482949143,
+        "margin": 37.656880733944966,
+        "sgaGrowth": 3.37341924813066,
+        "rdGrowth": -9.774436090225569
+      },
+      "interest": 8.498819444,
+      "debtLoss": 0,
+      "other": 0,
+      "tax": 0.1249861111,
+      "nci": 0.43224,
+      "basic": 97.23070826,
+      "diluted": 97.23070826,
+      "adjustment": 0.0,
+      "taxMode": "dollars",
+      "taxRate": 5,
+      "corporateGrowth": 1.6449161509603405
+    },
+    "2028": {
+      "ns": {
+        "revenueGrowth": -1.7211554558404618,
+        "costGrowth": 0.46281886672998596,
+        "margin": 77.00000000014494,
+        "sgaGrowth": -8.571428571428562,
+        "rdGrowth": 0.0
+      },
+      "gb": {
+        "revenueGrowth": 20.115136788990817,
+        "costGrowth": 20.417395488124335,
+        "margin": 37.50000000572845,
+        "sgaGrowth": -6.666666666666665,
+        "rdGrowth": 0.0
+      },
+      "interest": 8.519583333,
+      "debtLoss": 0,
+      "other": 0,
+      "tax": 0.4192473124,
+      "nci": 0.8342824864,
+      "basic": 98.22967712,
+      "diluted": 102.3594069,
+      "adjustment": 0.0,
+      "taxMode": "dollars",
+      "taxRate": 5,
+      "corporateGrowth": -7.886435331230279
+    }
+  },
+  "nineMonths": {
+    "ns": {
+      "revenue": 43.372,
+      "cogs": 9.78,
+      "sga": 20.622999999999998,
+      "rd": 3.6849999999999996
+    },
+    "gb": {
+      "revenue": 74.612,
+      "cogs": 48.937,
+      "sga": 22.021,
+      "rd": 0.206
+    },
+    "corporate": 22.686999999999998,
+    "interest": 6.535,
+    "debtLoss": 0.539,
+    "other": 1.2289999999999999,
+    "tax": 0,
+    "nci": 0.12100000000000001,
+    "adjustment": 0
+  },
+  "valuation": {
+    "year": 2028,
+    "metric": "pe",
+    "multiple": 20,
+    "mode": "today",
+    "asOf": "2026-11-16",
+    "targetDate": "2028-12-31",
+    "discount": 12,
+    "shareBasis": "fullyDiluted",
+    "quote": null,
+    "quoteDate": "",
+    "current": {
+      "date": "2026-09-30",
+      "cash": 22.106,
+      "debt": 65,
+      "nci": 3.695,
+      "preferred": 0,
+      "basic": 77.728311,
+      "fullyDiluted": 84.729311,
+      "basis": "Reported Sep 30 cash/debt; Oct 28 issued shares. Fully diluted = issued + warrants + options + RSUs, before exercise proceeds. November offering is not included; update this dated baseline before treating it as today\u2019s capital structure."
+    },
+    "target": {
+      "date": "2028-12-31",
+      "cash": 22.106,
+      "debt": 65,
+      "nci": 3.695,
+      "preferred": 0,
+      "basic": 77.728311,
+      "fullyDiluted": 84.729311,
+      "basis": "Editable target-date assumption; starts from the reported snapshot, not a balance-sheet forecast."
+    }
+  },
+  "capital2025": {
+    "date": "2025-12-31",
+    "cash": 28.134,
+    "debt": 70,
+    "nci": 3.862,
+    "preferred": 0,
+    "basic": 68.994,
+    "fullyDiluted": 77.67,
+    "basis": "FY2025 balance-sheet reference; shares rounded to thousands. Fully diluted is illustrative: issued plus warrants, options and RSUs."
+  }
+}

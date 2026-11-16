@@ -1,0 +1,222 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  newCase,
+  calculate,
+  seed,
+  valueCase,
+  clone,
+  contributions,
+  parseBackup,
+  validateCase,
+  formula,
+  consolidatedRows,
+  shareRows,
+} from "../src/model.js";
+const near = (a, b, e = 1e-7) =>
+  assert.ok(Math.abs(a - b) < e, `${a} differs from ${b}`);
+test("2025 reconciles to audited annual segment and consolidated figures", () => {
+  const r = calculate(newCase())[2025];
+  near(r.revenue, 149.157);
+  near(r.ns.profit, 3.243);
+  near(r.gb.profit, -3.167);
+  near(r.opex, 103.744);
+  near(r.op, -31.436);
+  near(r.pretax, -39.135);
+  near(r.common, -38.998);
+  near(r.eps, -38.998 / 65.951);
+  near(seed.capital2025.cash, 28.134);
+});
+test("annual forecast reproduces workbook totals without a hidden adjustment", () => {
+  const r = calculate(newCase());
+  near(r[2026].op, -8.9646447);
+  near(r[2027].op, 0.511);
+  near(r[2028].op, 14.18070879);
+  near(r[2028].common, 4.407595662);
+  near(r[2028].eps, 0.04305999608);
+});
+test("2028 compounds from changed 2027 and independent 2028 assumptions", () => {
+  const c = newCase();
+  c.forecast[2027].ns.revenueGrowth = 10;
+  c.forecast[2028].ns.revenueGrowth = 20;
+  const r = calculate(c);
+  near(r[2028].ns.revenue, c.base.ns.revenue * 1.1 * 1.2);
+});
+test("NeuroStar margin and Greenbrook cost growth use different bases", () => {
+  const c = newCase();
+  c.forecast[2027].ns.margin = 80;
+  c.forecast[2027].gb.revenueGrowth = 50;
+  c.forecast[2027].gb.costGrowth = 5;
+  const r = calculate(c)[2027];
+  near(r.ns.cogs, r.ns.revenue * 0.2);
+  near(r.gb.cogs, c.base.gb.cogs * 1.05);
+});
+test("corporate costs included once and negative NCI increases common earnings", () => {
+  const c = newCase();
+  c.base.nci = -2;
+  const r = calculate(c)[2026];
+  near(r.op, r.ns.profit + r.gb.profit - r.corporate - r.adjustment);
+  near(r.common, r.net + 2);
+});
+test("rate tax has no loss benefit; direct tax preserves explicit annual benefit", () => {
+  const c = newCase();
+  c.base.taxMode = "rate";
+  c.base.taxRate = 25;
+  near(calculate(c)[2026].tax, 0);
+  c.base.taxMode = "dollars";
+  c.base.tax = -1;
+  near(calculate(c)[2026].net, calculate(c)[2026].pretax + 1);
+  c.forecast[2028].taxMode = "rate";
+  c.forecast[2028].taxRate = 25;
+  const r = calculate(c)[2028];
+  near(r.tax, Math.max(r.pretax, 0) * 0.25);
+});
+test("loss-year antidilution and positive-year total share denominator", () => {
+  const c = newCase();
+  c.base.diluted = 200;
+  const r = calculate(c);
+  near(r[2026].effectiveDiluted, c.base.basic);
+  near(r[2028].effectiveDiluted, c.forecast[2028].diluted);
+});
+test("zero revenue yields no margin, not zero or Infinity", () => {
+  const c = newCase();
+  c.base.ns.revenue = 0;
+  c.base.gb.revenue = 0;
+  const r = calculate(c);
+  assert.equal(r[2026].ns.margin, null);
+  assert.equal(r[2028].margin, null);
+});
+test("P/E does not apply cash bridge or divide shares twice", () => {
+  const c = newCase(),
+    r = calculate(c)[2028],
+    v = valueCase(c);
+  near(v.price, r.eps * 20);
+  c.valuation.current.debt = 999;
+  c.valuation.current.fullyDiluted = 999;
+  near(valueCase(c).price, v.price);
+});
+test("EV uses cash, principal debt, NCI and preferred bridge then valuation shares", () => {
+  const c = newCase();
+  c.valuation.metric = "ev";
+  c.valuation.multiple = 20;
+  c.valuation.current = {
+    ...c.valuation.current,
+    cash: 10,
+    debt: 50,
+    nci: 2,
+    preferred: 1,
+    basic: 100,
+    fullyDiluted: 110,
+  };
+  const v = valueCase(c),
+    op = calculate(c)[2028].op;
+  near(v.ev, op * 20);
+  near(v.equity, op * 20 + 10 - 50 - 2 - 1);
+  near(v.price, v.equity / 110);
+});
+test("market/common earnings and equivalent P/E coincide at same denominator", () => {
+  const c = newCase();
+  c.valuation.metric = "market";
+  c.valuation.current.fullyDiluted = calculate(c)[2028].effectiveDiluted;
+  near(valueCase(c).price, calculate(c)[2028].eps * 20);
+});
+test("negative earnings and negative implied common equity are not meaningful", () => {
+  const c = newCase();
+  c.valuation.year = 2027;
+  assert.equal(valueCase(c).price, null);
+  c.valuation.year = 2028;
+  c.valuation.metric = "ev";
+  c.valuation.current.debt = 1e4;
+  assert.equal(valueCase(c).price, null);
+});
+test("discounting uses dated elapsed years, and future capital inputs", () => {
+  const c = newCase();
+  c.valuation.mode = "future";
+  c.valuation.metric = "market";
+  c.valuation.asOf = "2026-12-31";
+  c.valuation.targetDate = "2028-12-31";
+  c.valuation.target.fullyDiluted = 120;
+  const v = valueCase(c);
+  near(v.price, (calculate(c)[2028].common * 20) / 120);
+  near(v.present, v.price / 1.12 ** v.years);
+  c.valuation.targetDate = "2025-12-31";
+  assert.equal(valueCase(c).present, null);
+});
+test("comparison profit bridge reconciles exactly after multiple coupled changes", () => {
+  const a = newCase(),
+    b = clone(a);
+  b.forecast[2027].ns.revenueGrowth = 30;
+  b.forecast[2028].gb.costGrowth = 20;
+  b.forecast[2028].taxMode = "rate";
+  b.forecast[2028].taxRate = 25;
+  b.base.corporate += 2;
+  b.forecast[2028].nci = -1;
+  for (const y of [2027, 2028])
+    near(
+      contributions(a, b, y).reduce((t, x) => t + x.delta, 0),
+      calculate(b)[y].common - calculate(a)[y].common,
+    );
+});
+test("a clone is independent; source history never mutates", () => {
+  const a = newCase(),
+    b = clone(a),
+    history = clone(seed.history);
+  b.base.ns.revenue += 10;
+  assert.notEqual(a.base.ns.revenue, b.base.ns.revenue);
+  calculate(b);
+  assert.deepEqual(seed.history, history);
+});
+test("backup validates before import, rejecting missing fields, unsafe values and duplicates", () => {
+  const c = newCase();
+  assert.equal(
+    parseBackup(JSON.stringify({ version: 1, cases: [c] })).length,
+    1,
+  );
+  for (const mutate of [
+    (x) => delete x.base.ns,
+    (x) => (x.base.basic = 0),
+    (x) => (x.forecast[2028].ns.margin = 101),
+    (x) => (x.valuation.metric = "unknown"),
+    (x) => (x.valuation.current.basic = 0),
+    (x) => (x.base.diluted = 1),
+  ]) {
+    const bad = clone(c);
+    mutate(bad);
+    assert.throws(() => validateCase(bad));
+  }
+  assert.throws(() =>
+    parseBackup(JSON.stringify({ version: 1, cases: [c, c] })),
+  );
+  assert.throws(() => parseBackup("{bad"));
+});
+test("every displayed result has a formula for every year", () => {
+  const c = newCase(),
+    r = calculate(c);
+  for (const y of [2025, 2026, 2027, 2028])
+    for (const scope of ["ns", "gb"])
+      for (const k of [
+        "revenue",
+        "cogs",
+        "gp",
+        "margin",
+        "sga",
+        "rd",
+        "opex",
+        "profit",
+      ]) {
+        const f = formula(c, r, scope, k, y);
+        assert.ok(f.length > 20);
+        assert.ok(!/undefined|NaN/.test(f));
+      }
+});
+
+test("consolidated and share explanations cover each displayed year", () => {
+  const c = newCase(),
+    r = calculate(c);
+  for (const y of [2025, 2026, 2027, 2028])
+    for (const [key] of [...consolidatedRows, ...shareRows]) {
+      const f = formula(c, r, "", key, y);
+      assert.ok(f.length > 20);
+      assert.ok(!/undefined|NaN/.test(f), key + " " + y);
+    }
+});

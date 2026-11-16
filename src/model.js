@@ -1,0 +1,569 @@
+import seed from "./seed.json" with { type: "json" };
+export { seed };
+export const YEARS = [2025, 2026, 2027, 2028];
+export const SOURCES = {
+  workbook:
+    "https://docs.google.com/spreadsheets/d/1eojnp4tJJRJo9Hvh3snCKWAtFF5Cun1V5YVZAn4gvnM/edit?gid=601",
+  annual:
+    "https://www.sec.gov/Archives/edgar/data/1227636/000110465926029004/stim-20251231x10k.htm",
+  quarterly:
+    "https://www.sec.gov/Archives/edgar/data/1227636/000110465926122380/stim-20260930x10q.htm",
+  offering:
+    "https://www.sec.gov/Archives/edgar/data/1227636/000119312526457099/d428716d8k.htm",
+};
+export const clone = (x) => structuredClone(x);
+export const div = (a, b) => (b > 0 && Number.isFinite(a) ? a / b : null);
+export const growth = (a, b) => (b > 0 ? (a / b - 1) * 100 : null);
+export function format(n, unit = "money", digits) {
+  if (n == null || !Number.isFinite(n)) return "N/M";
+  const d =
+    digits ??
+    (unit === "eps"
+      ? 3
+      : unit === "price"
+        ? 2
+        : unit === "pct"
+          ? 1
+          : unit === "shares"
+            ? 2
+            : 2);
+  const v = Math.abs(n).toLocaleString("en-US", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  });
+  return `${n < 0 && Math.abs(n) >= 0.5 * 10 ** -d ? "−" : ""}${["money", "eps", "price"].includes(unit) ? "$" : ""}${v}${unit === "money" ? "m" : unit === "shares" ? "m" : unit === "pct" ? "%" : ""}`;
+}
+export function newCase(name = "Base case") {
+  return {
+    id: crypto.randomUUID(),
+    name,
+    base: clone(seed.base),
+    forecast: clone(seed.forecast),
+    valuation: clone(seed.valuation),
+  };
+}
+export function segment(raw) {
+  const gp = raw.revenue - raw.cogs,
+    opex = raw.sga + raw.rd;
+  return {
+    ...raw,
+    gp,
+    margin: raw.revenue > 0 ? (gp / raw.revenue) * 100 : null,
+    opex,
+    profit: gp - opex,
+    opMargin: raw.revenue > 0 ? ((gp - opex) / raw.revenue) * 100 : null,
+  };
+}
+export function consolidate(raw) {
+  const ns = segment(raw.ns),
+    gb = segment(raw.gb),
+    revenue = ns.revenue + gb.revenue,
+    cogs = ns.cogs + gb.cogs,
+    gp = revenue - cogs;
+  const opex = ns.opex + gb.opex + raw.corporate + raw.adjustment,
+    op = gp - opex;
+  const pretax = op - raw.interest - raw.debtLoss + raw.other;
+  const tax =
+    raw.taxMode === "rate"
+      ? (Math.max(pretax, 0) * raw.taxRate) / 100
+      : raw.tax;
+  const net = pretax - tax,
+    common = net - raw.nci;
+  const effectiveDiluted =
+    common < 0 ? raw.basic : Math.max(raw.basic, raw.diluted);
+  return {
+    ...raw,
+    ns,
+    gb,
+    revenue,
+    cogs,
+    gp,
+    margin: revenue > 0 ? (gp / revenue) * 100 : null,
+    opex,
+    op,
+    pretax,
+    tax,
+    net,
+    common,
+    effectiveDiluted,
+    basicEPS: div(common, raw.basic),
+    eps: div(common, effectiveDiluted),
+  };
+}
+export function calculate(c) {
+  const out = { 2025: consolidate(seed.history), 2026: consolidate(c.base) };
+  for (const y of [2027, 2028]) {
+    const p = out[y - 1],
+      f = c.forecast[y],
+      raw = { ...f, corporate: p.corporate * (1 + f.corporateGrowth / 100) };
+    for (const s of ["ns", "gb"]) {
+      const a = f[s],
+        revenue = p[s].revenue * (1 + a.revenueGrowth / 100);
+      raw[s] = {
+        revenue,
+        cogs:
+          s === "ns"
+            ? revenue * (1 - a.margin / 100)
+            : p[s].cogs * (1 + a.costGrowth / 100),
+        sga: p[s].sga * (1 + a.sgaGrowth / 100),
+        rd: p[s].rd * (1 + a.rdGrowth / 100),
+      };
+    }
+    out[y] = consolidate(raw);
+  }
+  return out;
+}
+export function valueCase(c, settings = c.valuation) {
+  const r = calculate(c)[settings.year],
+    v = settings,
+    cap = v.mode === "today" ? v.current : v.target;
+  const shares = cap[v.shareBasis],
+    earnings = v.metric === "ev" ? r.op : v.metric === "pe" ? r.eps : r.common;
+  let reason = "",
+    ev = null,
+    equity = null,
+    price = null;
+  if (!(earnings > 0))
+    reason =
+      "A positive earnings multiple is not meaningful when the selected earnings are zero or negative.";
+  else if (!(v.multiple > 0)) reason = "Enter a multiple greater than zero.";
+  else if (v.metric !== "pe" && !(shares > 0))
+    reason = "Enter a valuation share count greater than zero.";
+  else if (v.metric === "pe") price = r.eps * v.multiple;
+  else {
+    if (v.metric === "ev") {
+      ev = r.op * v.multiple;
+      equity = ev + cap.cash - cap.debt - cap.nci - cap.preferred;
+    } else equity = r.common * v.multiple;
+    price = equity / shares;
+  }
+  if (price !== null && price < 0) {
+    reason =
+      "The implied company value does not cover debt and other claims; there is no positive common-equity value under these assumptions.";
+    price = null;
+  }
+  const years =
+    (Date.parse(v.targetDate) - Date.parse(v.asOf)) / (365.25 * 86400000);
+  let present = price;
+  if (v.mode === "future") {
+    if (!(years > 0) || !Number.isFinite(years)) {
+      reason = "Choose a target date after the valuation date.";
+      present = null;
+    } else
+      present =
+        price === null ? null : price / Math.pow(1 + v.discount / 100, years);
+  }
+  return {
+    price,
+    present,
+    ev,
+    equity,
+    shares,
+    earnings,
+    years,
+    reason,
+    upside:
+      v.quote > 0 && present !== null ? (present / v.quote - 1) * 100 : null,
+  };
+}
+export function getAt(o, path) {
+  return path.split(".").reduce((v, k) => v?.[k], o);
+}
+export function setAt(o, path, value) {
+  const out = clone(o),
+    parts = path.split(".");
+  let ref = out;
+  for (const p of parts.slice(0, -1)) ref = ref[p];
+  ref[parts.at(-1)] = value;
+  return out;
+}
+export function annualInput(c, y, key) {
+  return y === 2026 ? c.base[key] : c.forecast[y][key];
+}
+export const segmentRows = [
+  ["revenue", "Sales", "Revenue from this business.", "money"],
+  [
+    "cogs",
+    "Direct costs",
+    "Cost of delivering products or care (cost of revenue).",
+    "money",
+  ],
+  ["gp", "Gross profit", "Sales left after direct costs.", "money"],
+  ["margin", "Gross margin", "Gross profit as a percentage of sales.", "pct"],
+  [
+    "sga",
+    "Selling & admin",
+    "Direct selling, general and administrative costs (SG&A).",
+    "money",
+  ],
+  [
+    "rd",
+    "Research & development",
+    "Direct spending on research and development (R&D).",
+    "money",
+  ],
+  [
+    "opex",
+    "Total operating costs",
+    "Selling & admin plus research spending.",
+    "money",
+  ],
+  [
+    "profit",
+    "Segment operating profit",
+    "Profit before company-wide costs, interest and taxes.",
+    "money",
+  ],
+];
+export const consolidatedRows = [
+  ["revenue", "Total sales", "Sales from both businesses.", "money"],
+  ["cogs", "Direct costs", "The direct costs of both businesses.", "money"],
+  ["gp", "Gross profit", "Sales minus direct costs.", "money"],
+  [
+    "margin",
+    "Gross margin",
+    "The share of sales left after direct costs.",
+    "pct",
+  ],
+  [
+    "ns.opex",
+    "NeuroStar operating costs",
+    "Direct selling & admin plus research.",
+    "money",
+  ],
+  [
+    "gb.opex",
+    "Greenbrook operating costs",
+    "Direct selling & admin plus research.",
+    "money",
+  ],
+  [
+    "corporate",
+    "Company-wide costs",
+    "Unallocated corporate general & administrative costs.",
+    "money",
+  ],
+  [
+    "adjustment",
+    "Rounding / other adjustment",
+    "Signed adjustment to reconcile the segment and consolidated totals.",
+    "money",
+  ],
+  [
+    "opex",
+    "Total operating costs",
+    "Segment costs plus company-wide costs, counted once.",
+    "money",
+  ],
+  [
+    "op",
+    "Operating profit",
+    "GAAP operating income, before interest and taxes.",
+    "money",
+  ],
+  [
+    "interest",
+    "Interest expense",
+    "Subtract the annual cost of borrowing, including noncash interest.",
+    "money",
+  ],
+  [
+    "debtLoss",
+    "Loss on retiring debt",
+    "Subtract accounting losses when debt is retired or replaced.",
+    "money",
+  ],
+  [
+    "other",
+    "Other income",
+    "Add income outside the core businesses; enter a loss as negative.",
+    "money",
+  ],
+  [
+    "pretax",
+    "Profit before tax",
+    "Operating profit after interest and other nonoperating items.",
+    "money",
+  ],
+  [
+    "tax",
+    "Income tax expense",
+    "Subtract taxes; a negative dollar input represents a tax benefit.",
+    "money",
+  ],
+  [
+    "net",
+    "Consolidated net income",
+    "Profit after tax for the whole consolidated company.",
+    "money",
+  ],
+  [
+    "nci",
+    "Profit for minority owners",
+    "Subtract noncontrolling-interest (NCI) profit; an NCI loss increases common earnings.",
+    "money",
+  ],
+  [
+    "common",
+    "Profit for common shareholders",
+    "Net income attributable to common shareholders.",
+    "money",
+  ],
+];
+export const shareRows = [
+  [
+    "basic",
+    "Average basic shares",
+    "Weighted-average common shares outstanding during the year.",
+    "shares",
+  ],
+  [
+    "diluted",
+    "Average diluted shares input",
+    "Total basic plus dilutive equivalent shares, before the loss-year rule.",
+    "shares",
+  ],
+  [
+    "effectiveDiluted",
+    "Shares used for diluted EPS",
+    "Basic shares in loss years; otherwise at least the basic count.",
+    "shares",
+  ],
+  [
+    "basicEPS",
+    "Basic earnings per share",
+    "Profit for common shareholders divided by average basic shares.",
+    "eps",
+  ],
+  [
+    "eps",
+    "Diluted earnings per share",
+    "Profit for common shareholders divided by effective diluted shares.",
+    "eps",
+  ],
+];
+export function formula(c, results, scope, key, y) {
+  const r = results[y],
+    s = scope ? r[scope] : r,
+    p = results[y - 1],
+    money = (v) => format(v, "money", 6),
+    pct = (v) => format(v, "pct", 6),
+    num = (v) => format(v, "shares", 6);
+  if (scope) {
+    if (key === "gp")
+      return `${money(s.revenue)} sales − ${money(s.cogs)} direct costs = ${money(s.gp)}`;
+    if (key === "margin")
+      return s.revenue > 0
+        ? `${money(s.gp)} gross profit ÷ ${money(s.revenue)} sales × 100 = ${pct(s.margin)}`
+        : "No gross margin: sales are zero.";
+    if (key === "opex")
+      return `${money(s.sga)} selling & admin + ${money(s.rd)} research = ${money(s.opex)}`;
+    if (key === "profit")
+      return `${money(s.gp)} gross profit − ${money(s.opex)} operating costs = ${money(s.profit)}. Company-wide costs are deducted later.`;
+    if (y > 2026) {
+      const a = c.forecast[y][scope];
+      if (key === "cogs" && scope === "ns")
+        return `${money(s.revenue)} sales × (1 − ${pct(a.margin)}) = ${money(s.cogs)}`;
+      const driver = {
+        revenue: "revenueGrowth",
+        cogs: "costGrowth",
+        sga: "sgaGrowth",
+        rd: "rdGrowth",
+      }[key];
+      return `${money(p[scope][key])} in ${y - 1} × (1 + ${pct(a[driver])}) = ${money(s[key])}`;
+    }
+  } else {
+    const map = {
+      revenue: `${money(r.ns.revenue)} NeuroStar + ${money(r.gb.revenue)} Greenbrook = ${money(r.revenue)}`,
+      cogs: `${money(r.ns.cogs)} NeuroStar + ${money(r.gb.cogs)} Greenbrook = ${money(r.cogs)}`,
+      gp: `${money(r.revenue)} sales − ${money(r.cogs)} direct costs = ${money(r.gp)}`,
+      margin:
+        r.revenue > 0
+          ? `${money(r.gp)} ÷ ${money(r.revenue)} × 100 = ${pct(r.margin)}`
+          : "No gross margin: sales are zero.",
+      "ns.opex": `${money(r.ns.sga)} selling & admin + ${money(r.ns.rd)} research = ${money(r.ns.opex)}`,
+      "gb.opex": `${money(r.gb.sga)} selling & admin + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
+      opex: `${money(r.ns.opex)} NeuroStar + ${money(r.gb.opex)} Greenbrook + ${money(r.corporate)} corporate + ${money(r.adjustment)} adjustment = ${money(r.opex)}`,
+      op: `${money(r.gp)} gross profit − ${money(r.opex)} operating costs = ${money(r.op)}`,
+      pretax: `${money(r.op)} operating profit − ${money(r.interest)} interest − ${money(r.debtLoss)} debt loss + ${money(r.other)} other income = ${money(r.pretax)}`,
+      net: `${money(r.pretax)} pretax profit − ${money(r.tax)} taxes = ${money(r.net)}`,
+      common: `${money(r.net)} consolidated net income − (${money(r.nci)}) minority owners’ profit = ${money(r.common)}`,
+      effectiveDiluted:
+        r.common < 0
+          ? `Common earnings are negative. Use ${num(r.basic)} basic shares; exclude additional shares that would make the loss per share look smaller.`
+          : `Use the larger of ${num(r.basic)} basic and ${num(r.diluted)} total diluted shares = ${num(r.effectiveDiluted)}.`,
+      basicEPS: `${money(r.common)} common earnings ÷ ${num(r.basic)} average basic shares = ${format(r.basicEPS, "eps", 6)}`,
+      eps: `${money(r.common)} common earnings ÷ ${num(r.effectiveDiluted)} effective diluted shares = ${format(r.eps, "eps", 6)}`,
+    };
+    if (map[key]) return map[key];
+    if (key === "corporate" && y > 2026)
+      return `${money(p.corporate)} in ${y - 1} × (1 + ${pct(c.forecast[y].corporateGrowth)}) = ${money(r.corporate)}`;
+    if (key === "tax" && y >= 2026 && annualInput(c, y, "taxMode") === "rate")
+      return `Greater of ${money(r.pretax)} and $0 × ${pct(annualInput(c, y, "taxRate"))} = ${money(r.tax)}. No automatic tax benefit in loss years.`;
+  }
+  const v = getAt(s, key),
+    unit = ["basic", "diluted"].includes(key) ? "shares" : "money";
+  return y === 2025
+    ? `FY2025 annual reference: ${format(v, unit, 6)}. From the 2025 Form 10-K (amounts converted from thousands to millions).`
+    : `Editable FY${y} annual input: ${format(v, unit, 6)}. Starts from the workbook snapshot of November 16, 2026. Changes stay in this scenario.`;
+}
+export function referenceGrowth(scope, driver, y, results) {
+  const key = {
+    revenueGrowth: "revenue",
+    costGrowth: "cogs",
+    sgaGrowth: "sga",
+    rdGrowth: "rd",
+  }[driver];
+  if (driver === "margin") return results[y][scope].margin;
+  const prev = y === 2025 ? seed.prior : results[y - 1];
+  return growth(results[y][scope][key], prev[scope][key]);
+}
+export function differences(a, b) {
+  const out = [];
+  function walk(x, y, path) {
+    for (const k of Object.keys(x)) {
+      if (["id", "name", "valuation"].includes(k) && !path) continue;
+      const p = path ? `${path}.${k}` : k;
+      if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
+      else if (x[k] !== y[k]) out.push({ path: p, a: x[k], b: y[k] });
+    }
+  }
+  walk(a, b, "");
+  return out;
+}
+export function contributions(a, b, y) {
+  const A = calculate(a)[y],
+    B = calculate(b)[y],
+    rows = [];
+  for (const s of ["ns", "gb"])
+    for (const [key, label, sign] of [
+      ["revenue", "sales", 1],
+      ["cogs", "direct costs", -1],
+      ["sga", "selling & admin", -1],
+      ["rd", "research", -1],
+    ])
+      rows.push({
+        label: `${s === "ns" ? "NeuroStar" : "Greenbrook"} ${label}`,
+        delta: (B[s][key] - A[s][key]) * sign,
+      });
+  for (const [key, label, sign] of [
+    ["corporate", "Company-wide costs", -1],
+    ["adjustment", "Reconciliation adjustment", -1],
+    ["interest", "Interest", -1],
+    ["debtLoss", "Debt loss", -1],
+    ["other", "Other income", 1],
+    ["tax", "Tax expense", -1],
+    ["nci", "Minority owners’ profit", -1],
+  ])
+    rows.push({ label, delta: (B[key] - A[key]) * sign });
+  return rows;
+}
+export function validateCase(c) {
+  const tmpl = {
+    id: "",
+    name: "",
+    base: seed.base,
+    forecast: seed.forecast,
+    valuation: seed.valuation,
+  };
+  function check(x, t, path = "") {
+    if (t === null) {
+      if (x !== null && !(typeof x === "number" && Number.isFinite(x) && x > 0))
+        throw Error("Invalid optional quote");
+      return;
+    }
+    if (typeof t === "object") {
+      if (!x || typeof x !== "object" || Array.isArray(x))
+        throw Error(`Missing ${path}`);
+      for (const k of Object.keys(t)) check(x[k], t[k], `${path}.${k}`);
+      if (Object.keys(x).some((k) => !Object.hasOwn(t, k)))
+        throw Error(`Unknown field in ${path}`);
+    } else if (
+      typeof x !== typeof t ||
+      (typeof x === "number" && (!Number.isFinite(x) || Math.abs(x) > 1e9)) ||
+      (typeof x === "string" && x.length > 1000)
+    )
+      throw Error(`Invalid value at ${path}`);
+  }
+  check(c, tmpl);
+  if (!c.name.trim() || c.name.length > 100)
+    throw Error("Case name must contain 1–100 characters.");
+  for (const y of [2026, 2027, 2028]) {
+    const r = y === 2026 ? c.base : c.forecast[y];
+    if (r.basic <= 0 || r.diluted < r.basic)
+      throw Error(
+        "Diluted shares must be at least basic shares, and both must be positive.",
+      );
+    if (
+      !["dollars", "rate"].includes(r.taxMode) ||
+      r.taxRate < 0 ||
+      r.taxRate > 100
+    )
+      throw Error("Invalid tax settings.");
+    for (const k of ["interest", "debtLoss"])
+      if (r[k] < 0) throw Error("Expenses must be positive.");
+    for (const s of ["ns", "gb"])
+      for (const [k, v] of Object.entries(r[s])) {
+        if (y === 2026 && v < 0)
+          throw Error("Baseline segment dollars cannot be negative.");
+        if (
+          y > 2026 &&
+          ((k.endsWith("Growth") && v < -100) ||
+            (k === "margin" && (v < 0 || v > 100)))
+        )
+          throw Error("Invalid segment assumption.");
+      }
+    if (
+      (y === 2026 && r.corporate < 0) ||
+      (y > 2026 && r.corporateGrowth < -100)
+    )
+      throw Error("Invalid corporate costs.");
+  }
+  const v = c.valuation;
+  if (
+    ![2027, 2028].includes(v.year) ||
+    !["pe", "ev", "market"].includes(v.metric) ||
+    !["today", "future"].includes(v.mode) ||
+    !["basic", "fullyDiluted"].includes(v.shareBasis) ||
+    v.multiple <= 0 ||
+    v.discount < 0 ||
+    v.discount > 100
+  )
+    throw Error("Invalid valuation settings.");
+  for (const k of ["current", "target"]) {
+    const cap = v[k];
+    for (const f of [
+      "cash",
+      "debt",
+      "nci",
+      "preferred",
+      "basic",
+      "fullyDiluted",
+    ])
+      if (cap[f] < 0) throw Error("Capital inputs cannot be negative.");
+    if (cap.basic <= 0 || cap.fullyDiluted < cap.basic)
+      throw Error("Invalid valuation shares.");
+    if (!Number.isFinite(Date.parse(cap.date)))
+      throw Error("Invalid capital date.");
+  }
+  for (const k of ["asOf", "targetDate"])
+    if (!Number.isFinite(Date.parse(v[k])))
+      throw Error("Invalid valuation date.");
+  if (v.quote !== null && !Number.isFinite(Date.parse(v.quoteDate)))
+    throw Error("A reference quote needs a date.");
+  return c;
+}
+export function parseBackup(text) {
+  const d = JSON.parse(text);
+  if (
+    d.version !== 1 ||
+    !Array.isArray(d.cases) ||
+    d.cases.length < 1 ||
+    d.cases.length > 50
+  )
+    throw Error("Choose a calculator backup with 1–50 cases.");
+  d.cases.forEach(validateCase);
+  if (new Set(d.cases.map((c) => c.id)).size !== d.cases.length)
+    throw Error("Duplicate case IDs.");
+  return d.cases;
+}

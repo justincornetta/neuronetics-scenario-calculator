@@ -1,0 +1,2067 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  CaretDown,
+  CaretRight,
+  ArrowUpRight,
+  Copy,
+  DownloadSimple,
+  UploadSimple,
+  X,
+  Check,
+  ArrowsLeftRight,
+  Info,
+  ArrowCounterClockwise,
+  BookOpen,
+  Calculator,
+} from "@phosphor-icons/react";
+import {
+  YEARS,
+  SOURCES,
+  seed,
+  clone,
+  format,
+  newCase,
+  calculate,
+  valueCase,
+  getAt,
+  setAt,
+  segmentRows,
+  consolidatedRows,
+  shareRows,
+  formula,
+  referenceGrowth,
+  growth,
+  differences,
+  contributions,
+  parseBackup,
+  validateCase,
+} from "./model.js";
+const STORAGE = "neuronetics-scenarios-v1";
+const segNames = { ns: "NeuroStar", gb: "Greenbrook" };
+const yearLabel = (y) => `FY${y}${y > 2025 ? "E" : ""}`;
+const shortLabel = {
+  base: "2026 baseline",
+  forecast: "Forecast",
+  ns: "NeuroStar",
+  gb: "Greenbrook",
+  revenue: "sales",
+  revenueGrowth: "sales growth",
+  cogs: "direct costs",
+  costGrowth: "direct-cost growth",
+  sga: "selling & admin",
+  sgaGrowth: "selling & admin growth",
+  rd: "research",
+  rdGrowth: "research growth",
+  margin: "gross margin",
+  corporate: "company-wide costs",
+  corporateGrowth: "company-wide cost growth",
+  interest: "interest",
+  other: "other income",
+  debtLoss: "debt retirement loss",
+  tax: "tax expense",
+  taxMode: "tax method",
+  taxRate: "tax rate",
+  basic: "basic shares",
+  diluted: "diluted shares",
+  nci: "minority owners’ profit",
+  adjustment: "reconciliation adjustment",
+};
+function fieldLabel(path) {
+  return path
+    .split(".")
+    .map((p) => shortLabel[p] || p)
+    .join(" · ");
+}
+function initial() {
+  try {
+    const s = localStorage.getItem(STORAGE);
+    if (s) return { cases: parseBackup(s), warning: "" };
+  } catch {
+    return {
+      cases: [newCase()],
+      warning:
+        "Saved data could not be opened. A fresh case is shown; export it before replacing your saved data.",
+    };
+  }
+  return { cases: [newCase()], warning: "" };
+}
+function NumberInput({
+  value,
+  onChange,
+  label,
+  unit = "money",
+  min,
+  max,
+  optional = false,
+}) {
+  const [raw, setRaw] = useState(
+    value == null
+      ? ""
+      : String(
+          Number(value.toFixed(unit === "pct" || unit === "price" ? 2 : 3)),
+        ),
+  );
+  const [focused, setFocused] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!focused)
+      setRaw(
+        value == null
+          ? ""
+          : String(
+              Number(value.toFixed(unit === "pct" || unit === "price" ? 2 : 3)),
+            ),
+      );
+  }, [value, focused]);
+  function edit(t) {
+    setRaw(t);
+    if (t.trim() === "" && optional) {
+      setError("");
+      onChange(null);
+      return;
+    }
+    const v = Number(t);
+    const invalid =
+      Math.abs(v) > 1e9 ||
+      t.trim() === "" ||
+      !Number.isFinite(v) ||
+      (min !== undefined && v < min) ||
+      (max !== undefined && v > max);
+    if (invalid) {
+      setError(
+        `Enter ${min !== undefined ? `at least ${min}` : "a number"}${max !== undefined ? ` and at most ${max}` : ""}. Results keep the last valid value.`,
+      );
+      return;
+    }
+    setError("");
+    onChange(v);
+  }
+  return (
+    <div className="input-wrap">
+      <div className={`number-field ${error ? "invalid" : ""}`}>
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label={label}
+          aria-invalid={!!error}
+          value={raw}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            setError("");
+          }}
+          onChange={(e) => edit(e.target.value)}
+        />
+        <span aria-hidden="true">
+          {unit === "pct"
+            ? "%"
+            : unit === "multiple"
+              ? "×"
+              : unit === "price"
+                ? "$"
+                : "m"}
+        </span>
+      </div>
+      {error && (
+        <small className="input-error" role="alert">
+          {error}
+        </small>
+      )}
+    </div>
+  );
+}
+function YearHead({ first = "Metric", sub = true }) {
+  return (
+    <thead>
+      <tr>
+        <th scope="col">{first}</th>
+        {YEARS.map((y) => (
+          <th scope="col" key={y} className={y === 2025 ? "history" : ""}>
+            {yearLabel(y)}
+            {sub && (
+              <small>
+                {y === 2025
+                  ? "Reference"
+                  : y === 2026
+                    ? "Editable estimate"
+                    : "Your forecast"}
+              </small>
+            )}
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+function SourceNote({ year }) {
+  return (
+    <p className="source-note">
+      {year === 2025 ? (
+        <>
+          Source:{" "}
+          <a href={SOURCES.annual} target="_blank" rel="noreferrer">
+            FY2025 Form 10-K <ArrowUpRight />
+          </a>
+          . Historical figures are read-only.
+        </>
+      ) : year === 2026 ? (
+        <>
+          Starts from the{" "}
+          <a href={SOURCES.workbook} target="_blank" rel="noreferrer">
+            workbook’s FY2026 estimate <ArrowUpRight />
+          </a>
+          , read November 16, 2026. Your changes apply only to this case.
+        </>
+      ) : (
+        <>
+          Calculated from this case’s {year - 1} results and {year} assumptions.
+          Initial drivers reproduce the workbook’s annual estimates.
+        </>
+      )}
+    </p>
+  );
+}
+function MetricRow({
+  scope = "",
+  row,
+  results,
+  c,
+  expanded,
+  setExpanded,
+  onExplain,
+  renderInput,
+}) {
+  const [key, label, description, unit] = row,
+    id = `${scope || "company"}-${key.replace(".", "-")}`,
+    current = expanded[id],
+    isOpen = current !== undefined;
+  const toggle = (y) => {
+    const close = isOpen && current === y;
+    setExpanded((prev) => {
+      const out = { ...prev };
+      if (close) delete out[id];
+      else out[id] = y;
+      return out;
+    });
+    if (!close) onExplain({ scope, key, label, description, unit, year: y });
+  };
+  return (
+    <>
+      <tr
+        className={`metric-row ${["profit", "op", "common", "eps", "net", "gp", "opex"].includes(key) ? "total-row" : ""} ${isOpen ? "expanded-row" : ""}`}
+      >
+        <th scope="row">
+          <button
+            className="metric-name"
+            onClick={() => toggle(current ?? 2028)}
+            aria-expanded={isOpen}
+            aria-controls={`calc-${id}`}
+          >
+            <span>
+              <strong>{label}</strong>
+              <small>{description}</small>
+            </span>
+            <span className="calc-affordance">
+              {isOpen ? <CaretDown /> : <CaretRight />}
+              <span>{isOpen ? "Hide" : "Explain"}</span>
+            </span>
+          </button>
+        </th>
+        {YEARS.map((y) => (
+          <td key={y} className={y === 2025 ? "history" : ""}>
+            {renderInput?.(key, y) ?? (
+              <button
+                className="metric-value"
+                aria-label={`Explain ${scope ? segNames[scope] + " " : ""}${label} ${y}`}
+                aria-expanded={isOpen && current === y}
+                onClick={() => toggle(y)}
+              >
+                {format(
+                  getAt(scope ? results[y][scope] : results[y], key),
+                  unit,
+                )}
+              </button>
+            )}
+          </td>
+        ))}
+      </tr>
+      {isOpen && (
+        <tr id={`calc-${id}`} className="calculation-row">
+          <td colSpan={5}>
+            <div className="calculation-heading">
+              <span>
+                <Calculator size={17} /> How {label.toLowerCase()} is calculated
+              </span>
+              <button
+                className="icon-button"
+                onClick={() => toggle(current)}
+                aria-label={`Hide ${label} calculation`}
+              >
+                <X />
+              </button>
+            </div>
+            <div className="year-tabs" aria-label="Calculation year">
+              {YEARS.map((y) => (
+                <button
+                  key={y}
+                  aria-pressed={current === y}
+                  onClick={() => {
+                    setExpanded((p) => ({ ...p, [id]: y }));
+                    onExplain({
+                      scope,
+                      key,
+                      label,
+                      description,
+                      unit,
+                      year: y,
+                    });
+                  }}
+                >
+                  {yearLabel(y)}
+                </button>
+              ))}
+            </div>
+            <p className="formula">
+              {formula(c, results, scope, key, current)}
+            </p>
+            <SourceNote year={current} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+function SectionTitle({ number, title, subtitle, children }) {
+  return (
+    <header className="section-heading">
+      <div>
+        <div className="section-kicker">{number}</div>
+        <h2>{title}</h2>
+        <p>{subtitle}</p>
+      </div>
+      {children}
+    </header>
+  );
+}
+function HelpRail({ help, results, c, onClose }) {
+  return (
+    <aside className="help-rail" aria-label="Calculation explanation">
+      <div className="help-top">
+        <BookOpen size={20} />
+        <span>Understand the numbers</span>
+        {help && (
+          <button
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Clear explanation"
+          >
+            <X />
+          </button>
+        )}
+      </div>
+      {help ? (
+        <>
+          <span className="eyebrow">
+            {yearLabel(help.year)} ·{" "}
+            {help.scope ? segNames[help.scope] : "Combined company"}
+          </span>
+          <h3>{help.label}</h3>
+          <p>{help.description}</p>
+          <div className="help-answer">
+            {format(
+              getAt(
+                help.scope
+                  ? results[help.year][help.scope]
+                  : results[help.year],
+                help.key,
+              ),
+              help.unit,
+            )}
+          </div>
+          <p className="help-formula">
+            {formula(c, results, help.scope, help.key, help.year)}
+          </p>
+          <SourceNote year={help.year} />
+        </>
+      ) : (
+        <>
+          <h3>A model you can follow.</h3>
+          <p>
+            Hover over any result to reveal <strong>Explain</strong>. Click its
+            name or a year’s value to see the numbers behind it.
+          </p>
+          <div className="help-tip">
+            <Calculator size={22} />
+            <p>
+              Every calculation opens in place. Click again to tuck it away.
+            </p>
+          </div>
+          <h4>Start with the businesses</h4>
+          <p>
+            NeuroStar sells devices and treatment-related products. Greenbrook
+            provides care through clinics.
+          </p>
+          <h4>Then bring them together</h4>
+          <p>
+            Add their profits and subtract company-wide costs, interest and
+            taxes to reach earnings for shareholders.
+          </p>
+        </>
+      )}
+      <div className="rail-footer">
+        <span className="eyebrow">A quick guide</span>
+        <p>
+          <strong>m</strong> means millions.
+          <br />
+          <strong>E</strong> means an estimate.
+          <br />
+          <strong>N/M</strong> means not meaningful.
+        </p>
+        <p>
+          FY2025 is a historical reference. FY2026–FY2028 are editable
+          scenarios, not company guidance.
+        </p>
+      </div>
+    </aside>
+  );
+}
+function SegmentSection({
+  s,
+  c,
+  results,
+  update,
+  expanded,
+  setExpanded,
+  setHelp,
+}) {
+  const drivers = [
+    [
+      "revenueGrowth",
+      "Sales growth",
+      "How much sales change from the previous year.",
+    ],
+    s === "ns"
+      ? [
+          "margin",
+          "Gross margin",
+          "The share of sales left after direct costs.",
+        ]
+      : [
+          "costGrowth",
+          "Direct service cost growth",
+          "How fast the direct cost of providing care changes.",
+        ],
+    [
+      "sgaGrowth",
+      "Selling & admin cost growth",
+      "Direct selling, general and administrative costs.",
+    ],
+    [
+      "rdGrowth",
+      "Research cost growth",
+      "Direct research and development spending.",
+    ],
+  ];
+  return (
+    <section id={s} className="model-section">
+      <SectionTitle
+        number={s === "ns" ? "01 / DEVICE BUSINESS" : "02 / CLINIC BUSINESS"}
+        title={segNames[s]}
+        subtitle={
+          s === "ns"
+            ? "Model sales, margins and costs for the device business."
+            : "Grow clinic sales and the cost of delivering care independently."
+        }
+      />
+      <div className="table-scroll">
+        <table className="model-table assumptions">
+          <YearHead first="Assumptions" />
+          <tbody>
+            {drivers.map(([key, label, desc]) => (
+              <tr key={key}>
+                <th scope="row">
+                  <strong>{label}</strong>
+                  <small>{desc}</small>
+                </th>
+                {YEARS.map((y) => (
+                  <td key={y} className={y === 2025 ? "history" : ""}>
+                    {y < 2027 ? (
+                      format(referenceGrowth(s, key, y, results), "pct")
+                    ) : (
+                      <NumberInput
+                        label={`${segNames[s]} ${label} ${y}`}
+                        value={c.forecast[y][s][key]}
+                        unit="pct"
+                        min={key === "margin" ? 0 : -100}
+                        max={key === "margin" ? 100 : undefined}
+                        onChange={(v) => update(`forecast.${y}.${s}.${key}`, v)}
+                      />
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {s === "gb" && (
+        <p className="table-note">
+          FY2025 growth includes the first full year of Greenbrook ownership;
+          FY2024 includes only the post-acquisition period. It is not an organic
+          growth comparison.
+        </p>
+      )}
+      <div className="results-heading">
+        <h3>{segNames[s]} results</h3>
+        <span>Before company-wide costs · $m</span>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table">
+          <YearHead first="Annual results" sub={false} />
+          <tbody>
+            {segmentRows.map((row) => (
+              <MetricRow
+                key={row[0]}
+                scope={s}
+                row={row}
+                c={c}
+                results={results}
+                expanded={expanded}
+                setExpanded={setExpanded}
+                onExplain={setHelp}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="table-note">
+        2028 growth starts from your 2027 results. Hover or focus a result, then
+        click to explore its calculation.
+      </p>
+    </section>
+  );
+}
+function Baseline({ c, update }) {
+  const [mode, setMode] = useState("annual");
+  const groups = [
+    ...["ns", "gb"].flatMap((s) =>
+      ["revenue", "cogs", "sga", "rd"].map((k) => ({
+        path: `${s}.${k}`,
+        label: `${segNames[s]} · ${segmentRows.find((r) => r[0] === k)[1]}`,
+      })),
+    ),
+    ...[
+      "corporate",
+      "adjustment",
+      "interest",
+      "debtLoss",
+      "other",
+      "tax",
+      "nci",
+    ].map((k) => ({
+      path: k,
+      label: consolidatedRows.find((r) => r[0] === k)[1],
+    })),
+  ];
+  return (
+    <section id="baseline" className="baseline">
+      <details>
+        <summary>
+          <div>
+            <span className="eyebrow">YOUR STARTING POINT</span>
+            <h2>Review the FY2026 baseline</h2>
+            <p>
+              Workbook estimates, ready to edit. FY2025 stays beside you as a
+              reference.
+            </p>
+          </div>
+          <span className="summary-action">
+            Edit starting figures <CaretDown />
+          </span>
+        </summary>
+        <div className="baseline-body">
+          <div className="segmented">
+            <button
+              aria-pressed={mode === "annual"}
+              onClick={() => setMode("annual")}
+            >
+              Annual totals
+            </button>
+            <button aria-pressed={mode === "q4"} onClick={() => setMode("q4")}>
+              Nine months + Q4
+            </button>
+          </div>
+          <p className="table-note">
+            {mode === "q4"
+              ? "Reported nine-month figures stay fixed. Edit Q4 to calculate the annual baseline. Share averages are entered separately; they are not added across quarters."
+              : "Enter annual dollars in millions. Expenses are positive; other income, tax benefits, NCI losses and the reconciliation adjustment may be negative."}
+          </p>
+          <div className="table-scroll">
+            <table className="model-table">
+              <thead>
+                <tr>
+                  <th>Starting figure · $m</th>
+                  <th>
+                    FY2025<small>Reference</small>
+                  </th>
+                  {mode === "q4" && (
+                    <th>
+                      9M 2026<small>Reported</small>
+                    </th>
+                  )}
+                  <th>
+                    {mode === "q4" ? "Q4 2026E" : "FY2026E"}
+                    <small>Editable</small>
+                  </th>
+                  {mode === "q4" && (
+                    <th>
+                      FY2026E<small>Annual total</small>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((g) => {
+                  const total = getAt(c.base, g.path),
+                    ytd = getAt(seed.nineMonths, g.path),
+                    min = ["other", "tax", "nci", "adjustment"].includes(g.path)
+                      ? undefined
+                      : 0;
+                  return (
+                    <tr key={g.path}>
+                      <th scope="row">{g.label}</th>
+                      <td className="history">
+                        {format(getAt(seed.history, g.path))}
+                      </td>
+                      {mode === "q4" && <td>{format(ytd)}</td>}
+                      <td>
+                        <NumberInput
+                          label={`${mode === "q4" ? "Q4" : "2026 baseline"} ${g.label}`}
+                          value={mode === "q4" ? total - ytd : total}
+                          min={min}
+                          onChange={(v) =>
+                            update(
+                              `base.${g.path}`,
+                              mode === "q4" ? ytd + v : v,
+                            )
+                          }
+                        />
+                      </td>
+                      {mode === "q4" && <td>{format(total)}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="table-note">
+            The segment and consolidated operating-cost totals reconcile without
+            an extra adjustment. The signed adjustment field is available if
+            your assumptions require one.
+          </p>
+          <SourceNote year={2026} />
+        </div>
+      </details>
+    </section>
+  );
+}
+function Consolidated({ c, results, update, expanded, setExpanded, setHelp }) {
+  function renderInput(key, y) {
+    if (y === 2025) return null;
+    const root = y === 2026 ? "base" : `forecast.${y}`;
+    if (
+      ["interest", "debtLoss", "other", "tax", "nci", "adjustment"].includes(
+        key,
+      )
+    ) {
+      if (key === "tax" && getAt(c, `${root}.taxMode`) === "rate") return null;
+      return (
+        <NumberInput
+          value={getAt(c, `${root}.${key}`)}
+          label={`${consolidatedRows.find((r) => r[0] === key)[1]} ${y}`}
+          min={["interest", "debtLoss"].includes(key) ? 0 : undefined}
+          onChange={(v) => update(`${root}.${key}`, v)}
+        />
+      );
+    }
+    return null;
+  }
+  return (
+    <section id="combined" className="model-section">
+      <SectionTitle
+        number="03 / COMBINED COMPANY"
+        title="From sales to shareholder profit"
+        subtitle="Bring the businesses together, then account for company-wide costs, interest and taxes."
+      />
+      <div className="table-scroll">
+        <table className="model-table assumptions">
+          <YearHead first="Company-wide assumptions" />
+          <tbody>
+            <tr>
+              <th>
+                Company-wide cost growth
+                <small>Corporate G&A changes from the prior year.</small>
+              </th>
+              {YEARS.map((y) => (
+                <td key={y}>
+                  {y < 2027 ? (
+                    format(
+                      growth(
+                        results[y].corporate,
+                        y === 2025
+                          ? seed.prior.corporate
+                          : results[y - 1].corporate,
+                      ),
+                      "pct",
+                    )
+                  ) : (
+                    <NumberInput
+                      value={c.forecast[y].corporateGrowth}
+                      min={-100}
+                      label={`Company-wide cost growth ${y}`}
+                      unit="pct"
+                      onChange={(v) =>
+                        update(`forecast.${y}.corporateGrowth`, v)
+                      }
+                    />
+                  )}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <th>
+                How to enter taxes
+                <small>
+                  Dollar amount, or a rate on positive annual pretax profit.
+                </small>
+              </th>
+              {YEARS.map((y) => {
+                const p = y === 2026 ? "base" : `forecast.${y}`;
+                return (
+                  <td key={y}>
+                    {y === 2025 ? (
+                      <span className="muted">Reported</span>
+                    ) : (
+                      <>
+                        <select
+                          aria-label={`Tax method ${y}`}
+                          value={getAt(c, `${p}.taxMode`)}
+                          onChange={(e) =>
+                            update(`${p}.taxMode`, e.target.value)
+                          }
+                        >
+                          <option value="dollars">Dollar amount</option>
+                          <option value="rate">Effective rate</option>
+                        </select>
+                        {getAt(c, `${p}.taxMode`) === "rate" && (
+                          <NumberInput
+                            label={`Tax rate ${y}`}
+                            unit="pct"
+                            min={0}
+                            max={100}
+                            value={getAt(c, `${p}.taxRate`)}
+                            onChange={(v) => update(`${p}.taxRate`, v)}
+                          />
+                        )}
+                      </>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="results-heading">
+        <h3>Consolidated income statement</h3>
+        <span>Annual amounts · $m</span>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table">
+          <YearHead first="Earnings calculation" />
+          <tbody>
+            {consolidatedRows.map((row) => (
+              <MetricRow
+                key={row[0]}
+                row={row}
+                c={c}
+                results={results}
+                expanded={expanded}
+                setExpanded={setExpanded}
+                onExplain={setHelp}
+                renderInput={renderInput}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="table-note">
+        Corporate G&A appears once in total operating costs. The 2025 and
+        nine-month 2026 filings disclose no transactions between the reportable
+        segments. Tax-rate mode is annual; it can differ from the workbook’s
+        quarterly tax method.
+      </p>
+    </section>
+  );
+}
+function Shares({ c, results, update, expanded, setExpanded, setHelp }) {
+  return (
+    <section id="shares" className="model-section">
+      <SectionTitle
+        number="04 / EARNINGS PER SHARE"
+        title="Divide the profit across shares"
+        subtitle="Use average shares during the year for EPS. Valuation-date shares are separate."
+      />
+      <div className="table-scroll">
+        <table className="model-table">
+          <YearHead first="Shares in millions · EPS in dollars" />
+          <tbody>
+            {shareRows.map((row) => (
+              <MetricRow
+                key={row[0]}
+                row={row}
+                c={c}
+                results={results}
+                expanded={expanded}
+                setExpanded={setExpanded}
+                onExplain={setHelp}
+                renderInput={(key, y) => {
+                  if (y === 2025 || !["basic", "diluted"].includes(key))
+                    return null;
+                  const root = y === 2026 ? "base" : `forecast.${y}`;
+                  return (
+                    <NumberInput
+                      unit="shares"
+                      label={`${row[1]} ${y}`}
+                      min={
+                        key === "diluted" ? getAt(c, `${root}.basic`) : 0.000001
+                      }
+                      value={getAt(c, `${root}.${key}`)}
+                      onChange={(v) => update(`${root}.${key}`, v)}
+                    />
+                  );
+                }}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="note-box">
+        <Info size={19} />
+        <p>
+          Forecast share counts start as{" "}
+          <strong>editable workbook assumptions</strong>, not verified future
+          issued shares. In a loss year, the model excludes extra shares that
+          would make the loss per share look smaller. In a profit year, the
+          diluted input must include basic shares. This simplified EPS model
+          does not calculate security-by-security conversion or numerator
+          adjustments.
+        </p>
+      </div>
+    </section>
+  );
+}
+function CapitalTable({ cap, update, prefix }) {
+  const labels = [
+    ["cash", "Cash available to equity holders"],
+    ["debt", "Debt principal"],
+    ["nci", "Minority owners’ equity claim"],
+    ["preferred", "Preferred equity claims"],
+    ["basic", "Basic shares outstanding"],
+    ["fullyDiluted", "Fully diluted valuation shares"],
+  ];
+  return (
+    <>
+      <div className="date-field">
+        <label>
+          Capital structure date
+          <input
+            type="date"
+            aria-label={`${prefix} capital date`}
+            value={cap.date}
+            onChange={(e) => update(`${prefix}.date`, e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table">
+          <thead>
+            <tr>
+              <th>Capital structure</th>
+              <th>FY2025 reference</th>
+              <th>Valuation assumption</th>
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map(([k, l]) => (
+              <tr key={k}>
+                <th>{l}</th>
+                <td className="history">
+                  {format(
+                    seed.capital2025[k],
+                    ["basic", "fullyDiluted"].includes(k) ? "shares" : "money",
+                  )}
+                </td>
+                <td>
+                  <NumberInput
+                    label={`${prefix} ${l}`}
+                    unit={
+                      ["basic", "fullyDiluted"].includes(k) ? "shares" : "money"
+                    }
+                    min={
+                      k === "fullyDiluted"
+                        ? cap.basic
+                        : k === "basic"
+                          ? 0.000001
+                          : 0
+                    }
+                    value={cap[k]}
+                    onChange={(v) => update(`${prefix}.${k}`, v)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <label className="wide-field">
+        Basis / source note
+        <textarea
+          value={cap.basis}
+          maxLength={1000}
+          onChange={(e) => update(`${prefix}.basis`, e.target.value)}
+        />
+      </label>
+    </>
+  );
+}
+function valuationFormula(c, v) {
+  const calc = valueCase(c, v),
+    r = calculate(c)[v.year],
+    cap = v.mode === "today" ? v.current : v.target,
+    m = (n) => format(n, "money", 6);
+  if (calc.reason) return calc.reason;
+  const base =
+    v.metric === "pe"
+      ? `${format(r.eps, "eps", 6)} diluted EPS × ${v.multiple} = ${format(calc.price, "price", 6)} per share`
+      : v.metric === "market"
+        ? `${m(r.common)} shareholder profit × ${v.multiple} = ${m(calc.equity)} equity value; ÷ ${format(calc.shares, "shares", 6)} shares = ${format(calc.price, "price", 6)} per share`
+        : `${m(r.op)} operating profit × ${v.multiple} = ${m(calc.ev)} enterprise value. + ${m(cap.cash)} cash − ${m(cap.debt)} debt − ${m(cap.nci)} minority equity − ${m(cap.preferred)} preferred claims = ${m(calc.equity)} common equity. ÷ ${format(calc.shares, "shares", 6)} shares = ${format(calc.price, "price", 6)} per share.`;
+  return base;
+}
+function Valuation({ c, update }) {
+  const v = c.valuation,
+    calc = valueCase(c),
+    cap = v.mode === "today" ? v.current : v.target;
+  const [open, setOpen] = useState(false);
+  const equation = valuationFormula(c, v);
+  return (
+    <section id="valuation" className="model-section">
+      <SectionTitle
+        number="05 / VALUATION"
+        title="What could a share be worth?"
+        subtitle="Apply a multiple to your forecast. The result is an implied value, not a price prediction."
+      />
+      <div className="valuation-controls">
+        <label>
+          Forecast year
+          <select
+            value={v.year}
+            onChange={(e) => update("valuation.year", Number(e.target.value))}
+          >
+            <option value={2027}>FY2027E</option>
+            <option value={2028}>FY2028E</option>
+          </select>
+        </label>
+        <label>
+          Valuation method
+          <select
+            value={v.metric}
+            onChange={(e) => update("valuation.metric", e.target.value)}
+          >
+            <option value="pe">Price / earnings (P/E)</option>
+            <option value="ev">Enterprise value / operating profit</option>
+            <option value="market">Market value / shareholder profit</option>
+          </select>
+        </label>
+        <label>
+          Multiple
+          <NumberInput
+            label="Valuation multiple"
+            value={v.multiple}
+            min={0.000001}
+            unit="multiple"
+            onChange={(n) => update("valuation.multiple", n)}
+          />
+        </label>
+      </div>
+      <p className="table-note">
+        {v.metric === "pe"
+          ? "P/E multiplies diluted earnings per share directly. No cash/debt bridge or second share division is applied."
+          : v.metric === "ev"
+            ? "Enterprise value is the value of the operating business. Add cash and subtract debt and other owners’ claims to reach common equity."
+            : "Multiply profit for common shareholders to estimate market value, then divide by the chosen valuation share count."}
+      </p>
+      <div className="mode-options">
+        <label>
+          <input
+            type="radio"
+            name="valuation-mode"
+            checked={v.mode === "today"}
+            onChange={() => update("valuation.mode", "today")}
+          />
+          <span>
+            <strong>Forward-multiple value today</strong>
+            <small>
+              Apply a multiple to future earnings without discounting.
+            </small>
+          </span>
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="valuation-mode"
+            checked={v.mode === "future"}
+            onChange={() => update("valuation.mode", "future")}
+          />
+          <span>
+            <strong>Future target, discounted to today</strong>
+            <small>Estimate a target-date value, then discount it back.</small>
+          </span>
+        </label>
+      </div>
+      <div className="date-controls">
+        <label>
+          Valuation date
+          <input
+            type="date"
+            value={v.asOf}
+            onChange={(e) => update("valuation.asOf", e.target.value)}
+          />
+        </label>
+        {v.mode === "future" && (
+          <>
+            <label>
+              Target date
+              <input
+                type="date"
+                value={v.targetDate}
+                onChange={(e) => update("valuation.targetDate", e.target.value)}
+              />
+            </label>
+            <label>
+              Annual discount rate
+              <NumberInput
+                label="Discount rate"
+                unit="pct"
+                min={0}
+                max={100}
+                value={v.discount}
+                onChange={(n) => update("valuation.discount", n)}
+              />
+            </label>
+          </>
+        )}
+      </div>
+      <button
+        className="price-result"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        <span>
+          <span className="eyebrow">
+            {v.mode === "future"
+              ? "PRESENT VALUE OF FUTURE TARGET"
+              : "IMPLIED SHARE PRICE"}{" "}
+            · {yearLabel(v.year)}
+          </span>
+          <small>Click to {open ? "hide" : "see"} the calculation</small>
+        </span>
+        <strong>{format(calc.present, "price")}</strong>
+        <CaretDown className={open ? "rotated" : ""} />
+      </button>
+      {calc.reason && (
+        <p className="input-error" role="status">
+          {calc.reason}
+        </p>
+      )}
+      {open && (
+        <div className="calculation-panel">
+          <h3>From your forecast to a share value</h3>
+          <p className="formula">{calc.reason || equation}</p>
+          {v.mode === "future" && (
+            <p>
+              {format(calc.price, "price", 6)} future target ÷ (1 +{" "}
+              {format(v.discount, "pct")})^
+              {Number.isFinite(calc.years) ? calc.years.toFixed(6) : "N/M"}{" "}
+              years = {format(calc.present, "price", 6)} present value.
+            </p>
+          )}
+          <p className="source-note">
+            Uses full-precision earnings. The displayed EPS is rounded. A
+            multiple of {v.multiple} means valuing the selected earnings at{" "}
+            {v.multiple} times their annual amount.
+          </p>
+        </div>
+      )}
+      <div className="history-valuation">
+        <span>FY2025 reference</span>
+        <strong>N/M</strong>
+        <p>
+          FY2025 operating profit and common earnings were negative, so these
+          positive earnings multiples do not produce a meaningful historical
+          implied price.
+        </p>
+      </div>
+      <details className="capital-details">
+        <summary>
+          Valuation share counts and cash / debt <CaretDown />
+        </summary>
+        <p className="table-note">
+          These are point-in-time shares, separate from annual EPS averages.{" "}
+          {v.metric === "pe"
+            ? "They do not affect the selected P/E calculation."
+            : "They affect the selected equity-value calculation."}{" "}
+          The current baseline predates the November offering. Closing and
+          subsequent debt repayment were not confirmed in the reviewed filing;
+          update these assumptions before using a current capital structure.
+        </p>
+        {v.metric !== "pe" && (
+          <label className="wide-field">
+            Divide equity value by
+            <select
+              value={v.shareBasis}
+              onChange={(e) => update("valuation.shareBasis", e.target.value)}
+            >
+              <option value="fullyDiluted">
+                Fully diluted valuation shares
+              </option>
+              <option value="basic">Basic shares outstanding</option>
+            </select>
+          </label>
+        )}
+        <CapitalTable
+          cap={cap}
+          update={update}
+          prefix={`valuation.${v.mode === "today" ? "current" : "target"}`}
+        />
+        <p className="source-note">
+          FY2025 cash/debt/NCI: annual filing. Fully diluted reference adds
+          outstanding awards to basic shares without exercise proceeds. The NCI
+          book value is a proxy for an equity claim, not a verified market
+          valuation. Restricted cash is excluded. Lease liabilities are excluded
+          consistently with unadjusted operating profit.
+        </p>
+      </details>
+      <div className="reference-quote">
+        <label>
+          Reference market price (optional)
+          <NumberInput
+            label="Reference market price"
+            optional
+            unit="price"
+            min={0.000001}
+            value={v.quote}
+            onChange={(n) => update("valuation.quote", n)}
+          />
+        </label>
+        <label>
+          Quote date
+          <input
+            type="date"
+            value={v.quoteDate}
+            onChange={(e) => update("valuation.quoteDate", e.target.value)}
+          />
+        </label>
+        <div>
+          <span className="eyebrow">UPSIDE / DOWNSIDE</span>
+          <strong>
+            {v.quote && v.quoteDate ? format(calc.upside, "pct") : "—"}
+          </strong>
+          <small>
+            {v.quote && !v.quoteDate
+              ? "Add the quote date to compare."
+              : "Implied value ÷ reference price − 1"}
+          </small>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Compare({ cases, c, onClose }) {
+  const [aId, setA] = useState(cases.find((x) => x.id !== c.id)?.id || c.id),
+    [bId, setB] = useState(c.id),
+    [year, setYear] = useState(2028),
+    [match, setMatch] = useState(true),
+    [onlyChanges, setOnlyChanges] = useState(true),
+    [openResult, setOpenResult] = useState(null);
+  const a = cases.find((x) => x.id === aId) || cases[0],
+    b = cases.find((x) => x.id === bId) || c,
+    A = calculate(a),
+    B = calculate(b),
+    va = { ...a.valuation, year },
+    vb = { ...(match ? a.valuation : b.valuation), year },
+    av = valueCase(a, va),
+    bv = valueCase(b, vb),
+    diffs = differences(a, b),
+    bridge = contributions(a, b, year);
+  const rows = [
+    ["ns.revenue", "NeuroStar sales", "money"],
+    ["ns.profit", "NeuroStar profit", "money"],
+    ["gb.revenue", "Greenbrook sales", "money"],
+    ["gb.profit", "Greenbrook profit", "money"],
+    ["op", "Operating profit", "money"],
+    ["pretax", "Profit before tax", "money"],
+    ["net", "Consolidated net income", "money"],
+    ["common", "Common shareholder profit", "money"],
+    ["basicEPS", "Basic EPS", "eps"],
+    ["eps", "Diluted EPS", "eps"],
+  ];
+  return (
+    <section id="comparison" className="comparison">
+      <SectionTitle
+        number="COMPARE / TWO CASES"
+        title="See what changed"
+        subtitle="Keep valuation settings matched to isolate the operating assumptions."
+      >
+        <button onClick={onClose}>
+          <X size={16} /> Close comparison
+        </button>
+      </SectionTitle>
+      <div className="compare-selectors">
+        <label>
+          Case A
+          <select value={a.id} onChange={(e) => setA(e.target.value)}>
+            {cases.map((x) => (
+              <option value={x.id} key={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ArrowsLeftRight size={22} />
+        <label>
+          Case B
+          <select value={b.id} onChange={(e) => setB(e.target.value)}>
+            {cases.map((x) => (
+              <option value={x.id} key={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Explain changes in
+          <select
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+          >
+            <option value={2027}>FY2027E</option>
+            <option value={2028}>FY2028E</option>
+          </select>
+        </label>
+      </div>
+      {cases.length === 1 && (
+        <p className="note-box">
+          Duplicate your case above, change a few assumptions, then return here
+          to compare them.
+        </p>
+      )}
+      <label className="check-label">
+        <input
+          type="checkbox"
+          checked={match}
+          onChange={(e) => setMatch(e.target.checked)}
+        />{" "}
+        Use Case A’s valuation settings for both cases
+      </label>
+      <p className="table-note">
+        {match
+          ? `Both use ${va.multiple}× ${va.metric === "pe" ? "P/E" : va.metric === "ev" ? "operating profit" : "common earnings"}, ${va.mode === "today" ? "without discounting" : "discounted to " + va.asOf}, and the same capital structure.`
+          : "Each case uses its own valuation method, multiple, capital structure and discount settings."}
+      </p>
+      <div className="table-scroll">
+        <table className="model-table compare-table">
+          <thead>
+            <tr>
+              <th>Result</th>
+              <th className="history">
+                FY2025<small>Reference</small>
+              </th>
+              {[2027, 2028].map((y) => (
+                <React.Fragment key={y}>
+                  <th>
+                    {a.name}
+                    <small>{yearLabel(y)}</small>
+                  </th>
+                  <th>
+                    {b.name}
+                    <small>{yearLabel(y)}</small>
+                  </th>
+                  <th>
+                    Change<small>B − A</small>
+                  </th>
+                </React.Fragment>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([k, l, u]) => (
+              <React.Fragment key={k}>
+                <tr className="metric-row">
+                  <th>
+                    <button
+                      className="metric-name"
+                      aria-expanded={openResult === k}
+                      onClick={() => setOpenResult(openResult === k ? null : k)}
+                    >
+                      <strong>{l}</strong>
+                      <span className="calc-affordance">
+                        <CaretDown />
+                        <span>{openResult === k ? "Hide" : "Explain"}</span>
+                      </span>
+                    </button>
+                  </th>
+                  <td className="history">{format(getAt(A[2025], k), u)}</td>
+                  {[2027, 2028].map((y) => (
+                    <React.Fragment key={y}>
+                      <td>{format(getAt(A[y], k), u)}</td>
+                      <td>{format(getAt(B[y], k), u)}</td>
+                      <td className="delta">
+                        {format(getAt(B[y], k) - getAt(A[y], k), u)}
+                      </td>
+                    </React.Fragment>
+                  ))}
+                </tr>
+                {openResult === k && (
+                  <tr className="calculation-row">
+                    <td colSpan={8}>
+                      <h3>
+                        {l} · {yearLabel(year)}
+                      </h3>
+                      {[
+                        [a, A],
+                        [b, B],
+                      ].map(([item, calc]) => {
+                        const parts = k.split(".");
+                        return (
+                          <p key={item === a ? "a" : "b"}>
+                            <strong>{item.name}: </strong>
+                            {formula(
+                              item,
+                              calc,
+                              parts.length === 2 ? parts[0] : "",
+                              parts.at(-1),
+                              year,
+                            )}
+                          </p>
+                        );
+                      })}
+                      <p>
+                        Change: {format(getAt(B[year], k), u, 6)} − (
+                        {format(getAt(A[year], k), u, 6)}) ={" "}
+                        {format(getAt(B[year], k) - getAt(A[year], k), u, 6)}.
+                      </p>
+                      <p>
+                        FY2025 reference:{" "}
+                        {formula(
+                          a,
+                          A,
+                          k.includes(".") ? k.split(".")[0] : "",
+                          k.split(".").at(-1),
+                          2025,
+                        )}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            ))}
+            <tr className="total-row metric-row">
+              <th>
+                <button
+                  className="metric-name"
+                  aria-expanded={openResult === "price"}
+                  onClick={() =>
+                    setOpenResult(openResult === "price" ? null : "price")
+                  }
+                >
+                  Implied share price
+                  <span className="calc-affordance">
+                    <CaretDown />
+                    <span>Explain</span>
+                  </span>
+                </button>
+              </th>
+              <td className="history">N/M</td>
+              {[2027, 2028].map((y) => {
+                const x = valueCase(a, { ...va, year: y }).present,
+                  z = valueCase(b, { ...vb, year: y }).present;
+                return (
+                  <React.Fragment key={y}>
+                    <td>{format(x, "price")}</td>
+                    <td>{format(z, "price")}</td>
+                    <td>
+                      {format(x === null || z === null ? null : z - x, "price")}
+                    </td>
+                  </React.Fragment>
+                );
+              })}
+            </tr>
+            {openResult === "price" && (
+              <tr className="calculation-row">
+                <td colSpan={8}>
+                  <h3>Implied share price · {yearLabel(year)}</h3>
+                  {[
+                    [a, va, av],
+                    [b, vb, bv],
+                  ].map(([item, settings, val], i) => (
+                    <p key={i}>
+                      <strong>{item.name}: </strong>
+                      {valuationFormula(item, settings)}{" "}
+                      {settings.mode === "future" &&
+                        !val.reason &&
+                        `${format(val.price, "price", 6)} ÷ (1 + ${format(settings.discount, "pct")})^${val.years.toFixed(6)} years = ${format(val.present, "price", 6)} present value.`}
+                    </p>
+                  ))}
+                  <p>FY2025: N/M because earnings were negative.</p>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <details open>
+        <summary>
+          What moved shareholder profit in {year}? <CaretDown />
+        </summary>
+        <p className="table-note">
+          An exact bridge using B − A. Sales add to profit; cost increases
+          reduce it. These are changes in calculated dollars, so growth
+          interactions are included once.
+        </p>
+        <div className="profit-bridge">
+          <div>
+            <span>Start · {a.name}</span>
+            <strong>{format(A[year].common)}</strong>
+          </div>
+          {bridge
+            .filter((x) => Math.abs(x.delta) > 1e-9)
+            .map((x) => (
+              <div key={x.label}>
+                <span>{x.label}</span>
+                <strong>
+                  {x.delta > 0 ? "+" : ""}
+                  {format(x.delta)}
+                </strong>
+              </div>
+            ))}
+          <div className="bridge-end">
+            <span>Finish · {b.name}</span>
+            <strong>{format(B[year].common)}</strong>
+          </div>
+        </div>
+        <p className="table-note">
+          EPS earnings effect:{" "}
+          {format(
+            (B[year].common - A[year].common) / A[year].effectiveDiluted,
+            "eps",
+            6,
+          )}
+          . Share-count effect:{" "}
+          {format(
+            B[year].eps - B[year].common / A[year].effectiveDiluted,
+            "eps",
+            6,
+          )}
+          . Together: {format(B[year].eps - A[year].eps, "eps", 6)}.
+        </p>
+        <p className="table-note">
+          Share value: {format(av.present, "price")} →{" "}
+          {format(bv.present, "price")}.{" "}
+          {match
+            ? "With matched valuation settings, this reflects earnings changes and the EPS share effect (for P/E)."
+            : "Both operating and valuation assumptions can contribute; match settings to isolate operations."}
+        </p>
+      </details>
+      <details>
+        <summary>
+          Assumptions behind the change <CaretDown />
+        </summary>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={onlyChanges}
+            onChange={(e) => setOnlyChanges(e.target.checked)}
+          />{" "}
+          Changed assumptions only
+        </label>
+        {diffs.length === 0 && <p>No operating assumptions differ.</p>}
+        <div className="table-scroll">
+          <table className="model-table">
+            <thead>
+              <tr>
+                <th>Assumption</th>
+                <th>{a.name}</th>
+                <th>{b.name}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(onlyChanges ? diffs : allAssumptions(a, b)).map((d) => (
+                <tr key={d.path}>
+                  <th>{fieldLabel(d.path)}</th>
+                  <td>
+                    {typeof d.a === "number"
+                      ? d.a.toLocaleString("en-US", {
+                          maximumFractionDigits: 6,
+                        })
+                      : d.a}
+                  </td>
+                  <td>
+                    {typeof d.b === "number"
+                      ? d.b.toLocaleString("en-US", {
+                          maximumFractionDigits: 6,
+                        })
+                      : d.b}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  );
+}
+function allAssumptions(a, b) {
+  const out = [];
+  function walk(x, y, path) {
+    for (const k of Object.keys(x)) {
+      if (["id", "name", "valuation"].includes(k) && !path) continue;
+      const p = path ? `${path}.${k}` : k;
+      if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
+      else out.push({ path: p, a: x[k], b: y[k] });
+    }
+  }
+  walk(a, b, "");
+  return out;
+}
+export function App() {
+  const [loaded] = useState(initial),
+    [cases, setCases] = useState(loaded.cases),
+    [active, setActive] = useState(loaded.cases[0].id),
+    [warning, setWarning] = useState(loaded.warning),
+    [saveStatus, setSaveStatus] = useState("Saved on this browser"),
+    [expanded, setExpanded] = useState({}),
+    [help, setHelp] = useState(null),
+    [compare, setCompare] = useState(false),
+    [nav, setNav] = useState("ns"),
+    [summaryYear, setSummaryYear] = useState(2028),
+    [rename, setRename] = useState(false),
+    [name, setName] = useState(""),
+    [notice, setNotice] = useState(""),
+    [removed, setRemoved] = useState(null);
+  const upload = useRef(null);
+  const c = cases.find((x) => x.id === active) || cases[0],
+    results = calculate(c),
+    valuation = valueCase(c, { ...c.valuation, year: summaryYear });
+  useEffect(() => {
+    if (warning) return;
+    try {
+      cases.forEach(validateCase);
+      localStorage.setItem(STORAGE, JSON.stringify({ version: 1, cases }));
+      setSaveStatus("Saved on this browser");
+    } catch {
+      setSaveStatus("Could not save · export a backup");
+    }
+  }, [cases, warning]);
+  useEffect(() => {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (visible.length) setNav(visible[0].target.id);
+      },
+      { rootMargin: "-170px 0px -55% 0px" },
+    );
+    document.querySelectorAll("section[id]").forEach((n) => obs.observe(n));
+    return () => obs.disconnect();
+  }, [compare]);
+  function update(path, value) {
+    setCases((all) =>
+      all.map((x) => {
+        if (x.id !== c.id) return x;
+        let next = setAt(x, path, value);
+        if (path === "base.tax") next = setAt(next, "base.taxMode", "dollars");
+        if (path.endsWith(".basic")) {
+          const prefix = path.slice(0, -6);
+          if (prefix.includes("valuation")) {
+            if (getAt(next, `${prefix}.fullyDiluted`) < value)
+              next = setAt(next, `${prefix}.fullyDiluted`, value);
+          } else if (getAt(next, `${prefix}.diluted`) < value)
+            next = setAt(next, `${prefix}.diluted`, value);
+        }
+        return next;
+      }),
+    );
+  }
+  function duplicate() {
+    if (cases.length >= 50) {
+      setNotice(
+        "You can save up to 50 cases. Export a backup to keep an archive.",
+      );
+      return;
+    }
+    const copy = {
+      ...clone(c),
+      id: crypto.randomUUID(),
+      name: `${c.name.slice(0, 85)} copy`,
+    };
+    setCases([...cases, copy]);
+    setActive(copy.id);
+    setNotice("Case duplicated. Your original is unchanged.");
+  }
+  function exportCases() {
+    try {
+      cases.forEach(validateCase);
+    } catch (e) {
+      setNotice(`Check your inputs before exporting: ${e.message}`);
+      return;
+    }
+    const blob = new Blob(
+        [
+          JSON.stringify(
+            { version: 1, exportedAt: new Date().toISOString(), cases },
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      ),
+      url = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = "neuronetics-scenarios.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice(
+      "Backup exported. Keep this file to restore cases in another browser.",
+    );
+  }
+  async function importCases(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 2_000_000) throw Error("Backup is larger than 2 MB.");
+      const imported = parseBackup(await file.text());
+      if (cases.length + imported.length > 50)
+        throw Error("Import would exceed 50 saved cases.");
+      setCases((p) => [
+        ...p,
+        ...imported.map((x) => ({
+          ...x,
+          id: crypto.randomUUID(),
+          name: `${x.name.slice(0, 85)} (imported)`,
+        })),
+      ]);
+      setNotice(`Imported ${imported.length} cases. Existing cases were kept.`);
+    } catch (err) {
+      setNotice(`Import stopped: ${err.message}`);
+    } finally {
+      e.target.value = "";
+    }
+  }
+  const commonProps = { c, results, update, expanded, setExpanded, setHelp };
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to calculator
+      </a>
+      <header className="app-header">
+        <div className="brand">
+          <span className="eyebrow">INVESTMENTS / SCENARIO WORKSPACE</span>
+          <h1>
+            Neuronetics<span>Build a case. Understand the numbers.</span>
+          </h1>
+        </div>
+        <div className="case-toolbar">
+          <label className="sr-only" htmlFor="case">
+            Current scenario
+          </label>
+          <select
+            id="case"
+            value={c.id}
+            onChange={(e) => {
+              setActive(e.target.value);
+              setExpanded({});
+              setHelp(null);
+            }}
+          >
+            {cases.map((x) => (
+              <option value={x.id} key={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="icon-button"
+            onClick={() => {
+              setName(c.name);
+              setRename(true);
+            }}
+            aria-label="Rename current case"
+          >
+            Edit name
+          </button>
+          <button onClick={duplicate}>
+            <Copy size={17} /> Duplicate
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              setCompare(!compare);
+              if (!compare)
+                setTimeout(
+                  () =>
+                    document
+                      .getElementById("comparison")
+                      ?.scrollIntoView({ behavior: "smooth" }),
+                  50,
+                );
+            }}
+          >
+            <ArrowsLeftRight size={17} /> Compare
+          </button>
+        </div>
+      </header>
+      <div className="summary-bar">
+        <div className="summary-year">
+          <select
+            aria-label="Summary year"
+            value={summaryYear}
+            onChange={(e) => setSummaryYear(Number(e.target.value))}
+          >
+            {YEARS.map((y) => (
+              <option key={y} value={y}>
+                {yearLabel(y)}
+              </option>
+            ))}
+          </select>
+          <span>
+            {summaryYear === 2025 ? "Historical reference" : "Scenario results"}
+          </span>
+        </div>
+        {[
+          ["op", "Operating profit", "GAAP operating income", "money"],
+          [
+            "common",
+            "Shareholder profit",
+            "Net income for common holders",
+            "money",
+          ],
+          ["eps", "Earnings per share", "Diluted EPS", "eps"],
+        ].map(([k, l, d, u]) => (
+          <button
+            className="summary-metric"
+            key={k}
+            onClick={() => {
+              setHelp({
+                scope: "",
+                key: k,
+                label: l,
+                description: d,
+                unit: u,
+                year: summaryYear,
+              });
+              document
+                .getElementById(k === "eps" ? "shares" : "combined")
+                ?.scrollIntoView({ behavior: "smooth" });
+              setExpanded((p) => ({ ...p, [`company-${k}`]: summaryYear }));
+            }}
+          >
+            <span>{l}</span>
+            <strong>{format(results[summaryYear][k], u)}</strong>
+            <small>{d}</small>
+          </button>
+        ))}
+        <a href="#valuation" className="summary-metric">
+          <span>Implied share price</span>
+          <strong>
+            {summaryYear < 2027 ? "N/M" : format(valuation.present, "price")}
+          </strong>
+          <small>
+            {summaryYear < 2027
+              ? "Select 2027 or 2028 to value"
+              : `${c.valuation.multiple}× · ${c.valuation.metric === "pe" ? "P/E" : c.valuation.metric === "ev" ? "operating profit" : "common earnings"}`}
+          </small>
+        </a>
+      </div>
+      <div className="utility-bar">
+        <span>
+          <Check size={14} />
+          {saveStatus}
+        </span>
+        <span>All dollars and shares in millions, except per-share values</span>
+        <div>
+          <button onClick={exportCases}>
+            <DownloadSimple size={15} /> Export
+          </button>
+          <button onClick={() => upload.current?.click()}>
+            <UploadSimple size={15} /> Import
+          </button>
+          <input
+            hidden
+            ref={upload}
+            type="file"
+            accept=".json,application/json"
+            onChange={importCases}
+          />
+        </div>
+      </div>
+      {warning && (
+        <div className="status-banner" role="alert">
+          {warning}
+          <button onClick={() => setWarning("")}>
+            Save this fresh workspace
+          </button>
+        </div>
+      )}
+      {notice && (
+        <div className="status-banner" role="status">
+          {notice}
+          {removed && (
+            <button
+              onClick={() => {
+                setCases((p) => [...p, removed]);
+                setActive(removed.id);
+                setRemoved(null);
+                setNotice("Case restored.");
+              }}
+            >
+              Undo removal
+            </button>
+          )}
+          <button
+            className="icon-button"
+            aria-label="Dismiss message"
+            onClick={() => setNotice("")}
+          >
+            <X />
+          </button>
+        </div>
+      )}
+      <div className="workspace">
+        <nav className="section-nav" aria-label="Calculator sections">
+          {[
+            ["baseline", "Starting point"],
+            ["ns", "NeuroStar"],
+            ["gb", "Greenbrook"],
+            ["combined", "Combined earnings"],
+            ["shares", "Shares & EPS"],
+            ["valuation", "Share value"],
+            ["sources", "Sources & notes"],
+          ].map(([id, label]) => (
+            <a
+              className={nav === id ? "active" : ""}
+              href={`#${id}`}
+              onClick={() => setNav(id)}
+              key={id}
+            >
+              {label}
+            </a>
+          ))}
+          <div className="nav-note">
+            <span className="eyebrow">YOUR MODEL</span>
+            <p>
+              Change the inputs.
+              <br />
+              Follow the results.
+            </p>
+          </div>
+        </nav>
+        <main id="main">
+          {compare && (
+            <Compare cases={cases} c={c} onClose={() => setCompare(false)} />
+          )}
+          <Baseline c={c} update={update} />
+          <SegmentSection s="ns" {...commonProps} />
+          <SegmentSection s="gb" {...commonProps} />
+          <Consolidated {...commonProps} />
+          <Shares {...commonProps} />
+          <Valuation c={c} results={results} update={update} />
+          <section id="sources" className="model-section sources">
+            <SectionTitle
+              number="REFERENCE / MODEL NOTES"
+              title="Know where the numbers come from"
+              subtitle="The workbook is a read-only reference. Your scenarios live independently in this browser."
+            />
+            <ul>
+              <li>
+                <a href={SOURCES.annual} target="_blank" rel="noreferrer">
+                  2025 annual report <ArrowUpRight />
+                </a>
+                <p>
+                  FY2025 reference values and recast FY2024 segment figures for
+                  growth calculations. The model calculates EPS from annual
+                  earnings and share counts, so it shows more precision than
+                  reported rounded EPS.
+                </p>
+              </li>
+              <li>
+                <a href={SOURCES.quarterly} target="_blank" rel="noreferrer">
+                  September 2026 quarterly report <ArrowUpRight />
+                </a>
+                <p>
+                  Reported nine-month baseline, segment cost definitions and
+                  dated capital structure. The company reports segment profit
+                  before unallocated corporate G&A; this app preserves that
+                  distinction.
+                </p>
+              </li>
+              <li>
+                <a href={SOURCES.workbook} target="_blank" rel="noreferrer">
+                  Neuronetics Investment Model v2 <ArrowUpRight />
+                </a>
+                <p>
+                  Read-only snapshot taken November 16, 2026. FY2026 inputs and
+                  initial FY2027/FY2028 drivers reproduce the annual workbook
+                  estimates. Shares remain editable estimates. This app does not
+                  sync changes to the workbook.
+                </p>
+              </li>
+              <li>
+                <a href={SOURCES.offering} target="_blank" rel="noreferrer">
+                  November offering filing <ArrowUpRight />
+                </a>
+                <p>
+                  Announced issuance is not silently added to the dated
+                  valuation baseline. The reviewed filing describes an expected
+                  closing; actual closing, option exercise and subsequent debt
+                  repayment were not confirmed here.
+                </p>
+              </li>
+            </ul>
+            <details>
+              <summary>
+                Model boundaries <CaretDown />
+              </summary>
+              <p>
+                This is an annual operating and valuation model. It does not
+                forecast cash flow, financing needs or debt covenants. Future
+                cash, debt, minority claims and valuation shares are explicit
+                assumptions. Fully diluted valuation shares include outstanding
+                awards without modeling exercise proceeds; this differs from
+                diluted EPS. Change the tax and share assumptions to reflect
+                your case.
+              </p>
+              <p>
+                Gross margins use revenue as the denominator. Growth uses
+                prior-year values, including 2028 compounding from 2027. Zero
+                denominators display N/M. All formulas use full precision;
+                displayed numbers are rounded.
+              </p>
+            </details>
+            <button
+              className="reset-button"
+              onClick={() => {
+                const fresh = newCase("Workbook starting case");
+                if (cases.length < 50) {
+                  setCases([...cases, fresh]);
+                  setActive(fresh.id);
+                  setNotice(
+                    "Added a fresh starting case; existing scenarios were kept.",
+                  );
+                }
+              }}
+            >
+              <ArrowCounterClockwise size={16} /> Add a fresh workbook starting
+              case
+            </button>
+          </section>
+          <footer>
+            Neuronetics scenario workspace{" "}
+            <span>Built for thoughtful assumptions.</span>
+          </footer>
+        </main>
+        <HelpRail
+          help={help}
+          results={results}
+          c={c}
+          onClose={() => setHelp(null)}
+        />
+      </div>
+      {rename && (
+        <div className="modal-backdrop" onClick={() => setRename(false)}>
+          <form
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-title"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setRename(false);
+                return;
+              }
+              if (e.key === "Tab") {
+                const nodes = [
+                  ...e.currentTarget.querySelectorAll("input,button"),
+                ].filter((n) => !n.disabled);
+                const first = nodes[0],
+                  last = nodes.at(-1);
+                if (e.shiftKey && document.activeElement === first) {
+                  e.preventDefault();
+                  last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                  e.preventDefault();
+                  first.focus();
+                }
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) {
+                update("name", name.trim());
+                setRename(false);
+              }
+            }}
+          >
+            <h2 id="rename-title">Name this case</h2>
+            <label>
+              Scenario name
+              <input
+                autoFocus
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setRename(false);
+                }}
+              />
+            </label>
+            <div>
+              <button
+                type="button"
+                disabled={cases.length === 1}
+                onClick={() => {
+                  setRemoved(c);
+                  setCases((p) => p.filter((x) => x.id !== c.id));
+                  setActive(cases.find((x) => x.id !== c.id).id);
+                  setRename(false);
+                  setNotice("Case removed. You can undo this action.");
+                }}
+              >
+                Remove case
+              </button>
+              <button type="button" onClick={() => setRename(false)}>
+                Cancel
+              </button>
+              <button className="primary" type="submit" disabled={!name.trim()}>
+                Save name
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,75 @@
+# Design QA — November 16, 2026
+
+final result: passed
+
+## Visual truth and evidence
+
+Selected option 2 references: `design/selected-segments.png` (1122 × 1402 pixels) and `design/selected-consolidated.png` (946 × 1663 pixels). These are generated design boards, without a browser CSS viewport or device density. The final implementation intentionally adds the subsequently requested FY2025 column and per-result disclosure, replaces illustrative values with sourced data, and uses more vertical space for plain-language descriptions.
+
+Rendered local app: http://127.0.0.1:4178/. Screenshots in `qa-artifacts/`:
+
+- `overview.jpg`: final starting screen, base case, disclosures closed, default explanation rail. 1279 × 1096 captured pixels; measured browser viewport 1167 × 986 CSS pixels.
+- `segments-desktop.jpg`: NeuroStar gross-profit disclosure open, FY2028, with all four years visible. Captured 1367 × 1731 pixels after requesting 1122 × 1402 viewport; actual browser reported 1246 × 1557 CSS pixels because of its existing 90% zoom.
+- `consolidated-desktop.jpg`: focused operating-profit formula, FY2025–FY2028 results and nonoperating bridge inputs. 1279 × 1096 pixels.
+- `comparison-desktop.jpg`: two cases, historical reference, forecast differences and expanded operating-profit calculations.
+- `mobile-overview.jpg`: 463 × 1042 pixels. Requested 390 × 844, measured 433 × 937 CSS pixels at existing zoom. The page width was 416 CSS pixels, below the viewport width; tables have deliberate horizontal scrolling inside their containers.
+- `mobile-segments.jpg` and `mobile-shares.jpg`: supplementary detail states. Native browser captures of scrolled states contain trailing canvas; they are used only for the visible content regions, not to infer page whitespace.
+
+The reference and rendered screenshots were opened together in the same comparison inputs: segment reference + open segment; consolidated reference + operating-profit detail; segment reference + final overview. Full-view comparisons evaluated the three-column composition, hierarchy, colors and typography. Focused visible table/disclosure regions evaluated labels, numeric alignment, input contrast, totals, formulas and year controls. Comparisons were proportional content-region comparisons, not pixel-diff comparisons: capture density, source-board aspect ratios, the added historical column and increased description spacing prevent a literal pixel overlay. No screenshot was stretched or presented as a same-size overlay.
+
+## Findings and resolved issues
+
+No actionable P0/P1/P2 visual findings remain.
+
+- Resolved input defect: changing precision on focus could interfere with the first fill. Focus no longer rewrites the input. Retested entering 25% NeuroStar growth from an unfocused input; FY2028 sales became $76.88m and the original case stayed $68.99m.
+- Resolved consistency gap: comparison originally lacked FY2025 and per-result disclosures. Both were added. The final comparison screenshot and DOM verification show historical operating loss of $31.436m and the actual A/B calculation, with a reconciled $6.070578m difference.
+- Resolved readability issue: initial six-decimal inputs were too busy. Percentages display up to two decimals and dollar/share entries up to three; expanded formulas retain six decimals. Full precision remains stored unless edited.
+- Resolved keyboard gap: the case-name dialog traps Tab/Shift+Tab and supports Escape. Result controls are native buttons with expanded state, and keyboard activation was tested.
+
+These were functional/content refinements before the final visual pass, not claims of extra pixel-comparison iterations. The final pass found no further visual fixes necessary.
+
+## Required fidelity surfaces
+
+- **Fonts and typography:** locally bundled Bricolage Grotesque 700 headings and Hanken Grotesk 400/600 body follow the Personal brand and selected mock. Bold totals, quiet descriptions, tabular figures and readable wrapping preserve hierarchy. More text per result is intentional for the requested beginner-friendly explanations.
+- **Spacing and layout:** narrow section navigation, central assumptions/results and sticky contextual rail preserve option 2. The FY2025 column takes additional width. Results occupy more height than the generated board because every metric has a short explanation and independent disclosure. At smaller widths the rail is hidden and the same explanation stays inline. No page-wide horizontal overflow was observed.
+- **Colors/tokens:** warm paper #F6F4EF, near-white surfaces #FFFDF9, dark ink #1B1714, sand totals #E8DED1 and restrained ochre #8E6214. Editable fields, historical shading, totals and focus states are distinct. No gradients or decorative art added.
+- **Image quality/assets:** the selected interface contains no required photographic or illustrative assets. No raster assets were substituted with drawn approximations. Icons are standard Phosphor components. Reference images are retained only as design evidence, not used as functional UI.
+- **Copy/content:** sales, direct costs, company-wide costs and shareholder profit have short definitions. GAAP operating income, NCI and EPS are explained where needed. All calculations use actual case values. The mock's sample figures and design-preview headings were removed. Data dates, tax conventions and share-count limitations are visible.
+
+## Browser workflow evidence
+
+Using the Codex in-app browser, tested:
+
+1. Mouse open/close, Enter activation and year switching for historical and forecast calculations.
+2. Duplicate, rename, edit, original-case isolation, reload persistence and scenario switching.
+3. Separate annual forecast drivers and FY2028 compounding; unchanged FY2025 historical values.
+4. Q4 helper: $43.372m reported nine-month NeuroStar sales + $20m Q4 = $63.372m annual baseline. Invalid negative sales rejected while keeping last valid results.
+5. Annual dollar taxes and 25% effective-rate mode, including displayed tax calculation.
+6. All three valuation methods, discounted future target, dated optional quote and upside/downside.
+7. Two-case comparison, matched settings, changed assumptions, earnings bridge and expanded earnings/share-price formulas.
+8. Export downloaded JSON; import restored two cases without replacing originals. An invalid backup was rejected. Removed test cases and verified Undo restoration, then removed QA copies.
+9. Summary switched to FY2025 and showed historical operating loss, common loss and EPS; forecast summary restored.
+10. Desktop and narrow/mobile layouts, horizontal table access, mobile navigation and inline explanations. Final default viewport restored; only the base case remains.
+11. Final browser log query returned no warnings or errors. No Vite error overlay present. Preview left open as a deliverable.
+
+## Verification and residual limits
+
+`npm ci`, `npm run verify` (lint, 18 financial tests, production build), and `npm run test:sites` (4 packaging/runtime tests) passed. Financial tests reconcile to source annual totals and cover taxes, dilution, zero denominators, valuation bridges, discount dates, case isolation, import validation and comparison attribution.
+
+This is browser QA in the available in-app engine, not a cross-browser certification or screen-reader audit. Browser-local scenarios do not sync between devices. Dated capital assumptions precede the November offering; that financial data limitation is explicitly surfaced and is not a hidden design defect.
+
+## Open questions
+
+No implementation decision remains. Publishing requires the owner's approval under the workspace build standard.
+
+## Implementation checklist
+
+- [x] Source references and rendered implementation inspected together.
+- [x] Requested FY2025 references and per-result disclosure implemented.
+- [x] Primary workflows and responsive states checked.
+- [x] Financial verification and production packaging passed.
+- [x] Local preview left running; workbook untouched.
+
+## Follow-up polish
+
+Optional later iteration: a more compact density mode for experienced users. It is not needed for the approved plain-language first version.
