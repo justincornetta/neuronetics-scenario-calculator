@@ -2,11 +2,21 @@
 
 ## Status
 
-The November 16 browser-feedback revision is implemented and locally verified. One FY2025/FY2026 baseline now has expandable historical quarters and editable Q4 2026. A six-step clickable, per-case review checklist replaces the explanation rail; the large Sources & notes section is removed. Inline calculations remain expandable. The original saved case is preserved exactly, including $60m FY2026 NeuroStar sales. Preview: http://127.0.0.1:4178/.
+The latest November 16 P&L/browser-feedback revision is implemented and verified. The baseline has darker column headers and Greenbrook, NeuroStar, Consolidated row groups. All six headings match Justin’s requested wording, with short instructions only for baseline and valuation. Reported P&L/segment labels replace simplified metric names; plain-language definitions and expandable formulas remain. FY2026 basic/diluted inputs now use 96.478311m/103.479311m post-offering scenario shares, excluding the underwriter option. Original saved case changes are limited to those two authorized inputs; FY2026 NeuroStar revenue remains $60m. Preview: http://127.0.0.1:4178/.
 
 Private repository: https://github.com/justincornetta/neuronetics-scenario-calculator. Publishing to this private repo was explicitly approved in this chat. The verified revision is committed and pushed to `main`; no web deployment or PR was requested.
 
-## Latest revision — November 16, 2026, evening
+## Last session — November 16, 2026, 18:48 EST
+
+- Applied all eight new browser annotations: grouped baseline, darker table headers, P&L terminology, exact numbered headings, concise instructions and post-offering shares. Recorded durable preferences in AGENTS.md.
+- Read the primary November prospectus and September 10-Q. Basic shares = 77.728311m + 18.750000m; fully diluted scenario sum adds 7.001m awards. Excluded the actual 15% underwriter option and ungranted reserves. UI/source disclosures clearly distinguish point-in-time scenario EPS from annual weighted-average reported EPS and explain loss-year antidilution.
+- Seed defaults updated; active saved Base case updated through UI. Pre/post JSON exports prove every other saved value is unchanged. Existing backups are not automatically overwritten. Future-year shares and dated valuation capital remain separate.
+- `npm ci`, `npm run verify` (lint, 23 model tests, production build) and `npm run test:sites` (4 tests) pass. No dataless files. Browser checks covered grouped Q4 input calculation in a disposable duplicate, quarter expansion, keyboard formula opening/closing, source disclosure, reload persistence, responsive table access and empty console/error logs. Removed QA duplicate; restored viewport.
+- Read-only design reviewer returned GO after inspecting all six desktop sections and mobile baseline, segment, consolidated, shares and valuation. Evidence: design-qa.md and gitignored qa-artifacts/pnl-*.jpg.
+- GitHub remains PRIVATE. This revision is committed and pushed under the existing explicit approval; final remote comparison verifies HEAD. Workbook unchanged; no PR or hosted deployment.
+- Tin Can milestone handoff failed again at 18:47 EST: configured relay did not answer and discovered peers did not prove the relay key. No local repair available from the earlier doctor result. Concise Notion milestone sync remains pending; do not block local/GitHub completion.
+
+## Previous revision — November 16, 2026, evening
 
 - Read current project guidance, AOG, project brief, Personal brand and frontend review recipe. Worked in the clean local project checkout; no dataless files or workbook writes.
 - Added historical quarterly flows using the existing research data and primary filing checks. Derived Q4 2025 from full year minus Q1–Q3; unit tests reconcile all baseline rows. Source details remain inline and in README.
@@ -43,11 +53,11 @@ No design/model decisions block this version. The private GitHub push is approve
 ## Known issues and limits
 
 - Valuation capital snapshot predates the November offering. Reviewed 8-K describes expected closing; actual closing/option exercise/debt repayment was not confirmed. App labels this and all future capital entries explicitly. No live quote feed.
-- Forecast average shares are editable workbook assumptions, not verified future issued shares. EPS is simplified; valuation dilution is an award sum without exercise proceeds. NCI book equity is a proxy, not a market valuation.
+- FY2026 EPS uses explicitly labeled point-in-time post-offering scenario shares at the owner’s request; it is not a GAAP annual weighted-average EPS forecast. FY2027/FY2028 average shares remain editable workbook assumptions. Fully diluted counts are an award sum without exercise proceeds. NCI book equity is a proxy, not a market valuation.
 - Annual effective-rate taxes may differ from quarterly workbook taxes. No automatic loss tax benefit. No cash-flow/financing/covenant forecast.
 - Scenarios persist only within one browser/origin; use JSON backups to move or protect them. Maximum 50 cases.
 - QA used the available in-app browser, not multiple browser engines or assistive-technology certification. Source AI boards have different aspect ratios and no authoritative CSS dimensions; design comparisons are structural/content-region comparisons, not pixel-perfect claims.
-- Tin Can relay recovered for the final milestone handoff. Cornbot confirmed routing a concise status update to Noah (Notion Organizer); no direct Notion writes were made.
+- An earlier milestone reached Cornbot/Organizer, but the current relay is unavailable again. The latest P&L/share-count milestone sync is pending; no direct Notion writes were made.
 
 ## References
 
@@ -66,3 +76,5 @@ Publishing follow-up: initial pushed head `9a6970e`; this checkpoint update reco
 
 
 Latest revision commit: `feat: simplify baseline with quarterly actuals and guided setup`. Final remote verification checks that local `HEAD` and remote `main` match. The original case’s pre/post backups are local QA artifacts and are excluded from Git.
+
+Current revision commit message: `feat: organize P&L sections and seed post-offering shares`. Previous remote head: `37a8b77`. Final remote verification checks the new local HEAD against origin/main.

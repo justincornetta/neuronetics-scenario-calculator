@@ -1673,3 +1673,63 @@ footer {
     font-weight: 600;
   }
 }
+
+/* Report-style headers and explicit baseline business groups. */
+.model-table thead th,
+.model-table thead .history,
+.baseline-table thead .annual-column,
+.baseline-table thead .editable-column,
+.baseline-table .year-group > th:first-child {
+  background: #e4dacc;
+  color: #30291f;
+}
+.model-table thead small {
+  color: #514a40;
+}
+.baseline-table .year-group th {
+  border-bottom-color: #c9beae;
+}
+.baseline-table .baseline-group th {
+  background: #ede6dc;
+  border-top: 2px solid #c9beae;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  padding: 13px 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.baseline-group span {
+  position: sticky;
+  left: 12px;
+}
+.baseline-table tbody tr:not(.baseline-group) > th {
+  padding-left: 16px;
+}
+.baseline h2 {
+  font-size: 30px;
+}
+.baseline .baseline-body > .table-note:first-child {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.share-source {
+  margin: 12px 0;
+}
+.share-source summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.share-source p {
+  margin: 10px 0;
+}
+@media (max-width: 760px) {
+  .baseline h2 {
+    font-size: 27px;
+  }
+}

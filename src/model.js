@@ -8,8 +8,22 @@ export const emptySetup = () => ({
   shares: false,
   valuation: false,
 });
+export const POST_OFFERING = Object.freeze({
+  date: "2026-11-12",
+  preOffering: 77.728311,
+  issued: 18.75,
+  basic: 96.478311,
+  options: 0.186,
+  serviceRSUs: 4.456,
+  performanceRSUs: 0.409,
+  warrants: 1.95,
+  diluted: 103.479311,
+  excludedUnderwriterOption: 2.8125,
+});
 export const YEARS = [2025, 2026, 2027, 2028];
 export const SOURCES = {
+  prospectus:
+    "https://www.sec.gov/Archives/edgar/data/1227636/000119312526457031/d97092d424b5.htm",
   workbook:
     "https://docs.google.com/spreadsheets/d/1eojnp4tJJRJo9Hvh3snCKWAtFF5Cun1V5YVZAn4gvnM/edit?gid=601",
   annual:
@@ -190,10 +204,10 @@ export function annualInput(c, y, key) {
   return y === 2026 ? c.base[key] : c.forecast[y][key];
 }
 export const segmentRows = [
-  ["revenue", "Sales", "Revenue from this business.", "money"],
+  ["revenue", "Revenues", "Revenue from this business.", "money"],
   [
     "cogs",
-    "Direct costs",
+    "Cost of revenues",
     "Cost of delivering products or care (cost of revenue).",
     "money",
   ],
@@ -201,32 +215,32 @@ export const segmentRows = [
   ["margin", "Gross margin", "Gross profit as a percentage of sales.", "pct"],
   [
     "sga",
-    "Selling & admin",
+    "Selling, general and administrative",
     "Direct selling, general and administrative costs (SG&A).",
     "money",
   ],
   [
     "rd",
-    "Research & development",
+    "Research and development",
     "Direct spending on research and development (R&D).",
     "money",
   ],
   [
     "opex",
-    "Total operating costs",
+    "Total operating expenses",
     "Selling & admin plus research spending.",
     "money",
   ],
   [
     "profit",
-    "Segment operating profit",
-    "Profit before company-wide costs, interest and taxes.",
+    "Segment profit (loss)",
+    "Profit before unallocated G&A, interest and taxes.",
     "money",
   ],
 ];
 export const consolidatedRows = [
-  ["revenue", "Total sales", "Sales from both businesses.", "money"],
-  ["cogs", "Direct costs", "The direct costs of both businesses.", "money"],
+  ["revenue", "Total revenues", "Sales from both businesses.", "money"],
+  ["cogs", "Cost of revenues", "The direct costs of both businesses.", "money"],
   ["gp", "Gross profit", "Sales minus direct costs.", "money"],
   [
     "margin",
@@ -236,37 +250,37 @@ export const consolidatedRows = [
   ],
   [
     "ns.opex",
-    "NeuroStar operating costs",
-    "Direct selling & admin plus research.",
+    "NeuroStar operating expenses",
+    "Direct SG&A plus research.",
     "money",
   ],
   [
     "gb.opex",
-    "Greenbrook operating costs",
-    "Direct selling & admin plus research.",
+    "Greenbrook operating expenses",
+    "Direct SG&A plus research.",
     "money",
   ],
   [
     "corporate",
-    "Company-wide costs",
-    "Unallocated corporate general & administrative costs.",
+    "Unallocated G&A",
+    "General and administrative costs not assigned to either segment, such as corporate overhead.",
     "money",
   ],
   [
     "adjustment",
-    "Rounding / other adjustment",
+    "Reconciliation adjustment (model input)",
     "Signed adjustment to reconcile the segment and consolidated totals.",
     "money",
   ],
   [
     "opex",
-    "Total operating costs",
-    "Segment costs plus company-wide costs, counted once.",
+    "Total operating expenses",
+    "Segment costs plus unallocated G&A, counted once.",
     "money",
   ],
   [
     "op",
-    "Operating profit",
+    "Income (loss) from operations",
     "GAAP operating income, before interest and taxes.",
     "money",
   ],
@@ -278,43 +292,43 @@ export const consolidatedRows = [
   ],
   [
     "debtLoss",
-    "Loss on retiring debt",
+    "Loss on extinguishment of debt",
     "Subtract accounting losses when debt is retired or replaced.",
     "money",
   ],
   [
     "other",
-    "Other income",
+    "Other income, net",
     "Add income outside the core businesses; enter a loss as negative.",
     "money",
   ],
   [
     "pretax",
-    "Profit before tax",
+    "Income (loss) before income taxes",
     "Operating profit after interest and other nonoperating items.",
     "money",
   ],
   [
     "tax",
-    "Income tax expense",
+    "Income tax expense (benefit)",
     "Subtract taxes; a negative dollar input represents a tax benefit.",
     "money",
   ],
   [
     "net",
-    "Consolidated net income",
+    "Net income (loss)",
     "Profit after tax for the whole consolidated company.",
     "money",
   ],
   [
     "nci",
-    "Profit for minority owners",
+    "Net gain (loss) attributable to non-controlling interest",
     "Subtract noncontrolling-interest (NCI) profit; an NCI loss increases common earnings.",
     "money",
   ],
   [
     "common",
-    "Profit for common shareholders",
+    "Net income (loss) attributable to Neuronetics stockholders",
     "Net income attributable to common shareholders.",
     "money",
   ],
@@ -322,13 +336,13 @@ export const consolidatedRows = [
 export const shareRows = [
   [
     "basic",
-    "Average basic shares",
-    "Weighted-average common shares outstanding during the year.",
+    "Basic shares input",
+    "Share count used for basic EPS. Reported EPS uses annual weighted-average shares.",
     "shares",
   ],
   [
     "diluted",
-    "Average diluted shares input",
+    "Diluted shares input",
     "Total basic plus dilutive equivalent shares, before the loss-year rule.",
     "shares",
   ],
@@ -341,7 +355,7 @@ export const shareRows = [
   [
     "basicEPS",
     "Basic earnings per share",
-    "Profit for common shareholders divided by average basic shares.",
+    "Net income for Neuronetics stockholders divided by the basic share input.",
     "eps",
   ],
   [
@@ -366,9 +380,9 @@ export function formula(c, results, scope, key, y) {
         ? `${money(s.gp)} gross profit ÷ ${money(s.revenue)} sales × 100 = ${pct(s.margin)}`
         : "No gross margin: sales are zero.";
     if (key === "opex")
-      return `${money(s.sga)} selling & admin + ${money(s.rd)} research = ${money(s.opex)}`;
+      return `${money(s.sga)} SG&A + ${money(s.rd)} research = ${money(s.opex)}`;
     if (key === "profit")
-      return `${money(s.gp)} gross profit − ${money(s.opex)} operating costs = ${money(s.profit)}. Company-wide costs are deducted later.`;
+      return `${money(s.gp)} gross profit − ${money(s.opex)} operating expenses = ${money(s.profit)}. Unallocated G&A are deducted later.`;
     if (y > 2026) {
       const a = c.forecast[y][scope];
       if (key === "cogs" && scope === "ns")
@@ -390,10 +404,10 @@ export function formula(c, results, scope, key, y) {
         r.revenue > 0
           ? `${money(r.gp)} ÷ ${money(r.revenue)} × 100 = ${pct(r.margin)}`
           : "No gross margin: sales are zero.",
-      "ns.opex": `${money(r.ns.sga)} selling & admin + ${money(r.ns.rd)} research = ${money(r.ns.opex)}`,
-      "gb.opex": `${money(r.gb.sga)} selling & admin + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
+      "ns.opex": `${money(r.ns.sga)} SG&A + ${money(r.ns.rd)} research = ${money(r.ns.opex)}`,
+      "gb.opex": `${money(r.gb.sga)} SG&A + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
       opex: `${money(r.ns.opex)} NeuroStar + ${money(r.gb.opex)} Greenbrook + ${money(r.corporate)} corporate + ${money(r.adjustment)} adjustment = ${money(r.opex)}`,
-      op: `${money(r.gp)} gross profit − ${money(r.opex)} operating costs = ${money(r.op)}`,
+      op: `${money(r.gp)} gross profit − ${money(r.opex)} operating expenses = ${money(r.op)}`,
       pretax: `${money(r.op)} operating profit − ${money(r.interest)} interest − ${money(r.debtLoss)} debt loss + ${money(r.other)} other income = ${money(r.pretax)}`,
       net: `${money(r.pretax)} pretax profit − ${money(r.tax)} taxes = ${money(r.net)}`,
       common: `${money(r.net)} consolidated net income − (${money(r.nci)}) minority owners’ profit = ${money(r.common)}`,
@@ -401,9 +415,16 @@ export function formula(c, results, scope, key, y) {
         r.common < 0
           ? `Common earnings are negative. Use ${num(r.basic)} basic shares; exclude additional shares that would make the loss per share look smaller.`
           : `Use the larger of ${num(r.basic)} basic and ${num(r.diluted)} total diluted shares = ${num(r.effectiveDiluted)}.`,
-      basicEPS: `${money(r.common)} common earnings ÷ ${num(r.basic)} average basic shares = ${format(r.basicEPS, "eps", 6)}`,
+      basicEPS: `${money(r.common)} common earnings ÷ ${num(r.basic)} basic shares = ${format(r.basicEPS, "eps", 6)}`,
       eps: `${money(r.common)} common earnings ÷ ${num(r.effectiveDiluted)} effective diluted shares = ${format(r.eps, "eps", 6)}`,
     };
+    if (y === 2026 && ["basic", "diluted"].includes(key)) {
+      const ref =
+        key === "basic"
+          ? "77.728311m existing shares + 18.750000m new shares = 96.478311m"
+          : "96.478311m basic + 0.186000m options + 4.456000m service RSUs + 0.409000m performance RSUs + 1.950000m warrants = 103.479311m";
+      return `Current FY2026 input: ${num(r[key])}. Post-offering reference: ${ref}. Excludes the underwriters’ option and ungranted plan reserves. This is a point-in-time scenario input, not an annual weighted average. The diluted reference adds awards without exercise proceeds or a treasury-stock calculation.`;
+    }
     if (map[key]) return map[key];
     if (key === "corporate" && y > 2026)
       return `${money(p.corporate)} in ${y - 1} × (1 + ${pct(c.forecast[y].corporateGrowth)}) = ${money(r.corporate)}`;
@@ -448,7 +469,7 @@ export function contributions(a, b, y) {
     for (const [key, label, sign] of [
       ["revenue", "sales", 1],
       ["cogs", "direct costs", -1],
-      ["sga", "selling & admin", -1],
+      ["sga", "SG&A", -1],
       ["rd", "research", -1],
     ])
       rows.push({
@@ -456,11 +477,11 @@ export function contributions(a, b, y) {
         delta: (B[s][key] - A[s][key]) * sign,
       });
   for (const [key, label, sign] of [
-    ["corporate", "Company-wide costs", -1],
+    ["corporate", "Unallocated G&A", -1],
     ["adjustment", "Reconciliation adjustment", -1],
     ["interest", "Interest", -1],
     ["debtLoss", "Debt loss", -1],
-    ["other", "Other income", 1],
+    ["other", "Other income, net", 1],
     ["tax", "Tax expense", -1],
     ["nci", "Minority owners’ profit", -1],
   ])

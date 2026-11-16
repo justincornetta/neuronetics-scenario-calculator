@@ -13,7 +13,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Justin selected option 2, the guided workspace. Preserve the warm Personal brand palette, segment input/result tables, summary bar and section navigation. The later annotation below replaces the explanation rail.
 - Keep financial language approachable. Expand/hide calculations by clicking or keyboard-activating a result; hover/focus reveals the affordance. Explanations must contain actual scenario numbers, not generic definitions alone.
 - Show read-only FY2025 reference metrics beside editable FY2026 and separate FY2027/FY2028 assumptions. FY2028 compounds from FY2027.
-- The original workbook is strictly read-only. Keep EPS average shares separate from point-in-time valuation shares. Preserve dated provenance and capital-structure limitations.
+- The original workbook is strictly read-only. Keep EPS share inputs separate from point-in-time valuation shares; explicitly label the owner-requested FY2026 post-offering scenario convention. Preserve dated provenance and capital-structure limitations.
 - Do not push or deploy before the owner's publishing approval. Keep CHECKPOINT.md current and commit local changes at session end.
 
 ## November 16 browser feedback
@@ -22,3 +22,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Above the baseline, show six short numbered setup steps with section links and per-case review checkboxes: baseline, NeuroStar, Greenbrook, combined earnings, shares/EPS, valuation. These replace the former right-hand explanation rail. Keep all metric calculations expandable inline.
 - Remove the large bottom Sources & notes section and its navigation link; keep compact provenance in calculation disclosures and local documentation.
 - On mobile, keep both year toggles outside the horizontal scroller and explain how to swipe to Q4 and the annual total. Preserve the owner’s saved cases when adding fields.
+
+## November 16 P&L and share-count feedback
+
+- Use darker shaded column headers and baseline groups in this order: Greenbrook, NeuroStar, Consolidated. Use reported P&L/segment-note terminology, including Unallocated G&A, with plain-language explanations.
+- Main headings are exactly: 1. 2026 Baseline; 2. NeuroStar Expenses & Results; 3. Greenbrook Expenses & Results; 4. Consolidated Expenses & Results; 5. Earnings per share; 6. Valuation. Remove section eyebrows and subtitles except a short Q4-baseline instruction and forecast-multiple valuation instruction.
+- FY2026 defaults use editable post-offering basic/fully diluted counts excluding the underwriter option. Explain point-in-time scenario EPS versus annual weighted-average reported EPS. Preserve other saved inputs, future-year shares and separate dated valuation capital.

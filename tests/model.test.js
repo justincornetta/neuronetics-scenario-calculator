@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   newCase,
+  POST_OFFERING,
   calculate,
   seed,
   valueCase,
@@ -278,4 +279,41 @@ test("review flags persist through backups but never affect financial comparison
   );
   b.setup.ns = "yes";
   assert.throws(() => validateCase(b));
+});
+
+test("post-offering defaults reconcile to the prospectus without the underwriter option", () => {
+  const s = POST_OFFERING;
+  near(s.preOffering + s.issued, 96.478311);
+  near(
+    s.basic + s.options + s.serviceRSUs + s.performanceRSUs + s.warrants,
+    103.479311,
+  );
+  near(s.excludedUnderwriterOption / s.issued, 0.15);
+  const c = newCase();
+  near(c.base.basic, s.basic);
+  near(c.base.diluted, s.diluted);
+  near(calculate(c)[2026].eps, calculate(c)[2026].common / s.basic);
+  c.base.ns.revenue = 120;
+  const r = calculate(c)[2026];
+  assert.ok(r.common > 0);
+  near(r.eps, r.common / s.diluted);
+  assert.match(formula(c, calculate(c), "", "diluted", 2026), /103.479311m/);
+});
+test("changing 2026 share counts preserves operating results and separate future and valuation inputs", () => {
+  const old = newCase();
+  old.base.basic = 76.787;
+  old.base.diluted = 76.787;
+  const restored = parseBackup(JSON.stringify({ version: 1, cases: [old] }))[0];
+  assert.deepEqual(restored, old);
+  const updated = clone(restored);
+  updated.base.basic = POST_OFFERING.basic;
+  updated.base.diluted = POST_OFFERING.diluted;
+  const A = calculate(old),
+    B = calculate(updated);
+  for (const key of ["revenue", "gp", "opex", "op", "pretax", "net", "common"])
+    near(A[2026][key], B[2026][key]);
+  assert.notEqual(A[2026].eps, B[2026].eps);
+  assert.deepEqual(A[2027], B[2027]);
+  assert.deepEqual(A[2028], B[2028]);
+  assert.deepEqual(old.valuation, updated.valuation);
 });

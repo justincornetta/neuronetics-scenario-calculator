@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import {
   YEARS,
+  POST_OFFERING,
   SOURCES,
   seed,
   clone,
@@ -47,13 +48,13 @@ const shortLabel = {
   revenueGrowth: "sales growth",
   cogs: "direct costs",
   costGrowth: "direct-cost growth",
-  sga: "selling & admin",
-  sgaGrowth: "selling & admin growth",
+  sga: "SG&A",
+  sgaGrowth: "SG&A growth",
   rd: "research",
   rdGrowth: "research growth",
   margin: "gross margin",
-  corporate: "company-wide costs",
-  corporateGrowth: "company-wide cost growth",
+  corporate: "unallocated G&A",
+  corporateGrowth: "unallocated G&A growth",
   interest: "interest",
   other: "other income",
   debtLoss: "debt retirement loss",
@@ -169,7 +170,7 @@ function NumberInput({
     </div>
   );
 }
-function YearHead({ first = "Metric", sub = true }) {
+function YearHead({ first = "Metric", sub = true, shares = false }) {
   return (
     <thead>
       <tr>
@@ -180,10 +181,14 @@ function YearHead({ first = "Metric", sub = true }) {
             {sub && (
               <small>
                 {y === 2025
-                  ? "Reference"
+                  ? shares
+                    ? "Reported annual average"
+                    : "Reference"
                   : y === 2026
                     ? "Editable estimate"
-                    : "Your forecast"}
+                    : shares
+                      ? "Average share estimate"
+                      : "Your forecast"}
               </small>
             )}
           </th>
@@ -192,10 +197,22 @@ function YearHead({ first = "Metric", sub = true }) {
     </thead>
   );
 }
-function SourceNote({ year }) {
+function SourceNote({ year, metric }) {
   return (
     <p className="source-note">
-      {year === 2025 ? (
+      {year === 2026 &&
+      ["basic", "diluted", "effectiveDiluted", "basicEPS", "eps"].includes(
+        metric,
+      ) ? (
+        <>
+          <a href={SOURCES.prospectus} target="_blank" rel="noreferrer">
+            November 2026 prospectus
+          </a>
+          . Post-offering defaults exclude the underwriters’ option. FY2026
+          scenario EPS can use these point-in-time inputs; reported EPS requires
+          annual weighted averages.
+        </>
+      ) : year === 2025 ? (
         <>
           Source:{" "}
           <a href={SOURCES.annual} target="_blank" rel="noreferrer">
@@ -313,7 +330,7 @@ function MetricRow({
             <p className="formula">
               {formula(c, results, scope, key, current)}
             </p>
-            <SourceNote year={current} />
+            <SourceNote year={current} metric={key} />
           </td>
         </tr>
       )}
@@ -324,9 +341,9 @@ function SectionTitle({ number, title, subtitle, children }) {
   return (
     <header className="section-heading">
       <div>
-        <div className="section-kicker">{number}</div>
+        {number && <div className="section-kicker">{number}</div>}
         <h2>{title}</h2>
-        <p>{subtitle}</p>
+        {subtitle && <p>{subtitle}</p>}
       </div>
       {children}
     </header>
@@ -336,7 +353,7 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
   const drivers = [
     [
       "revenueGrowth",
-      "Sales growth",
+      "Revenue growth",
       "How much sales change from the previous year.",
     ],
     s === "ns"
@@ -347,30 +364,20 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
         ]
       : [
           "costGrowth",
-          "Direct service cost growth",
+          "Cost of revenues growth",
           "How fast the direct cost of providing care changes.",
         ],
     [
       "sgaGrowth",
-      "Selling & admin cost growth",
+      "SG&A growth",
       "Direct selling, general and administrative costs.",
     ],
-    [
-      "rdGrowth",
-      "Research cost growth",
-      "Direct research and development spending.",
-    ],
+    ["rdGrowth", "R&D growth", "Direct research and development spending."],
   ];
   return (
     <section id={s} className="model-section">
       <SectionTitle
-        number={s === "ns" ? "02 / DEVICE BUSINESS" : "03 / CLINIC BUSINESS"}
-        title={segNames[s]}
-        subtitle={
-          s === "ns"
-            ? "Model sales, margins and costs for the device business."
-            : "Grow clinic sales and the cost of delivering care independently."
-        }
+        title={`${s === "ns" ? "2. NeuroStar" : "3. Greenbrook"} Expenses & Results`}
       />
       <div className="table-scroll">
         <table className="model-table assumptions">
@@ -412,7 +419,7 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
       )}
       <div className="results-heading">
         <h3>{segNames[s]} results</h3>
-        <span>Before company-wide costs · $m</span>
+        <span>Before unallocated G&A · $m</span>
       </div>
       <div className="table-scroll">
         <table className="model-table">
@@ -458,12 +465,12 @@ const setupSteps = [
   [
     "combined",
     "Review combined earnings",
-    "Check company-wide costs, interest, taxes and minority owners’ profit.",
+    "Check unallocated G&A, interest, taxes and minority owners’ profit.",
   ],
   [
     "shares",
     "Check shares & EPS",
-    "Set average share counts to turn shareholder profit into earnings per share.",
+    "Set share counts to turn shareholder profit into earnings per share.",
   ],
   [
     "valuation",
@@ -530,36 +537,36 @@ function SetupGuide({ c, update }) {
 function Baseline({ c, update, results }) {
   const [quarters, setQuarters] = useState({ 2025: false, 2026: false });
   const groups = [
-    ...["ns", "gb"].flatMap((s) =>
-      ["revenue", "cogs", "sga", "rd"].map((k) => ({
+    ...["gb", "ns"].map((s) => ({
+      name: segNames[s],
+      rows: ["revenue", "cogs", "sga", "rd"].map((k) => ({
         path: `${s}.${k}`,
-        label: `${segNames[s]} · ${segmentRows.find((r) => r[0] === k)[1]}`,
+        label: segmentRows.find((r) => r[0] === k)[1],
       })),
-    ),
-    ...[
-      "corporate",
-      "adjustment",
-      "interest",
-      "debtLoss",
-      "other",
-      "tax",
-      "nci",
-    ].map((k) => ({
-      path: k,
-      label: consolidatedRows.find((r) => r[0] === k)[1],
     })),
+    {
+      name: "Consolidated",
+      rows: [
+        "corporate",
+        "adjustment",
+        "interest",
+        "debtLoss",
+        "other",
+        "tax",
+        "nci",
+      ].map((k) => ({
+        path: k,
+        label: consolidatedRows.find((r) => r[0] === k)[1],
+      })),
+    },
   ];
+  const columnCount = 1 + (quarters[2025] ? 5 : 1) + (quarters[2026] ? 5 : 2);
   return (
     <section id="baseline" className="baseline">
       <details open>
         <summary>
           <div>
-            <span className="eyebrow">01 / YOUR STARTING POINT</span>
-            <h2>Complete your 2026 baseline</h2>
-            <p>
-              Use 2025 and the reported 2026 quarters as a guide. Edit Q4 to
-              finish your starting year.
-            </p>
+            <h2>1. 2026 Baseline</h2>
           </div>
           <span className="summary-action">
             Starting figures <CaretDown />
@@ -567,8 +574,9 @@ function Baseline({ c, update, results }) {
         </summary>
         <div className="baseline-body">
           <p className="table-note">
-            Full-year 2026 = Q1 + Q2 + Q3 actuals + your Q4 estimate. Only Q4 is
-            editable here. All figures below are in millions of dollars.
+            Fill in your Q4 2026 results to calculate the FY2026 baseline. We
+            add your Q4 estimates to reported Q1–Q3 actuals. All figures below
+            are in millions of dollars.
           </p>
           <div
             className="quarter-controls"
@@ -641,52 +649,61 @@ function Baseline({ c, update, results }) {
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {groups.map((g) => {
-                  const total =
-                      g.path === "tax"
-                        ? results[2026].tax
-                        : getAt(c.base, g.path),
-                    ytd = getAt(seed.nineMonths, g.path),
-                    min = ["other", "tax", "nci", "adjustment"].includes(g.path)
-                      ? undefined
-                      : 0;
-                  return (
-                    <tr key={g.path}>
-                      <th scope="row">{g.label}</th>
-                      {quarters[2025] &&
-                        [1, 2, 3, 4].map((q) => (
-                          <td className="history" key={q}>
-                            {format(getAt(quarterly[2025][q], g.path))}
-                          </td>
-                        ))}
-                      <td className="history annual-column">
-                        {format(getAt(seed.history, g.path))}
-                      </td>
-                      {quarters[2026] &&
-                        [1, 2, 3].map((q) => (
-                          <td className="history" key={q}>
-                            {format(getAt(quarterly[2026][q], g.path))}
-                          </td>
-                        ))}
-                      <td className="editable-column">
-                        <NumberInput
-                          label={`Q4 2026 ${g.label}`}
-                          value={total - ytd}
-                          min={min}
-                          onChange={(v) => update(`base.${g.path}`, ytd + v)}
-                        />
-                      </td>
-                      <td className="annual-column">{format(total)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
+              {groups.map((group) => (
+                <tbody key={group.name} aria-label={`${group.name} baseline`}>
+                  <tr className="baseline-group">
+                    <th scope="rowgroup" colSpan={columnCount}>
+                      <span>{group.name}</span>
+                    </th>
+                  </tr>
+                  {group.rows.map((g) => {
+                    const total =
+                        g.path === "tax"
+                          ? results[2026].tax
+                          : getAt(c.base, g.path),
+                      ytd = getAt(seed.nineMonths, g.path),
+                      min = ["other", "tax", "nci", "adjustment"].includes(
+                        g.path,
+                      )
+                        ? undefined
+                        : 0;
+                    return (
+                      <tr key={g.path}>
+                        <th scope="row">{g.label}</th>
+                        {quarters[2025] &&
+                          [1, 2, 3, 4].map((q) => (
+                            <td className="history" key={q}>
+                              {format(getAt(quarterly[2025][q], g.path))}
+                            </td>
+                          ))}
+                        <td className="history annual-column">
+                          {format(getAt(seed.history, g.path))}
+                        </td>
+                        {quarters[2026] &&
+                          [1, 2, 3].map((q) => (
+                            <td className="history" key={q}>
+                              {format(getAt(quarterly[2026][q], g.path))}
+                            </td>
+                          ))}
+                        <td className="editable-column">
+                          <NumberInput
+                            label={`Q4 2026 ${group.name} ${g.label}`}
+                            value={total - ytd}
+                            min={min}
+                            onChange={(v) => update(`base.${g.path}`, ytd + v)}
+                          />
+                        </td>
+                        <td className="annual-column">{format(total)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
             </table>
           </div>
           <p className="table-note">
             Expand each year to show its quarters; scroll across the table if
-            needed. Historical figures stay fixed. Share averages are set in{" "}
+            needed. Historical figures stay fixed. Share inputs are set in{" "}
             <a href="#shares">Shares & EPS</a>; quarterly share counts are not
             added together.
           </p>
@@ -706,8 +723,8 @@ function Baseline({ c, update, results }) {
               Segment figures use the company’s recast reporting basis; Q1 is
               derived from six-month totals minus Q2. Figures are converted from
               thousands to millions. The reconciliation adjustment captures any
-              difference between segment costs plus company-wide costs and
-              reported operating expenses.
+              difference between segment costs plus unallocated G&A and reported
+              operating expenses.
             </p>
             <p>
               Sources:{" "}
@@ -758,19 +775,15 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
   }
   return (
     <section id="combined" className="model-section">
-      <SectionTitle
-        number="04 / COMBINED COMPANY"
-        title="From sales to shareholder profit"
-        subtitle="Bring the businesses together, then account for company-wide costs, interest and taxes."
-      />
+      <SectionTitle title="4. Consolidated Expenses & Results" />
       <div className="table-scroll">
         <table className="model-table assumptions">
-          <YearHead first="Company-wide assumptions" />
+          <YearHead first="Consolidated assumptions" />
           <tbody>
             <tr>
               <th>
-                Company-wide cost growth
-                <small>Corporate G&A changes from the prior year.</small>
+                Unallocated G&A growth
+                <small>Unallocated G&A changes from the prior year.</small>
               </th>
               {YEARS.map((y) => (
                 <td key={y}>
@@ -788,7 +801,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
                     <NumberInput
                       value={c.forecast[y].corporateGrowth}
                       min={-100}
-                      label={`Company-wide cost growth ${y}`}
+                      label={`Unallocated G&A growth ${y}`}
                       unit="pct"
                       onChange={(v) =>
                         update(`forecast.${y}.corporateGrowth`, v)
@@ -865,7 +878,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
         </table>
       </div>
       <p className="table-note">
-        Corporate G&A appears once in total operating costs. The 2025 and
+        Unallocated G&A appears once in total operating expenses. The 2025 and
         nine-month 2026 filings disclose no transactions between the reportable
         segments. Tax-rate mode is annual; it can differ from the workbook’s
         quarterly tax method.
@@ -876,14 +889,10 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
 function Shares({ c, results, update, expanded, setExpanded }) {
   return (
     <section id="shares" className="model-section">
-      <SectionTitle
-        number="05 / EARNINGS PER SHARE"
-        title="Divide the profit across shares"
-        subtitle="Use average shares during the year for EPS. Valuation-date shares are separate."
-      />
+      <SectionTitle title="5. Earnings per share" />
       <div className="table-scroll">
         <table className="model-table">
-          <YearHead first="Shares in millions · EPS in dollars" />
+          <YearHead first="Shares in millions · EPS in dollars" shares />
           <tbody>
             {shareRows.map((row) => (
               <MetricRow
@@ -916,15 +925,44 @@ function Shares({ c, results, update, expanded, setExpanded }) {
       </div>
       <div className="note-box">
         <Info size={19} />
-        <p>
-          Forecast share counts start as{" "}
-          <strong>editable workbook assumptions</strong>, not verified future
-          issued shares. In a loss year, the model excludes extra shares that
-          would make the loss per share look smaller. In a profit year, the
-          diluted input must include basic shares. This simplified EPS model
-          does not calculate security-by-security conversion or numerator
-          adjustments.
-        </p>
+        <div>
+          <p>
+            <strong>FY2026 post-offering defaults:</strong>{" "}
+            {format(POST_OFFERING.basic, "shares", 6)} basic and{" "}
+            {format(POST_OFFERING.diluted, "shares", 6)} fully diluted,
+            excluding the underwriters’ option. These are editable point-in-time
+            assumptions for scenario EPS, not annual weighted-average shares.
+            Use annual averages when modeling reported EPS. FY2027–FY2028 keep
+            your separate share assumptions.
+          </p>
+          <details className="share-source">
+            <summary>
+              How the post-offering share counts are calculated <CaretDown />
+            </summary>
+            <p>
+              Basic: 77.728311m existing + 18.750000m offered = 96.478311m.
+              Fully diluted estimate: add 0.186000m options, 4.456000m service
+              RSUs, 0.409000m performance RSUs and 1.950000m warrants =
+              103.479311m. This simple estimate does not apply exercise proceeds
+              or the treasury-stock method. Ungranted plan reserves are
+              excluded.
+            </p>
+            <p>
+              The{" "}
+              <a href={SOURCES.prospectus} target="_blank" rel="noreferrer">
+                November 12, 2026 prospectus
+              </a>{" "}
+              describes a 2.812500m-share underwriter option (15%); none is
+              included. These are pro forma counts assuming the base offering
+              closes, with no subsequent share changes.
+            </p>
+          </details>
+          <p>
+            In a loss year, diluted EPS uses basic shares so extra shares cannot
+            make the loss per share look smaller. Valuation-date shares, cash
+            and debt remain separate inputs in section 6.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -1026,9 +1064,8 @@ function Valuation({ c, update }) {
   return (
     <section id="valuation" className="model-section">
       <SectionTitle
-        number="06 / VALUATION"
-        title="What could a share be worth?"
-        subtitle="Apply a multiple to your forecast. The result is an implied value, not a price prediction."
+        title="6. Valuation"
+        subtitle="Apply a multiple to your forecast earnings to calculate an implied share price target."
       />
       <div className="valuation-controls">
         <label>
@@ -1278,9 +1315,9 @@ function Compare({ cases, c, onClose }) {
     ["ns.profit", "NeuroStar profit", "money"],
     ["gb.revenue", "Greenbrook sales", "money"],
     ["gb.profit", "Greenbrook profit", "money"],
-    ["op", "Operating profit", "money"],
-    ["pretax", "Profit before tax", "money"],
-    ["net", "Consolidated net income", "money"],
+    ["op", "Income (loss) from operations", "money"],
+    ["pretax", "Income (loss) before income taxes", "money"],
+    ["net", "Net income (loss)", "money"],
     ["common", "Common shareholder profit", "money"],
     ["basicEPS", "Basic EPS", "eps"],
     ["eps", "Diluted EPS", "eps"],
@@ -1836,7 +1873,12 @@ export function App() {
           </span>
         </div>
         {[
-          ["op", "Operating profit", "GAAP operating income", "money"],
+          [
+            "op",
+            "Income (loss) from operations",
+            "GAAP operating income",
+            "money",
+          ],
           [
             "common",
             "Shareholder profit",
@@ -1932,9 +1974,9 @@ export function App() {
             ["baseline", "Starting point"],
             ["ns", "NeuroStar"],
             ["gb", "Greenbrook"],
-            ["combined", "Combined earnings"],
+            ["combined", "Consolidated"],
             ["shares", "Shares & EPS"],
-            ["valuation", "Share value"],
+            ["valuation", "Valuation"],
           ].map(([id, label]) => (
             <a
               className={nav === id ? "active" : ""}

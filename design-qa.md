@@ -113,3 +113,16 @@ No implementation decision remains. The owner approved the private GitHub push o
 ## Follow-up polish
 
 Optional later iteration: a more compact density mode for experienced users. It is not needed for the approved plain-language first version.
+
+
+## November 16 P&L and post-offering revision — final review
+
+Authority: Justin’s latest eight annotated browser comments override earlier mock copy and hierarchy. Main headings now match all six requested strings exactly; only baseline and valuation retain brief instructions. Baseline groups are Greenbrook, NeuroStar, Consolidated. Header shade #e4dacc is darker than body/total rows. Reported P&L labels and segment-note SG&A/Unallocated G&A retain plain-language definitions and inline calculation buttons.
+
+Reviewed rendered desktop at 1440 × 1000 and 1280 × 960 CSS pixels and mobile at 390 × 844. Native browser section captures in `qa-artifacts/pnl-{baseline,ns,gb,combined,shares,valuation}-desktop.jpg`, `pnl-{baseline,ns,combined,shares,valuation}-mobile.jpg`, `pnl-overview-1280.jpg` and final `pnl-baseline-final.jpg` were inspected directly. Long labels wrap within the metric column. Mobile tables scroll within their containers; document width 373px was below the 390px viewport. A Q4 Unallocated G&A input was reachable at x222–373px. Quarter controls and swipe cue remain outside the scroller. Captures use native browser clips at existing 90% zoom, without image alteration; some section clips include adjacent boundaries.
+
+Browser checks: changing Q4 Greenbrook revenue to $30m in a duplicate produced $104.611m annual revenue; duplicate removed afterward. Both years expanded to their correct quarterly headers. Keyboard Enter opened/closed the FY2026 diluted EPS explanation, showing −$19.766556m ÷ 96.478311m = −$0.204881. Post-offering source disclosure opens/closes and gives all arithmetic, excluded 15% option, excluded reserves, simple award-sum limitation and assumed closing. Reload preserved the authorized inputs. Final exported-case comparison differs only in FY2026 basic/diluted shares (and export timestamp); all other fields match the pre-edit backup. Final browser warnings/errors query empty, no framework overlay, viewport restored and preview retained.
+
+Verification: npm ci, lint, 23 model tests, production build and four Sites tests passed. New model tests reconcile the prospectus share additions/exclusions and verify that changing FY2026 shares leaves operating results, future years and valuation inputs unchanged. No workbook writes.
+
+One read-only product-design reviewer inspected all six desktop sections and five mobile sections, plus source/accessibility structure. Verdict **GO**: clear hierarchy, clean long-label wrapping, distinct totals, accessible quarter controls and explicit share-count conventions. No material design fixes remain. This is available-browser QA, not cross-engine or screen-reader certification.
