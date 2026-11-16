@@ -12,7 +12,10 @@ import {
   formula,
   consolidatedRows,
   shareRows,
+  differences,
+  getAt,
 } from "../src/model.js";
+import quarterly from "../src/quarterly.json" with { type: "json" };
 const near = (a, b, e = 1e-7) =>
   assert.ok(Math.abs(a - b) < e, `${a} differs from ${b}`);
 test("2025 reconciles to audited annual segment and consolidated figures", () => {
@@ -219,4 +222,60 @@ test("consolidated and share explanations cover each displayed year", () => {
       assert.ok(f.length > 20);
       assert.ok(!/undefined|NaN/.test(f), key + " " + y);
     }
+});
+
+test("quarterly actuals reconcile to 2025 full year and reported 2026 nine months", () => {
+  const paths = ["ns", "gb"]
+    .flatMap((s) => ["revenue", "cogs", "sga", "rd"].map((k) => `${s}.${k}`))
+    .concat([
+      "corporate",
+      "adjustment",
+      "interest",
+      "debtLoss",
+      "other",
+      "tax",
+      "nci",
+    ]);
+  for (const [year, expected, count] of [
+    [2025, seed.history, 4],
+    [2026, seed.nineMonths, 3],
+  ]) {
+    for (const path of paths)
+      near(
+        Array.from({ length: count }, (_, i) =>
+          getAt(quarterly[year][i + 1], path),
+        ).reduce((a, b) => a + b, 0),
+        getAt(expected, path),
+      );
+  }
+  near(quarterly[2025][4].ns.revenue, 18.291);
+  near(quarterly[2025][4].gb.revenue, 23.486);
+  near(quarterly[2026][1].nci, 0.01);
+  near(quarterly[2026][2].nci, -0.025);
+});
+test("old backups migrate without changing saved financial inputs or case identity", () => {
+  const old = newCase();
+  old.base.ns.revenue = 60;
+  old.base.taxMode = "rate";
+  old.base.taxRate = 21;
+  delete old.setup;
+  const migrated = parseBackup(JSON.stringify({ version: 1, cases: [old] }))[0];
+  const { setup, ...financial } = migrated;
+  assert.deepEqual(financial, old);
+  assert.deepEqual(Object.values(setup), Array(6).fill(false));
+  assert.deepEqual(calculate(migrated), calculate(old));
+});
+test("review flags persist through backups but never affect financial comparisons", () => {
+  const a = newCase(),
+    b = clone(a);
+  b.setup.baseline = true;
+  b.setup.valuation = true;
+  assert.deepEqual(differences(a, b), []);
+  assert.deepEqual(calculate(a), calculate(b));
+  assert.deepEqual(
+    parseBackup(JSON.stringify({ version: 1, cases: [b] }))[0].setup,
+    b.setup,
+  );
+  b.setup.ns = "yes";
+  assert.throws(() => validateCase(b));
 });

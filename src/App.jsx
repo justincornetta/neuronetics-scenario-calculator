@@ -10,8 +10,6 @@ import {
   Check,
   ArrowsLeftRight,
   Info,
-  ArrowCounterClockwise,
-  BookOpen,
   Calculator,
 } from "@phosphor-icons/react";
 import {
@@ -36,6 +34,7 @@ import {
   parseBackup,
   validateCase,
 } from "./model.js";
+import quarterly from "./quarterly.json";
 const STORAGE = "neuronetics-scenarios-v1";
 const segNames = { ns: "NeuroStar", gb: "Greenbrook" };
 const yearLabel = (y) => `FY${y}${y > 2025 ? "E" : ""}`;
@@ -228,7 +227,6 @@ function MetricRow({
   c,
   expanded,
   setExpanded,
-  onExplain,
   renderInput,
 }) {
   const [key, label, description, unit] = row,
@@ -243,7 +241,6 @@ function MetricRow({
       else out[id] = y;
       return out;
     });
-    if (!close) onExplain({ scope, key, label, description, unit, year: y });
   };
   return (
     <>
@@ -307,14 +304,6 @@ function MetricRow({
                   aria-pressed={current === y}
                   onClick={() => {
                     setExpanded((p) => ({ ...p, [id]: y }));
-                    onExplain({
-                      scope,
-                      key,
-                      label,
-                      description,
-                      unit,
-                      year: y,
-                    });
                   }}
                 >
                   {yearLabel(y)}
@@ -343,97 +332,7 @@ function SectionTitle({ number, title, subtitle, children }) {
     </header>
   );
 }
-function HelpRail({ help, results, c, onClose }) {
-  return (
-    <aside className="help-rail" aria-label="Calculation explanation">
-      <div className="help-top">
-        <BookOpen size={20} />
-        <span>Understand the numbers</span>
-        {help && (
-          <button
-            className="icon-button"
-            onClick={onClose}
-            aria-label="Clear explanation"
-          >
-            <X />
-          </button>
-        )}
-      </div>
-      {help ? (
-        <>
-          <span className="eyebrow">
-            {yearLabel(help.year)} ·{" "}
-            {help.scope ? segNames[help.scope] : "Combined company"}
-          </span>
-          <h3>{help.label}</h3>
-          <p>{help.description}</p>
-          <div className="help-answer">
-            {format(
-              getAt(
-                help.scope
-                  ? results[help.year][help.scope]
-                  : results[help.year],
-                help.key,
-              ),
-              help.unit,
-            )}
-          </div>
-          <p className="help-formula">
-            {formula(c, results, help.scope, help.key, help.year)}
-          </p>
-          <SourceNote year={help.year} />
-        </>
-      ) : (
-        <>
-          <h3>A model you can follow.</h3>
-          <p>
-            Hover over any result to reveal <strong>Explain</strong>. Click its
-            name or a year’s value to see the numbers behind it.
-          </p>
-          <div className="help-tip">
-            <Calculator size={22} />
-            <p>
-              Every calculation opens in place. Click again to tuck it away.
-            </p>
-          </div>
-          <h4>Start with the businesses</h4>
-          <p>
-            NeuroStar sells devices and treatment-related products. Greenbrook
-            provides care through clinics.
-          </p>
-          <h4>Then bring them together</h4>
-          <p>
-            Add their profits and subtract company-wide costs, interest and
-            taxes to reach earnings for shareholders.
-          </p>
-        </>
-      )}
-      <div className="rail-footer">
-        <span className="eyebrow">A quick guide</span>
-        <p>
-          <strong>m</strong> means millions.
-          <br />
-          <strong>E</strong> means an estimate.
-          <br />
-          <strong>N/M</strong> means not meaningful.
-        </p>
-        <p>
-          FY2025 is a historical reference. FY2026–FY2028 are editable
-          scenarios, not company guidance.
-        </p>
-      </div>
-    </aside>
-  );
-}
-function SegmentSection({
-  s,
-  c,
-  results,
-  update,
-  expanded,
-  setExpanded,
-  setHelp,
-}) {
+function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
   const drivers = [
     [
       "revenueGrowth",
@@ -465,7 +364,7 @@ function SegmentSection({
   return (
     <section id={s} className="model-section">
       <SectionTitle
-        number={s === "ns" ? "01 / DEVICE BUSINESS" : "02 / CLINIC BUSINESS"}
+        number={s === "ns" ? "02 / DEVICE BUSINESS" : "03 / CLINIC BUSINESS"}
         title={segNames[s]}
         subtitle={
           s === "ns"
@@ -528,7 +427,6 @@ function SegmentSection({
                 results={results}
                 expanded={expanded}
                 setExpanded={setExpanded}
-                onExplain={setHelp}
               />
             ))}
           </tbody>
@@ -541,8 +439,96 @@ function SegmentSection({
     </section>
   );
 }
-function Baseline({ c, update }) {
-  const [mode, setMode] = useState("annual");
+const setupSteps = [
+  [
+    "baseline",
+    "Set your 2026 starting point",
+    "Edit Q4 to complete the full year. Expand either year to see its quarters.",
+  ],
+  [
+    "ns",
+    "Set NeuroStar assumptions",
+    "Choose sales growth, direct costs and spending for 2027 and 2028.",
+  ],
+  [
+    "gb",
+    "Set Greenbrook assumptions",
+    "Choose the clinic business’s growth, direct costs and spending.",
+  ],
+  [
+    "combined",
+    "Review combined earnings",
+    "Check company-wide costs, interest, taxes and minority owners’ profit.",
+  ],
+  [
+    "shares",
+    "Check shares & EPS",
+    "Set average share counts to turn shareholder profit into earnings per share.",
+  ],
+  [
+    "valuation",
+    "Estimate a share value",
+    "Choose a multiple and valuation date. Review valuation shares, cash and debt.",
+  ],
+];
+function SetupGuide({ c, update }) {
+  const reviewed = Object.values(c.setup).filter(Boolean).length;
+  return (
+    <section id="setup" className="setup-guide" aria-labelledby="setup-title">
+      <div className="setup-heading">
+        <div>
+          <span className="eyebrow">BUILD YOUR CASE</span>
+          <h2 id="setup-title">Six steps to your scenario</h2>
+        </div>
+        <span className="setup-progress" aria-live="polite">
+          {reviewed} of 6 reviewed
+        </span>
+      </div>
+      <p className="setup-intro">
+        Follow the steps, then check each one when you’re happy with its
+        assumptions. Your checks are saved with this case.
+      </p>
+      <ol className="setup-steps">
+        {setupSteps.map(([id, title, description], index) => (
+          <li key={id} className={c.setup[id] ? "reviewed" : ""}>
+            <a
+              href={`#${id}`}
+              className="step-link"
+              onClick={() => {
+                if (id === "baseline") {
+                  const details = document.querySelector("#baseline > details");
+                  if (details) details.open = true;
+                }
+              }}
+            >
+              <span className="step-number">{index + 1}</span>
+              <span>
+                <strong>{title}</strong>
+                <span className="step-description">{description}</span>
+              </span>
+            </a>
+            <label className="step-check">
+              <input
+                type="checkbox"
+                checked={c.setup[id]}
+                onChange={(e) => update(`setup.${id}`, e.target.checked)}
+                aria-label={`Mark step ${index + 1}: ${title} reviewed`}
+              />
+              Reviewed
+            </label>
+          </li>
+        ))}
+      </ol>
+      <p className="setup-tip">
+        Want to test another idea? <strong>Duplicate</strong> your case, change
+        assumptions, then <strong>Compare</strong> to see what moved the
+        results. Click any result to open or hide its calculation.
+      </p>
+    </section>
+  );
+}
+function Baseline({ c, update, results }) {
+  const [quarters, setQuarters] = useState({ 2025: false, 2026: false });
   const groups = [
     ...["ns", "gb"].flatMap((s) =>
       ["revenue", "cogs", "sga", "rd"].map((k) => ({
@@ -565,64 +551,102 @@ function Baseline({ c, update }) {
   ];
   return (
     <section id="baseline" className="baseline">
-      <details>
+      <details open>
         <summary>
           <div>
-            <span className="eyebrow">YOUR STARTING POINT</span>
-            <h2>Review the FY2026 baseline</h2>
+            <span className="eyebrow">01 / YOUR STARTING POINT</span>
+            <h2>Complete your 2026 baseline</h2>
             <p>
-              Workbook estimates, ready to edit. FY2025 stays beside you as a
-              reference.
+              Use 2025 and the reported 2026 quarters as a guide. Edit Q4 to
+              finish your starting year.
             </p>
           </div>
           <span className="summary-action">
-            Edit starting figures <CaretDown />
+            Starting figures <CaretDown />
           </span>
         </summary>
         <div className="baseline-body">
-          <div className="segmented">
-            <button
-              aria-pressed={mode === "annual"}
-              onClick={() => setMode("annual")}
-            >
-              Annual totals
-            </button>
-            <button aria-pressed={mode === "q4"} onClick={() => setMode("q4")}>
-              Nine months + Q4
-            </button>
-          </div>
           <p className="table-note">
-            {mode === "q4"
-              ? "Reported nine-month figures stay fixed. Edit Q4 to calculate the annual baseline. Share averages are entered separately; they are not added across quarters."
-              : "Enter annual dollars in millions. Expenses are positive; other income, tax benefits, NCI losses and the reconciliation adjustment may be negative."}
+            Full-year 2026 = Q1 + Q2 + Q3 actuals + your Q4 estimate. Only Q4 is
+            editable here. All figures below are in millions of dollars.
           </p>
-          <div className="table-scroll">
-            <table className="model-table">
+          <div
+            className="quarter-controls"
+            role="group"
+            aria-label="Show or hide historical quarters"
+          >
+            {[2025, 2026].map((y) => (
+              <button
+                key={y}
+                type="button"
+                aria-expanded={quarters[y]}
+                onClick={() => setQuarters((p) => ({ ...p, [y]: !p[y] }))}
+                aria-label={`${quarters[y] ? "Hide" : "Show"} ${y} quarters`}
+              >
+                {quarters[y] ? <CaretDown /> : <CaretRight />}
+                <strong>{y}</strong>
+                <span>{quarters[y] ? "Hide quarters" : "Show quarters"}</span>
+              </button>
+            ))}
+          </div>
+          <p className="baseline-scroll-hint">
+            Swipe across to edit Q4 and see the full-year total →
+          </p>
+          <div
+            className="table-scroll baseline-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="2025 and 2026 starting figures; scroll horizontally to see expanded quarters"
+          >
+            <table className="model-table baseline-table">
               <thead>
+                <tr className="year-group">
+                  <th rowSpan={2} scope="col">
+                    Starting figure · $m
+                  </th>
+                  {[2025, 2026].map((y) => (
+                    <th
+                      key={y}
+                      colSpan={
+                        y === 2025 ? (quarters[y] ? 5 : 1) : quarters[y] ? 5 : 2
+                      }
+                      scope="colgroup"
+                    >
+                      {y}
+                    </th>
+                  ))}
+                </tr>
                 <tr>
-                  <th>Starting figure · $m</th>
-                  <th>
-                    FY2025<small>Reference</small>
+                  {quarters[2025] &&
+                    [1, 2, 3, 4].map((q) => (
+                      <th key={q} scope="col">
+                        Q{q} 2025
+                        <small>{q === 4 ? "Actual · derived" : "Actual"}</small>
+                      </th>
+                    ))}
+                  <th scope="col" className="annual-column">
+                    FY2025<small>Full-year actual</small>
                   </th>
-                  {mode === "q4" && (
-                    <th>
-                      9M 2026<small>Reported</small>
-                    </th>
-                  )}
-                  <th>
-                    {mode === "q4" ? "Q4 2026E" : "FY2026E"}
-                    <small>Editable</small>
+                  {quarters[2026] &&
+                    [1, 2, 3].map((q) => (
+                      <th key={q} scope="col">
+                        Q{q} 2026<small>Actual</small>
+                      </th>
+                    ))}
+                  <th scope="col" className="editable-column">
+                    Q4 2026E<small>Your estimate · edit</small>
                   </th>
-                  {mode === "q4" && (
-                    <th>
-                      FY2026E<small>Annual total</small>
-                    </th>
-                  )}
+                  <th scope="col" className="annual-column">
+                    FY2026E<small>Calculated total</small>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map((g) => {
-                  const total = getAt(c.base, g.path),
+                  const total =
+                      g.path === "tax"
+                        ? results[2026].tax
+                        : getAt(c.base, g.path),
                     ytd = getAt(seed.nineMonths, g.path),
                     min = ["other", "tax", "nci", "adjustment"].includes(g.path)
                       ? undefined
@@ -630,24 +654,30 @@ function Baseline({ c, update }) {
                   return (
                     <tr key={g.path}>
                       <th scope="row">{g.label}</th>
-                      <td className="history">
+                      {quarters[2025] &&
+                        [1, 2, 3, 4].map((q) => (
+                          <td className="history" key={q}>
+                            {format(getAt(quarterly[2025][q], g.path))}
+                          </td>
+                        ))}
+                      <td className="history annual-column">
                         {format(getAt(seed.history, g.path))}
                       </td>
-                      {mode === "q4" && <td>{format(ytd)}</td>}
-                      <td>
+                      {quarters[2026] &&
+                        [1, 2, 3].map((q) => (
+                          <td className="history" key={q}>
+                            {format(getAt(quarterly[2026][q], g.path))}
+                          </td>
+                        ))}
+                      <td className="editable-column">
                         <NumberInput
-                          label={`${mode === "q4" ? "Q4" : "2026 baseline"} ${g.label}`}
-                          value={mode === "q4" ? total - ytd : total}
+                          label={`Q4 2026 ${g.label}`}
+                          value={total - ytd}
                           min={min}
-                          onChange={(v) =>
-                            update(
-                              `base.${g.path}`,
-                              mode === "q4" ? ytd + v : v,
-                            )
-                          }
+                          onChange={(v) => update(`base.${g.path}`, ytd + v)}
                         />
                       </td>
-                      {mode === "q4" && <td>{format(total)}</td>}
+                      <td className="annual-column">{format(total)}</td>
                     </tr>
                   );
                 })}
@@ -655,17 +685,57 @@ function Baseline({ c, update }) {
             </table>
           </div>
           <p className="table-note">
-            The segment and consolidated operating-cost totals reconcile without
-            an extra adjustment. The signed adjustment field is available if
-            your assumptions require one.
+            Expand each year to show its quarters; scroll across the table if
+            needed. Historical figures stay fixed. Share averages are set in{" "}
+            <a href="#shares">Shares & EPS</a>; quarterly share counts are not
+            added together.
           </p>
-          <SourceNote year={2026} />
+          {c.base.taxMode === "rate" && (
+            <p className="table-note">
+              2026 tax currently uses your {format(c.base.taxRate, "pct")} rate
+              on positive profit before tax. Editing the Q4 tax figure switches
+              2026 tax to a dollar amount.
+            </p>
+          )}
+          <details className="quarter-note">
+            <summary>
+              How the historical quarters are calculated <CaretDown />
+            </summary>
+            <p>
+              Q4 2025 is the reported full year minus the first three quarters.
+              Segment figures use the company’s recast reporting basis; Q1 is
+              derived from six-month totals minus Q2. Figures are converted from
+              thousands to millions. The reconciliation adjustment captures any
+              difference between segment costs plus company-wide costs and
+              reported operating expenses.
+            </p>
+            <p>
+              Sources:{" "}
+              <a href={SOURCES.annual} target="_blank" rel="noreferrer">
+                2025 annual report
+              </a>
+              ,{" "}
+              <a
+                href="https://www.sec.gov/Archives/edgar/data/1227636/000110465926094078/stim-20260630x10q.htm"
+                target="_blank"
+                rel="noreferrer"
+              >
+                June 2026 report
+              </a>{" "}
+              and{" "}
+              <a href={SOURCES.quarterly} target="_blank" rel="noreferrer">
+                September 2026 report
+              </a>
+              . Starting Q4 estimates come from the read-only workbook; your
+              saved edits are kept.
+            </p>
+          </details>
         </div>
       </details>
     </section>
   );
 }
-function Consolidated({ c, results, update, expanded, setExpanded, setHelp }) {
+function Consolidated({ c, results, update, expanded, setExpanded }) {
   function renderInput(key, y) {
     if (y === 2025) return null;
     const root = y === 2026 ? "base" : `forecast.${y}`;
@@ -689,7 +759,7 @@ function Consolidated({ c, results, update, expanded, setExpanded, setHelp }) {
   return (
     <section id="combined" className="model-section">
       <SectionTitle
-        number="03 / COMBINED COMPANY"
+        number="04 / COMBINED COMPANY"
         title="From sales to shareholder profit"
         subtitle="Bring the businesses together, then account for company-wide costs, interest and taxes."
       />
@@ -788,7 +858,6 @@ function Consolidated({ c, results, update, expanded, setExpanded, setHelp }) {
                 results={results}
                 expanded={expanded}
                 setExpanded={setExpanded}
-                onExplain={setHelp}
                 renderInput={renderInput}
               />
             ))}
@@ -804,11 +873,11 @@ function Consolidated({ c, results, update, expanded, setExpanded, setHelp }) {
     </section>
   );
 }
-function Shares({ c, results, update, expanded, setExpanded, setHelp }) {
+function Shares({ c, results, update, expanded, setExpanded }) {
   return (
     <section id="shares" className="model-section">
       <SectionTitle
-        number="04 / EARNINGS PER SHARE"
+        number="05 / EARNINGS PER SHARE"
         title="Divide the profit across shares"
         subtitle="Use average shares during the year for EPS. Valuation-date shares are separate."
       />
@@ -824,7 +893,6 @@ function Shares({ c, results, update, expanded, setExpanded, setHelp }) {
                 results={results}
                 expanded={expanded}
                 setExpanded={setExpanded}
-                onExplain={setHelp}
                 renderInput={(key, y) => {
                   if (y === 2025 || !["basic", "diluted"].includes(key))
                     return null;
@@ -958,7 +1026,7 @@ function Valuation({ c, update }) {
   return (
     <section id="valuation" className="model-section">
       <SectionTitle
-        number="05 / VALUATION"
+        number="06 / VALUATION"
         title="What could a share be worth?"
         subtitle="Apply a multiple to your forecast. The result is an implied value, not a price prediction."
       />
@@ -1537,7 +1605,7 @@ function allAssumptions(a, b) {
   const out = [];
   function walk(x, y, path) {
     for (const k of Object.keys(x)) {
-      if (["id", "name", "valuation"].includes(k) && !path) continue;
+      if (["id", "name", "valuation", "setup"].includes(k) && !path) continue;
       const p = path ? `${path}.${k}` : k;
       if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
       else out.push({ path: p, a: x[k], b: y[k] });
@@ -1553,9 +1621,8 @@ export function App() {
     [warning, setWarning] = useState(loaded.warning),
     [saveStatus, setSaveStatus] = useState("Saved on this browser"),
     [expanded, setExpanded] = useState({}),
-    [help, setHelp] = useState(null),
     [compare, setCompare] = useState(false),
-    [nav, setNav] = useState("ns"),
+    [nav, setNav] = useState("baseline"),
     [summaryYear, setSummaryYear] = useState(2028),
     [rename, setRename] = useState(false),
     [name, setName] = useState(""),
@@ -1579,7 +1646,12 @@ export function App() {
     const obs = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((e) => e.isIntersecting);
-        if (visible.length) setNav(visible[0].target.id);
+        if (visible.length)
+          setNav(
+            visible.some((e) => e.target.id === "setup")
+              ? "baseline"
+              : visible[0].target.id,
+          );
       },
       { rootMargin: "-170px 0px -55% 0px" },
     );
@@ -1599,6 +1671,20 @@ export function App() {
               next = setAt(next, `${prefix}.fullyDiluted`, value);
           } else if (getAt(next, `${prefix}.diluted`) < value)
             next = setAt(next, `${prefix}.diluted`, value);
+        }
+        if (!path.startsWith("setup.")) {
+          const step = path.startsWith("valuation.")
+            ? "valuation"
+            : /\.(basic|diluted)$/.test(path)
+              ? "shares"
+              : path.startsWith("base.")
+                ? "baseline"
+                : path.includes(".ns.")
+                  ? "ns"
+                  : path.includes(".gb.")
+                    ? "gb"
+                    : "combined";
+          next = setAt(next, `setup.${step}`, false);
         }
         return next;
       }),
@@ -1670,7 +1756,7 @@ export function App() {
       e.target.value = "";
     }
   }
-  const commonProps = { c, results, update, expanded, setExpanded, setHelp };
+  const commonProps = { c, results, update, expanded, setExpanded };
   return (
     <>
       <a className="skip-link" href="#main">
@@ -1693,7 +1779,6 @@ export function App() {
             onChange={(e) => {
               setActive(e.target.value);
               setExpanded({});
-              setHelp(null);
             }}
           >
             {cases.map((x) => (
@@ -1764,14 +1849,6 @@ export function App() {
             className="summary-metric"
             key={k}
             onClick={() => {
-              setHelp({
-                scope: "",
-                key: k,
-                label: l,
-                description: d,
-                unit: u,
-                year: summaryYear,
-              });
               document
                 .getElementById(k === "eps" ? "shares" : "combined")
                 ?.scrollIntoView({ behavior: "smooth" });
@@ -1858,7 +1935,6 @@ export function App() {
             ["combined", "Combined earnings"],
             ["shares", "Shares & EPS"],
             ["valuation", "Share value"],
-            ["sources", "Sources & notes"],
           ].map(([id, label]) => (
             <a
               className={nav === id ? "active" : ""}
@@ -1882,112 +1958,18 @@ export function App() {
           {compare && (
             <Compare cases={cases} c={c} onClose={() => setCompare(false)} />
           )}
-          <Baseline c={c} update={update} />
+          <SetupGuide c={c} update={update} />
+          <Baseline c={c} update={update} results={results} />
           <SegmentSection s="ns" {...commonProps} />
           <SegmentSection s="gb" {...commonProps} />
           <Consolidated {...commonProps} />
           <Shares {...commonProps} />
           <Valuation c={c} results={results} update={update} />
-          <section id="sources" className="model-section sources">
-            <SectionTitle
-              number="REFERENCE / MODEL NOTES"
-              title="Know where the numbers come from"
-              subtitle="The workbook is a read-only reference. Your scenarios live independently in this browser."
-            />
-            <ul>
-              <li>
-                <a href={SOURCES.annual} target="_blank" rel="noreferrer">
-                  2025 annual report <ArrowUpRight />
-                </a>
-                <p>
-                  FY2025 reference values and recast FY2024 segment figures for
-                  growth calculations. The model calculates EPS from annual
-                  earnings and share counts, so it shows more precision than
-                  reported rounded EPS.
-                </p>
-              </li>
-              <li>
-                <a href={SOURCES.quarterly} target="_blank" rel="noreferrer">
-                  September 2026 quarterly report <ArrowUpRight />
-                </a>
-                <p>
-                  Reported nine-month baseline, segment cost definitions and
-                  dated capital structure. The company reports segment profit
-                  before unallocated corporate G&A; this app preserves that
-                  distinction.
-                </p>
-              </li>
-              <li>
-                <a href={SOURCES.workbook} target="_blank" rel="noreferrer">
-                  Neuronetics Investment Model v2 <ArrowUpRight />
-                </a>
-                <p>
-                  Read-only snapshot taken November 16, 2026. FY2026 inputs and
-                  initial FY2027/FY2028 drivers reproduce the annual workbook
-                  estimates. Shares remain editable estimates. This app does not
-                  sync changes to the workbook.
-                </p>
-              </li>
-              <li>
-                <a href={SOURCES.offering} target="_blank" rel="noreferrer">
-                  November offering filing <ArrowUpRight />
-                </a>
-                <p>
-                  Announced issuance is not silently added to the dated
-                  valuation baseline. The reviewed filing describes an expected
-                  closing; actual closing, option exercise and subsequent debt
-                  repayment were not confirmed here.
-                </p>
-              </li>
-            </ul>
-            <details>
-              <summary>
-                Model boundaries <CaretDown />
-              </summary>
-              <p>
-                This is an annual operating and valuation model. It does not
-                forecast cash flow, financing needs or debt covenants. Future
-                cash, debt, minority claims and valuation shares are explicit
-                assumptions. Fully diluted valuation shares include outstanding
-                awards without modeling exercise proceeds; this differs from
-                diluted EPS. Change the tax and share assumptions to reflect
-                your case.
-              </p>
-              <p>
-                Gross margins use revenue as the denominator. Growth uses
-                prior-year values, including 2028 compounding from 2027. Zero
-                denominators display N/M. All formulas use full precision;
-                displayed numbers are rounded.
-              </p>
-            </details>
-            <button
-              className="reset-button"
-              onClick={() => {
-                const fresh = newCase("Workbook starting case");
-                if (cases.length < 50) {
-                  setCases([...cases, fresh]);
-                  setActive(fresh.id);
-                  setNotice(
-                    "Added a fresh starting case; existing scenarios were kept.",
-                  );
-                }
-              }}
-            >
-              <ArrowCounterClockwise size={16} /> Add a fresh workbook starting
-              case
-            </button>
-          </section>
           <footer>
             Neuronetics scenario workspace{" "}
             <span>Built for thoughtful assumptions.</span>
           </footer>
         </main>
-        <HelpRail
-          help={help}
-          results={results}
-          c={c}
-          onClose={() => setHelp(null)}
-        />
       </div>
       {rename && (
         <div className="modal-backdrop" onClick={() => setRename(false)}>

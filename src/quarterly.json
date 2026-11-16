@@ -1,0 +1,153 @@
+{
+  "2025": {
+    "1": {
+      "ns": {
+        "revenue": 13.316,
+        "cogs": 3.15,
+        "sga": 8.737,
+        "rd": 1.565
+      },
+      "gb": {
+        "revenue": 18.659,
+        "cogs": 13.087,
+        "sga": 7.934,
+        "rd": 0.051
+      },
+      "corporate": 8.465,
+      "adjustment": 0.0,
+      "interest": 1.922,
+      "debtLoss": 0.0,
+      "other": 0.247,
+      "tax": 0.0,
+      "nci": -0.014
+    },
+    "2": {
+      "ns": {
+        "revenue": 15.084,
+        "cogs": 4.311,
+        "sga": 8.888,
+        "rd": 1.739
+      },
+      "gb": {
+        "revenue": 23.024,
+        "cogs": 16.039,
+        "sga": 7.331,
+        "rd": 0.059
+      },
+      "corporate": 7.799,
+      "adjustment": 0.0,
+      "interest": 1.969,
+      "debtLoss": 0.0,
+      "other": 0.188,
+      "tax": 0.0,
+      "nci": 0.281
+    },
+    "3": {
+      "ns": {
+        "revenue": 15.489,
+        "cogs": 4.607,
+        "sga": 9.136,
+        "rd": 1.452
+      },
+      "gb": {
+        "revenue": 21.808,
+        "cogs": 15.582,
+        "sga": 7.148,
+        "rd": 0.052
+      },
+      "corporate": 6.641,
+      "adjustment": 0.0,
+      "interest": 2.206,
+      "debtLoss": 0.0,
+      "other": 0.126,
+      "tax": 0.0,
+      "nci": -0.356
+    },
+    "4": {
+      "ns": {
+        "revenue": 18.291,
+        "cogs": 4.396,
+        "sga": 9.359,
+        "rd": 1.597
+      },
+      "gb": {
+        "revenue": 23.486,
+        "cogs": 15.677,
+        "sga": 7.115,
+        "rd": 0.069
+      },
+      "corporate": 8.607,
+      "adjustment": 0.0,
+      "interest": 2.318,
+      "debtLoss": 0.0,
+      "other": 0.155,
+      "tax": 0.0,
+      "nci": -0.048
+    }
+  },
+  "2026": {
+    "1": {
+      "ns": {
+        "revenue": 12.925,
+        "cogs": 2.858,
+        "sga": 7.419,
+        "rd": 1.305
+      },
+      "gb": {
+        "revenue": 21.529,
+        "cogs": 15.442,
+        "sga": 7.883,
+        "rd": 0.06
+      },
+      "corporate": 8.482,
+      "adjustment": 0.0,
+      "interest": 2.266,
+      "debtLoss": 0.539,
+      "other": 1.02,
+      "tax": 0.0,
+      "nci": 0.01
+    },
+    "2": {
+      "ns": {
+        "revenue": 14.677,
+        "cogs": 3.312,
+        "sga": 6.987,
+        "rd": 1.248
+      },
+      "gb": {
+        "revenue": 26.891,
+        "cogs": 17.033,
+        "sga": 7.579,
+        "rd": 0.088
+      },
+      "corporate": 6.822,
+      "adjustment": 0.0,
+      "interest": 2.125,
+      "debtLoss": 0.0,
+      "other": 0.162,
+      "tax": 0.0,
+      "nci": -0.025
+    },
+    "3": {
+      "ns": {
+        "revenue": 15.77,
+        "cogs": 3.61,
+        "sga": 6.217,
+        "rd": 1.132
+      },
+      "gb": {
+        "revenue": 26.192,
+        "cogs": 16.462,
+        "sga": 6.559,
+        "rd": 0.058
+      },
+      "corporate": 7.383,
+      "adjustment": 0.0,
+      "interest": 2.144,
+      "debtLoss": 0.0,
+      "other": 0.047,
+      "tax": 0.0,
+      "nci": 0.136
+    }
+  }
+}

@@ -1,5 +1,13 @@
 import seed from "./seed.json" with { type: "json" };
 export { seed };
+export const emptySetup = () => ({
+  baseline: false,
+  ns: false,
+  gb: false,
+  combined: false,
+  shares: false,
+  valuation: false,
+});
 export const YEARS = [2025, 2026, 2027, 2028];
 export const SOURCES = {
   workbook:
@@ -37,6 +45,7 @@ export function newCase(name = "Base case") {
   return {
     id: crypto.randomUUID(),
     name,
+    setup: emptySetup(),
     base: clone(seed.base),
     forecast: clone(seed.forecast),
     valuation: clone(seed.valuation),
@@ -422,7 +431,7 @@ export function differences(a, b) {
   const out = [];
   function walk(x, y, path) {
     for (const k of Object.keys(x)) {
-      if (["id", "name", "valuation"].includes(k) && !path) continue;
+      if (["id", "name", "valuation", "setup"].includes(k) && !path) continue;
       const p = path ? `${path}.${k}` : k;
       if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
       else if (x[k] !== y[k]) out.push({ path: p, a: x[k], b: y[k] });
@@ -462,6 +471,7 @@ export function validateCase(c) {
   const tmpl = {
     id: "",
     name: "",
+    setup: emptySetup(),
     base: seed.base,
     forecast: seed.forecast,
     valuation: seed.valuation,
@@ -562,6 +572,14 @@ export function parseBackup(text) {
     d.cases.length > 50
   )
     throw Error("Choose a calculator backup with 1–50 cases.");
+  d.cases = d.cases.map((c) =>
+    c &&
+    typeof c === "object" &&
+    !Array.isArray(c) &&
+    !Object.hasOwn(c, "setup")
+      ? { ...c, setup: emptySetup() }
+      : c,
+  );
   d.cases.forEach(validateCase);
   if (new Set(d.cases.map((c) => c.id)).size !== d.cases.length)
     throw Error("Duplicate case IDs.");

@@ -1,11 +1,21 @@
 # Neuronetics scenario calculator checkpoint
 
 ## Status
-Built and locally verified. Justin selected option 2 and approved recommended modeling defaults. The app includes read-only FY2025 references, editable FY2026, independent FY2027/FY2028 drivers, expandable calculations, valuation and saved case comparison. Ready for user review at http://127.0.0.1:4178/.
 
-Private GitHub repository: https://github.com/justincornetta/neuronetics-scenario-calculator. Justin explicitly approved the push on November 16, 2026. The verified build and existing history were pushed to `main`; branch tracks `origin/main`. No web deployment or PR was requested or created.
+The November 16 browser-feedback revision is implemented and locally verified. One FY2025/FY2026 baseline now has expandable historical quarters and editable Q4 2026. A six-step clickable, per-case review checklist replaces the explanation rail; the large Sources & notes section is removed. Inline calculations remain expandable. The original saved case is preserved exactly, including $60m FY2026 NeuroStar sales. Preview: http://127.0.0.1:4178/.
 
-## Last session — November 16, 2026
+Private repository: https://github.com/justincornetta/neuronetics-scenario-calculator. Publishing to this private repo was explicitly approved in this chat. The verified revision is committed and pushed to `main`; no web deployment or PR was requested.
+
+## Latest revision — November 16, 2026, evening
+
+- Read current project guidance, AOG, project brief, Personal brand and frontend review recipe. Worked in the clean local project checkout; no dataless files or workbook writes.
+- Added historical quarterly flows using the existing research data and primary filing checks. Derived Q4 2025 from full year minus Q1–Q3; unit tests reconcile all baseline rows. Source details remain inline and in README.
+- Added backward-compatible checklist migration. Original saved inputs and valuation settings compare exactly between pre/post UI exports. Tested edits only in a duplicate and removed that duplicate afterward.
+- `npm ci`, lint, 21 model tests, production build and four Sites tests pass. Browser checks include quarter expansion, edits, check persistence, case comparison, tax modes, keyboard formula disclosures, all six links, and desktop/mobile layouts.
+- One product-design reviewer returned GO after moving the quarter controls outside the mobile scroller and adding a visible swipe cue. Fixed stale section-navigation highlighting. Final evidence and limitations are in `design-qa.md`; screenshots are gitignored in `qa-artifacts/`.
+- Tin Can inbox and doctor could not reach the configured relay. Tailscale is Running and the local node is Online; none of the discovered peers proved to be the relay. No local repair was available. Concise milestone sync to Cornbot remains pending; local work continues per the operating guide.
+
+## Earlier implementation and publication — November 16, 2026
 
 - Justin approved pushing the verified build. Confirmed repository visibility is private, checked clean Git status and absence of dataless files, and pushed local history to `origin/main` successfully. This follow-up changes documentation only; existing passing app verification remains applicable.
 
@@ -53,3 +63,6 @@ No design/model decisions block this version. The private GitHub push is approve
 No PR. The following commits are on remote `main`. Prior planning commits: `1d5a67d` approved scope; `f847e1d` expanded design previews. Implementation commit: `c0f8639` — `feat: build guided Neuronetics scenario calculator with historical references`.
 
 Publishing follow-up: initial pushed head `9a6970e`; this checkpoint update records the completed upload. A final remote-head comparison verifies the follow-up documentation commit as well. Tin Can inbox was unreachable on the publishing turn; pending concise publication-status sync must not block the completed GitHub action.
+
+
+Latest revision commit: `feat: simplify baseline with quarterly actuals and guided setup`. Final remote verification checks that local `HEAD` and remote `main` match. The original case’s pre/post backups are local QA artifacts and are excluded from Git.

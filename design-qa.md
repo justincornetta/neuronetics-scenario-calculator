@@ -1,3 +1,43 @@
+# Design QA — quarterly baseline revision, November 16, 2026
+
+Final result: **GO**, confirmed by the single read-only product-design reviewer after the mobile correction.
+
+## Scope and visual direction
+
+The owner’s three annotated browser comments are the visual source for this revision. The warm guided workspace remains, with one baseline table, an above-baseline six-step guide, and no right explanation rail or large bottom Sources & notes section. Numbered section headings now match the checklist. Metric calculations remain inline and expandable.
+
+## Evidence and resolved finding
+
+Screenshots are in gitignored `qa-artifacts/`. Desktop checks used measured CSS widths 1280 and 1440; mobile used 390. The browser retains its existing 90% zoom. Final full-section captures use screenshot clip coordinates scaled by the measured device pixel ratio (0.9); earlier uncorrected scrolled captures can contain blank trailing canvas and are not evidence of app whitespace.
+
+- `revision-overview.jpg`: final guide and expanded 2026 baseline, original saved case.
+- `revision-desktop-1280-top.jpg`, `revision-desktop-1280-baseline.jpg`, `revision-desktop-1280-segment.jpg`, `revision-desktop-1280-consolidated.jpg`: desktop top/middle calculations; captured before final toolbar refinement.
+- `revision-mobile-baseline-final.jpg`: final mobile baseline with both year toggles above the table and visible swipe instruction.
+- `revision-mobile-valuation-footer-final.jpg`: complete final mobile valuation section and footer.
+- `revision-mobile-full.jpg`: supplementary complete mobile route; corrected focused captures are preferred for reading details.
+
+The reviewer initially returned NO-GO because the 2026 toggle and Q4 edit column were offscreen on mobile with no immediate scroll cue. Moved both year toggles into a toolbar outside the horizontal scroller and added “Swipe across to edit Q4 and see the full-year total.” Rechecked toggles and keyboard access. Reviewer then returned GO after inspecting the corrected mobile baseline and valuation/footer. Also fixed stale navigation highlighting while the guide is visible. Desktop hierarchy, optical spacing, plain-language labels, input/actual distinction, and inline formula states passed. There is no role-conditional or authentication UI in this app.
+
+## Functional verification
+
+- Installed locked dependencies with `npm ci`; no dataless files. Lint, 21 financial/model tests, production build and four Sites runtime/packaging tests pass.
+- Historical quarter tests reconcile all 15 baseline rows to FY2025 and reported nine-month 2026. Q4 2025 sales correctly derive to $18.291m NeuroStar and $23.486m Greenbrook.
+- Exported the owner’s original case before revision. After QA, exported again and compared every original ID, name, financial input and valuation setting: exact equality after excluding the newly added review flags. Original NeuroStar FY2026 sales remain $60m. No workbook writes.
+- In a disposable duplicate, edited Q4 NeuroStar sales to $20m and observed the $63.372m annual total. The corresponding review check cleared. Checked again, reloaded, reselected the duplicate, and verified persistence and original-case isolation.
+- Comparison correctly attributes changed sales/profits and ignores review flags. Unit tests also verify old-backup migration, financial equality and strict flag validation.
+- Tested tax rate with a profitable baseline, then entered Q4 tax dollars; the displayed calculated tax and switch back to dollar mode were correct.
+- Tested each of the six setup links, both year toggles, read-only historical cells, Enter activation, inline segment and consolidated formulas, and close/reopen. Horizontal table scrolling keeps the metric labels visible. No page-wide horizontal overflow at the three tested widths.
+- Removed only the temporary QA copy using the reversible UI action. The original case remains, all review checks initially unchecked.
+- Final console query contained no warnings/errors and no framework overlay was present. Preview remains at http://127.0.0.1:4178/.
+
+## Limits
+
+Verification uses the available in-app browser, not multiple engines or a screen-reader certification. Historical Q4 2025 is derived, not directly copied as a quarter; this is labeled. Existing dated capital and simplified EPS limitations are unchanged and documented in README. Browser-local cases still need exports for backup.
+
+---
+
+## Earlier implementation review (historical)
+
 # Design QA — November 16, 2026
 
 final result: passed
