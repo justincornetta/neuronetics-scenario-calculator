@@ -47,4 +47,4 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 React + Vite frontend, pure calculations in `src/model.js`, browser local storage and validated JSON backup import. No live market-price feed, accounts, server-side storage or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
-The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The repo was created at Justin's request; code remains locally committed until publishing approval, as required by the workspace build standard. No deployment or PR has been opened.
+The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. No web deployment or PR has been opened.

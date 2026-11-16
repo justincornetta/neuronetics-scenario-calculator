@@ -3,9 +3,11 @@
 ## Status
 Built and locally verified. Justin selected option 2 and approved recommended modeling defaults. The app includes read-only FY2025 references, editable FY2026, independent FY2027/FY2028 drivers, expandable calculations, valuation and saved case comparison. Ready for user review at http://127.0.0.1:4178/.
 
-Private GitHub repository created: https://github.com/justincornetta/neuronetics-scenario-calculator. Remote remains empty; no push, deployment or PR. Publishing approval is still required by the workspace standard.
+Private GitHub repository: https://github.com/justincornetta/neuronetics-scenario-calculator. Justin explicitly approved the push on November 16, 2026. The verified build and existing history were pushed to `main`; branch tracks `origin/main`. No web deployment or PR was requested or created.
 
 ## Last session — November 16, 2026
+
+- Justin approved pushing the verified build. Confirmed repository visibility is private, checked clean Git status and absence of dataless files, and pushed local history to `origin/main` successfully. This follow-up changes documentation only; existing passing app verification remains applicable.
 
 - Implemented the approved warm guided workspace in React/Vite, using local Personal brand fonts and Phosphor icons. Added per-result hover/focus affordances and click/keyboard disclosures with actual calculation values.
 - Read the investment workbook without changing it. Captured relevant annual rows in `workbook-reference.json` and seeded FY2026/2027/2028 to reproduce its annual totals. Verified FY2025 and nine-month segment/capital definitions against primary filings.
@@ -21,12 +23,12 @@ Private GitHub repository created: https://github.com/justincornetta/neuronetics
 ## Next steps
 
 1. Justin reviews the local calculator and supplies any desired refinements.
-2. After publishing approval, push the locally committed app to the existing private GitHub repo. If opening a PR, follow the pr-documentation skill and include screenshots plus an approved deploy preview.
+2. If Justin requests a hosted version, deploy the verified app to the selected service. If opening a future PR, follow the pr-documentation skill and include screenshots plus an approved deploy preview.
 3. Update dated capital inputs from confirmed closing/debt/share information before treating the valuation bridge as current. Do not silently alter the original workbook or its reverted offering assumptions.
 
 ## Open decisions
 
-No design/model decisions block this version. Only publishing remains unapproved. No need to re-ask the approved defaults.
+No design/model decisions block this version. The private GitHub push is approved and complete. A web deployment has not been requested. No need to re-ask the approved defaults or permission for this push.
 
 ## Known issues and limits
 
@@ -48,4 +50,6 @@ No design/model decisions block this version. Only publishing remains unapproved
 
 ## Linked PRs and commits
 
-No PR or remote commits. Prior local commits: `1d5a67d` approved scope; `f847e1d` expanded design previews. Implementation commit: `c0f8639` — `feat: build guided Neuronetics scenario calculator with historical references`.
+No PR. The following commits are on remote `main`. Prior planning commits: `1d5a67d` approved scope; `f847e1d` expanded design previews. Implementation commit: `c0f8639` — `feat: build guided Neuronetics scenario calculator with historical references`.
+
+Publishing follow-up: initial pushed head `9a6970e`; this checkpoint update records the completed upload. A final remote-head comparison verifies the follow-up documentation commit as well. Tin Can inbox was unreachable on the publishing turn; pending concise publication-status sync must not block the completed GitHub action.

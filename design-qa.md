@@ -60,7 +60,7 @@ This is browser QA in the available in-app engine, not a cross-browser certifica
 
 ## Open questions
 
-No implementation decision remains. Publishing requires the owner's approval under the workspace build standard.
+No implementation decision remains. The owner approved the private GitHub push on November 16, 2026, after this local QA passed. Web deployment has not been requested.
 
 ## Implementation checklist
 
