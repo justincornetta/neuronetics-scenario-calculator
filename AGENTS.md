@@ -28,3 +28,10 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Use darker shaded column headers and baseline groups in this order: Greenbrook, NeuroStar, Consolidated. Use reported P&L/segment-note terminology, including Unallocated G&A, with plain-language explanations.
 - Main headings are exactly: 1. 2026 Baseline; 2. NeuroStar Expenses & Results; 3. Greenbrook Expenses & Results; 4. Consolidated Expenses & Results; 5. Earnings per share; 6. Valuation. Remove section eyebrows and subtitles except a short Q4-baseline instruction and forecast-multiple valuation instruction.
 - FY2026 defaults use editable post-offering basic/fully diluted counts excluding the underwriter option. Explain point-in-time scenario EPS versus annual weighted-average reported EPS. Preserve other saved inputs, future-year shares and separate dated valuation capital.
+
+## Cloud hosting decisions
+
+- User approved Vercel Hobby + Supabase Free, a separate personal Supabase organization (never IPN by default), and justin.cornetta@gmail.com as the application owner. No paid upgrades or domain purchases authorized.
+- Accounts are invite-only. Each person's scenarios are private; sharing publishes only an explicit read-only snapshot through an unguessable, revocable link. Owner-created invitation links are copied and sent manually; the app does not send messages.
+- Preserve original browser scenarios and verify the complete JSON cloud import before claiming migration success. Never overwrite cloud data from a stale device or silently replace existing cases. Surface save failures/conflicts and retain export/recovery paths.
+- Cloud rollout is not complete until real authentication, cross-user isolation, save/readback, sharing/revocation and migrated-data comparisons pass. Local fixture QA is not live backend verification.

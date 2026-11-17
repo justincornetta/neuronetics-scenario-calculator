@@ -60,6 +60,10 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 ## Implementation and status
 
-React + Vite frontend, pure calculations in `src/model.js`, browser local storage and validated JSON backup import. No live market-price feed, accounts, server-side storage or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
+React + Vite frontend, pure calculations in `src/model.js`, browser local storage and validated JSON backup import. Invite-only Supabase accounts, cloud workspaces and read-only snapshot sharing are implemented; live provisioning is pending dashboard sign-in. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
 The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. The quarterly-baseline, guided-setup and P&L-label revisions are on `main`. No web deployment or PR has been opened.
+
+## Cloud rollout — in progress
+
+Justin approved Free-tier Vercel/Supabase hosting, a separate personal Supabase organization, invite-only accounts and read-only scenario links. Owner: justin.cornetta@gmail.com. The application code and local checks are ready, but the personal Supabase organization, live database import and Vercel deployment still require the authenticated Supabase dashboard. Nothing is hosted or cloud-saved yet. Existing scenarios remain unchanged in the original browser and in private local JSON backups. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for the concrete completion steps and test boundaries.

@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  createContext,
+  useContext,
+} from "react";
 import {
   CaretDown,
   CaretRight,
@@ -36,6 +42,22 @@ import {
   validateCase,
 } from "./model.js";
 import quarterly from "./quarterly.json";
+const ReadOnlyContext = createContext(false);
+function ModelInput(props) {
+  const readOnly = useContext(ReadOnlyContext);
+  return <input {...props} disabled={readOnly || props.disabled} />;
+}
+function ModelSelect(props) {
+  const readOnly = useContext(ReadOnlyContext);
+  return (
+    <select
+      {...props}
+      disabled={
+        (readOnly && props["aria-label"] !== "Summary year") || props.disabled
+      }
+    />
+  );
+}
 const STORAGE = "neuronetics-scenarios-v1";
 const segNames = { ns: "NeuroStar", gb: "Greenbrook" };
 const yearLabel = (y) => `FY${y}${y > 2025 ? "E" : ""}`;
@@ -139,7 +161,7 @@ function NumberInput({
   return (
     <div className="input-wrap">
       <div className={`number-field ${error ? "invalid" : ""}`}>
-        <input
+        <ModelInput
           type="text"
           inputMode="decimal"
           aria-label={label}
@@ -171,6 +193,7 @@ function NumberInput({
   );
 }
 function YearHead({ first = "Metric", sub = true, shares = false }) {
+  const readOnly = useContext(ReadOnlyContext);
   return (
     <thead>
       <tr>
@@ -185,7 +208,9 @@ function YearHead({ first = "Metric", sub = true, shares = false }) {
                     ? "Reported annual average"
                     : "Reference"
                   : y === 2026
-                    ? "Editable estimate"
+                    ? readOnly
+                      ? "Scenario estimate"
+                      : "Editable estimate"
                     : shares
                       ? "Average share estimate"
                       : "Your forecast"}
@@ -515,7 +540,7 @@ function SetupGuide({ c, update }) {
               </span>
             </a>
             <label className="step-check">
-              <input
+              <ModelInput
                 type="checkbox"
                 checked={c.setup[id]}
                 onChange={(e) => update(`setup.${id}`, e.target.checked)}
@@ -535,6 +560,7 @@ function SetupGuide({ c, update }) {
   );
 }
 function Baseline({ c, update, results }) {
+  const readOnly = useContext(ReadOnlyContext);
   const [quarters, setQuarters] = useState({ 2025: false, 2026: false });
   const groups = [
     ...["gb", "ns"].map((s) => ({
@@ -574,9 +600,11 @@ function Baseline({ c, update, results }) {
         </summary>
         <div className="baseline-body">
           <p className="table-note">
-            Fill in your Q4 2026 results to calculate the FY2026 baseline. We
-            add your Q4 estimates to reported Q1–Q3 actuals. All figures below
-            are in millions of dollars.
+            {readOnly
+              ? "This baseline combines the shared Q4 2026 estimates with reported Q1–Q3 actuals."
+              : "Fill in your Q4 2026 results to calculate the FY2026 baseline."}{" "}
+            We add your Q4 estimates to reported Q1–Q3 actuals. All figures
+            below are in millions of dollars.
           </p>
           <div
             className="quarter-controls"
@@ -642,7 +670,10 @@ function Baseline({ c, update, results }) {
                       </th>
                     ))}
                   <th scope="col" className="editable-column">
-                    Q4 2026E<small>Your estimate · edit</small>
+                    Q4 2026E
+                    <small>
+                      {readOnly ? "Shared estimate" : "Your estimate · edit"}
+                    </small>
                   </th>
                   <th scope="col" className="annual-column">
                     FY2026E<small>Calculated total</small>
@@ -826,7 +857,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
                       <span className="muted">Reported</span>
                     ) : (
                       <>
-                        <select
+                        <ModelSelect
                           aria-label={`Tax method ${y}`}
                           value={getAt(c, `${p}.taxMode`)}
                           onChange={(e) =>
@@ -835,7 +866,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
                         >
                           <option value="dollars">Dollar amount</option>
                           <option value="rate">Effective rate</option>
-                        </select>
+                        </ModelSelect>
                         {getAt(c, `${p}.taxMode`) === "rate" && (
                           <NumberInput
                             label={`Tax rate ${y}`}
@@ -981,7 +1012,7 @@ function CapitalTable({ cap, update, prefix }) {
       <div className="date-field">
         <label>
           Capital structure date
-          <input
+          <ModelInput
             type="date"
             aria-label={`${prefix} capital date`}
             value={cap.date}
@@ -1070,24 +1101,24 @@ function Valuation({ c, update }) {
       <div className="valuation-controls">
         <label>
           Forecast year
-          <select
+          <ModelSelect
             value={v.year}
             onChange={(e) => update("valuation.year", Number(e.target.value))}
           >
             <option value={2027}>FY2027E</option>
             <option value={2028}>FY2028E</option>
-          </select>
+          </ModelSelect>
         </label>
         <label>
           Valuation method
-          <select
+          <ModelSelect
             value={v.metric}
             onChange={(e) => update("valuation.metric", e.target.value)}
           >
             <option value="pe">Price / earnings (P/E)</option>
             <option value="ev">Enterprise value / operating profit</option>
             <option value="market">Market value / shareholder profit</option>
-          </select>
+          </ModelSelect>
         </label>
         <label>
           Multiple
@@ -1109,7 +1140,7 @@ function Valuation({ c, update }) {
       </p>
       <div className="mode-options">
         <label>
-          <input
+          <ModelInput
             type="radio"
             name="valuation-mode"
             checked={v.mode === "today"}
@@ -1123,7 +1154,7 @@ function Valuation({ c, update }) {
           </span>
         </label>
         <label>
-          <input
+          <ModelInput
             type="radio"
             name="valuation-mode"
             checked={v.mode === "future"}
@@ -1138,7 +1169,7 @@ function Valuation({ c, update }) {
       <div className="date-controls">
         <label>
           Valuation date
-          <input
+          <ModelInput
             type="date"
             value={v.asOf}
             onChange={(e) => update("valuation.asOf", e.target.value)}
@@ -1148,7 +1179,7 @@ function Valuation({ c, update }) {
           <>
             <label>
               Target date
-              <input
+              <ModelInput
                 type="date"
                 value={v.targetDate}
                 onChange={(e) => update("valuation.targetDate", e.target.value)}
@@ -1234,7 +1265,7 @@ function Valuation({ c, update }) {
         {v.metric !== "pe" && (
           <label className="wide-field">
             Divide equity value by
-            <select
+            <ModelSelect
               value={v.shareBasis}
               onChange={(e) => update("valuation.shareBasis", e.target.value)}
             >
@@ -1242,7 +1273,7 @@ function Valuation({ c, update }) {
                 Fully diluted valuation shares
               </option>
               <option value="basic">Basic shares outstanding</option>
-            </select>
+            </ModelSelect>
           </label>
         )}
         <CapitalTable
@@ -1272,7 +1303,7 @@ function Valuation({ c, update }) {
         </label>
         <label>
           Quote date
-          <input
+          <ModelInput
             type="date"
             value={v.quoteDate}
             onChange={(e) => update("valuation.quoteDate", e.target.value)}
@@ -1336,34 +1367,34 @@ function Compare({ cases, c, onClose }) {
       <div className="compare-selectors">
         <label>
           Case A
-          <select value={a.id} onChange={(e) => setA(e.target.value)}>
+          <ModelSelect value={a.id} onChange={(e) => setA(e.target.value)}>
             {cases.map((x) => (
               <option value={x.id} key={x.id}>
                 {x.name}
               </option>
             ))}
-          </select>
+          </ModelSelect>
         </label>
         <ArrowsLeftRight size={22} />
         <label>
           Case B
-          <select value={b.id} onChange={(e) => setB(e.target.value)}>
+          <ModelSelect value={b.id} onChange={(e) => setB(e.target.value)}>
             {cases.map((x) => (
               <option value={x.id} key={x.id}>
                 {x.name}
               </option>
             ))}
-          </select>
+          </ModelSelect>
         </label>
         <label>
           Explain changes in
-          <select
+          <ModelSelect
             value={year}
             onChange={(e) => setYear(Number(e.target.value))}
           >
             <option value={2027}>FY2027E</option>
             <option value={2028}>FY2028E</option>
-          </select>
+          </ModelSelect>
         </label>
       </div>
       {cases.length === 1 && (
@@ -1373,7 +1404,7 @@ function Compare({ cases, c, onClose }) {
         </p>
       )}
       <label className="check-label">
-        <input
+        <ModelInput
           type="checkbox"
           checked={match}
           onChange={(e) => setMatch(e.target.checked)}
@@ -1594,7 +1625,7 @@ function Compare({ cases, c, onClose }) {
           Assumptions behind the change <CaretDown />
         </summary>
         <label className="check-label">
-          <input
+          <ModelInput
             type="checkbox"
             checked={onlyChanges}
             onChange={(e) => setOnlyChanges(e.target.checked)}
@@ -1651,8 +1682,18 @@ function allAssumptions(a, b) {
   walk(a, b, "");
   return out;
 }
-export function App() {
-  const [loaded] = useState(initial),
+export function App({
+  initialCases,
+  onCasesChange,
+  cloudStatus,
+  accountBar,
+  onShare,
+  cloudBusy = false,
+  readOnly = false,
+}) {
+  const [loaded] = useState(() =>
+      initialCases ? { cases: initialCases, warning: "" } : initial(),
+    ),
     [cases, setCases] = useState(loaded.cases),
     [active, setActive] = useState(loaded.cases[0].id),
     [warning, setWarning] = useState(loaded.warning),
@@ -1670,7 +1711,11 @@ export function App() {
     results = calculate(c),
     valuation = valueCase(c, { ...c.valuation, year: summaryYear });
   useEffect(() => {
-    if (warning) return;
+    if (warning || readOnly) return;
+    if (onCasesChange) {
+      onCasesChange(cases);
+      return;
+    }
     try {
       cases.forEach(validateCase);
       localStorage.setItem(STORAGE, JSON.stringify({ version: 1, cases }));
@@ -1678,7 +1723,7 @@ export function App() {
     } catch {
       setSaveStatus("Could not save · export a backup");
     }
-  }, [cases, warning]);
+  }, [cases, warning, readOnly, onCasesChange]);
   useEffect(() => {
     const obs = new IntersectionObserver(
       (entries) => {
@@ -1696,6 +1741,7 @@ export function App() {
     return () => obs.disconnect();
   }, [compare]);
   function update(path, value) {
+    if (readOnly) return;
     setCases((all) =>
       all.map((x) => {
         if (x.id !== c.id) return x;
@@ -1795,7 +1841,8 @@ export function App() {
   }
   const commonProps = { c, results, update, expanded, setExpanded };
   return (
-    <>
+    <ReadOnlyContext.Provider value={readOnly}>
+      {accountBar}
       <a className="skip-link" href="#main">
         Skip to calculator
       </a>
@@ -1810,7 +1857,7 @@ export function App() {
           <label className="sr-only" htmlFor="case">
             Current scenario
           </label>
-          <select
+          <ModelSelect
             id="case"
             value={c.id}
             onChange={(e) => {
@@ -1823,41 +1870,50 @@ export function App() {
                 {x.name}
               </option>
             ))}
-          </select>
-          <button
-            className="icon-button"
-            onClick={() => {
-              setName(c.name);
-              setRename(true);
-            }}
-            aria-label="Rename current case"
-          >
-            Edit name
-          </button>
-          <button onClick={duplicate}>
-            <Copy size={17} /> Duplicate
-          </button>
-          <button
-            className="primary"
-            onClick={() => {
-              setCompare(!compare);
-              if (!compare)
-                setTimeout(
-                  () =>
-                    document
-                      .getElementById("comparison")
-                      ?.scrollIntoView({ behavior: "smooth" }),
-                  50,
-                );
-            }}
-          >
-            <ArrowsLeftRight size={17} /> Compare
-          </button>
+          </ModelSelect>
+          {!readOnly && (
+            <>
+              <button
+                className="icon-button"
+                onClick={() => {
+                  setName(c.name);
+                  setRename(true);
+                }}
+                aria-label="Rename current case"
+              >
+                Edit name
+              </button>
+              <button onClick={duplicate}>
+                <Copy size={17} /> Duplicate
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  setCompare(!compare);
+                  if (!compare)
+                    setTimeout(
+                      () =>
+                        document
+                          .getElementById("comparison")
+                          ?.scrollIntoView({ behavior: "smooth" }),
+                      50,
+                    );
+                }}
+              >
+                <ArrowsLeftRight size={17} /> Compare
+              </button>
+              {onShare && (
+                <button disabled={cloudBusy} onClick={() => onShare(c)}>
+                  Share read-only
+                </button>
+              )}
+            </>
+          )}
         </div>
       </header>
       <div className="summary-bar">
         <div className="summary-year">
-          <select
+          <ModelSelect
             aria-label="Summary year"
             value={summaryYear}
             onChange={(e) => setSummaryYear(Number(e.target.value))}
@@ -1867,7 +1923,7 @@ export function App() {
                 {yearLabel(y)}
               </option>
             ))}
-          </select>
+          </ModelSelect>
           <span>
             {summaryYear === 2025 ? "Historical reference" : "Scenario results"}
           </span>
@@ -1917,17 +1973,19 @@ export function App() {
       <div className="utility-bar">
         <span>
           <Check size={14} />
-          {saveStatus}
+          {readOnly ? "Read-only snapshot" : cloudStatus || saveStatus}
         </span>
         <span>All dollars and shares in millions, except per-share values</span>
         <div>
           <button onClick={exportCases}>
             <DownloadSimple size={15} /> Export
           </button>
-          <button onClick={() => upload.current?.click()}>
-            <UploadSimple size={15} /> Import
-          </button>
-          <input
+          {!readOnly && (
+            <button onClick={() => upload.current?.click()}>
+              <UploadSimple size={15} /> Import
+            </button>
+          )}
+          <ModelInput
             hidden
             ref={upload}
             type="file"
@@ -1990,7 +2048,7 @@ export function App() {
           <div className="nav-note">
             <span className="eyebrow">YOUR MODEL</span>
             <p>
-              Change the inputs.
+              {readOnly ? "Explore the assumptions." : "Change the inputs."}
               <br />
               Follow the results.
             </p>
@@ -2000,7 +2058,7 @@ export function App() {
           {compare && (
             <Compare cases={cases} c={c} onClose={() => setCompare(false)} />
           )}
-          <SetupGuide c={c} update={update} />
+          {!readOnly && <SetupGuide c={c} update={update} />}
           <Baseline c={c} update={update} results={results} />
           <SegmentSection s="ns" {...commonProps} />
           <SegmentSection s="gb" {...commonProps} />
@@ -2052,7 +2110,7 @@ export function App() {
             <h2 id="rename-title">Name this case</h2>
             <label>
               Scenario name
-              <input
+              <ModelInput
                 autoFocus
                 maxLength={100}
                 value={name}
@@ -2086,6 +2144,6 @@ export function App() {
           </form>
         </div>
       )}
-    </>
+    </ReadOnlyContext.Provider>
   );
 }

@@ -1733,3 +1733,158 @@ footer {
     font-size: 27px;
   }
 }
+
+/* Accounts use the same quiet, warm palette as the calculator. */
+.account-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+}
+.account-card {
+  width: min(100%, 480px);
+  border: 1px solid var(--line, #d8cec2);
+  padding: 36px;
+  background: #fffdf9;
+  border-radius: 8px;
+}
+.account-card h1 {
+  font-size: 32px;
+  margin: 18px 0;
+  line-height: 1.1;
+}
+.account-card p {
+  line-height: 1.6;
+}
+.account-card form {
+  display: grid;
+  gap: 18px;
+  margin: 24px 0;
+}
+.account-card label,
+.account-panel label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.account-card input,
+.account-panel input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cfc3b5;
+  border-radius: 4px;
+  background: #fffdf9;
+  min-height: 42px;
+}
+.account-card button {
+  min-height: 42px;
+}
+.account-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 30px;
+  background: #e8ded1;
+  border-bottom: 1px solid #d8cec2;
+}
+.account-bar span {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.account-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-panel,
+.cloud-alert {
+  margin: 24px 30px;
+  padding: 24px;
+  border: 1px solid #cfc3b5;
+  border-radius: 6px;
+  background: #fffdf9;
+}
+.account-panel {
+  max-width: 960px;
+}
+.account-panel p,
+.cloud-alert p {
+  line-height: 1.6;
+}
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.panel-heading h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.account-panel form,
+.share-link {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin: 20px 0;
+}
+.account-panel label {
+  flex: 1;
+  min-width: 0;
+}
+.account-list {
+  list-style: none;
+  padding: 0;
+}
+.account-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid #ded5c9;
+  overflow-wrap: anywhere;
+}
+.account-list small {
+  display: block;
+  color: #655d54;
+  margin-top: 5px;
+}
+.cloud-alert button {
+  margin: 4px 8px 4px 0;
+}
+input:disabled,
+select:disabled {
+  opacity: 1;
+  color: #514a40;
+  background: #efebe4;
+  cursor: default;
+}
+@media (max-width: 700px) {
+  .account-bar {
+    align-items: start;
+    flex-direction: column;
+    padding: 14px 16px;
+  }
+  .account-panel,
+  .cloud-alert {
+    margin: 16px;
+    padding: 18px;
+  }
+  .account-panel form,
+  .share-link {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .account-card {
+    padding: 24px;
+  }
+  .account-list li {
+    align-items: start;
+  }
+  .account-actions button {
+    padding: 8px 10px;
+  }
+}

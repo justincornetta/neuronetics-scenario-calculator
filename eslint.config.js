@@ -4,7 +4,7 @@ export default [
   { ignores: ["dist/**", "node_modules/**"] },
   js.configs.recommended,
   {
-    files: ["src/**/*.{js,jsx}", "tests/model.test.js"],
+    files: ["src/**/*.{js,jsx}", "tests/*.test.js"],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
       parserOptions: { ecmaFeatures: { jsx: true } },

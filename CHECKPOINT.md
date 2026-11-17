@@ -2,9 +2,19 @@
 
 ## Status
 
-The latest November 16 P&L/browser-feedback revision is implemented and verified. The baseline has darker column headers and Greenbrook, NeuroStar, Consolidated row groups. All six headings match Justin’s requested wording, with short instructions only for baseline and valuation. Reported P&L/segment labels replace simplified metric names; plain-language definitions and expandable formulas remain. FY2026 basic/diluted inputs now use 96.478311m/103.479311m post-offering scenario shares, excluding the underwriter option. Original saved case changes are limited to those two authorized inputs; FY2026 NeuroStar revenue remains $60m. Preview: http://127.0.0.1:4178/.
+Cloud rollout is **in progress, awaiting the user's Supabase dashboard sign-in**. Invite-only accounts, private cloud-saving client, immutable read-only links, revocation and owner invitation controls are implemented and locally tested. The user selected a separate personal Free organization and owner email justin.cornetta@gmail.com. No Supabase personal organization/project, live user, cloud import or Vercel deployment has been created yet. Do not call this hosted or cloud-saved.
 
-Private repository: https://github.com/justincornetta/neuronetics-scenario-calculator. Publishing to this private repo was explicitly approved in this chat. The verified revision is committed and pushed to `main`; no web deployment or PR was requested.
+Original local calculator remains at http://127.0.0.1:4178/. One Base case is preserved exactly in browser and gitignored `qa-artifacts/pre-cloud-backup.json` / `after-cloud-local-backup.json`. Workbook unchanged. Private GitHub publishing and hosting on Free tiers are explicitly approved.
+
+## Last session — November 16, 2026, cloud rollout
+
+- Discovered Vercel `justin-cornetta` team `team_e2lB4bG76YNBeC7OeuhVZ9vU` on Hobby. Supabase connector exposes only IPN org `swietwmvfctmfjhxxqih`; user explicitly requested creating a separate personal Free organization. Dashboard sign-in handoff is open in Chrome tab 1280944872 at https://supabase.com/dashboard/sign-in?returnTo=%2Forganizations. User was asked to sign in and reply; still pending at last check.
+- Added cloud account shell, sign-in and invitation acceptance/password flow, owner membership controls, serial autosave with optimistic revision conflict handling and account-scoped local recovery, readonly snapshot viewer and revocation. Auth server configuration and live tests remain pending. Backend uses service credentials only inside Supabase Edge Function; all data tables have RLS and narrow grants.
+- Current implementation/rollout instructions: CLOUD-SETUP.md. No secrets or scenario backups committed. Only user-authorized server-side bootstrap will import existing cases after project provisioning.
+- `npm ci`, dependency lock update, lint/build, 27 tests including actual Postgres/PGlite RLS and save-queue race tests, four Sites tests and Deno Edge Function type check pass. Local browser fixture checks cover sign-in, saved edit/reload, immutable share, disabled inputs with active formulas, revocation and sign-out. These do not substitute for live Supabase tests.
+- Product design review found and fixed panel focus/scroll restoration and invitation-recipient binding. Browser verified focus returns to trigger and changing recipient clears old link. Final review result recorded in design-qa.md.
+- Original scenario pre/post JSON matches exactly except export timestamps; one Base case with $60m FY2026 NeuroStar revenue and requested post-offering shares.
+- Tin Can unavailable; doctor 19:37 EST confirms correct MCP/binary 0.15.0, configured relay unreachable and no discovered replacement. No local repair available. Do not repeat doctor before 20:37; pending milestone sync must not block local work.
 
 ## Last session — November 16, 2026, 18:48 EST
 
@@ -42,13 +52,14 @@ Private repository: https://github.com/justincornetta/neuronetics-scenario-calcu
 
 ## Next steps
 
-1. Justin reviews the local calculator and supplies any desired refinements.
-2. If Justin requests a hosted version, deploy the verified app to the selected service. If opening a future PR, follow the pr-documentation skill and include screenshots plus an approved deploy preview.
-3. Update dated capital inputs from confirmed closing/debt/share information before treating the valuation bridge as current. Do not silently alter the original workbook or its reverted offering assumptions.
+1. Resume from the Supabase dashboard sign-in handoff. After user signs in, create the authorized separate personal Free org, then a $0 project. Keep all IPN resources untouched.
+2. Follow CLOUD-SETUP.md: schema/advisors, function deployment, signup-disabled Auth settings, Vercel public env/project/deploy, one-time owner bootstrap and exact scenario-data comparison. User enters their own password.
+3. Run live cross-account security, save/readback, sharing/revocation tests, inspect logs and finish production deployment verification. Only then report hosted/cloud-saved.
+4. Record actual project/URL/commit and notify Cornbot when relay recovers.
 
 ## Open decisions
 
-No design/model decisions block this version. The private GitHub push is approved and complete. A web deployment has not been requested. No need to re-ask the approved defaults or permission for this push.
+No design choice is pending. Free-tier hosting, invite-only access, readonly sharing, personal org and owner email are approved. Dashboard login is missing access, not a request for approval. No paid upgrades or custom domain authorized.
 
 ## Known issues and limits
 
@@ -78,3 +89,5 @@ Publishing follow-up: initial pushed head `9a6970e`; this checkpoint update reco
 Latest revision commit: `feat: simplify baseline with quarterly actuals and guided setup`. Final remote verification checks that local `HEAD` and remote `main` match. The original case’s pre/post backups are local QA artifacts and are excluded from Git.
 
 Current revision commit message: `feat: organize P&L sections and seed post-offering shares`. Previous remote head: `37a8b77`. Final remote verification checks the new local HEAD against origin/main.
+
+Cloud implementation commit message: `feat: add invite-only cloud workspaces and snapshot sharing`. Rollout is blocked on dashboard login, not complete.
