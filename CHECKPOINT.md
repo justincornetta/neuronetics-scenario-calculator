@@ -6,7 +6,7 @@
 
 Local verification passed: npm ci, verify (lint, 27 tests, production build), all four Sites tests; browser edit/reload persistence, duplicate/compare, direct entry from an expired invitation URL and no console warnings/errors. Default bundle excludes Supabase/auth strings. Fresh private backup: qa-artifacts/pre-local-mode-cloud-backup.json. Publication and owner browser restore are the remaining verification steps for this session. Tin Can doctor at 17:13 EST confirms correct local binary/MCP but unreachable relay, no proven replacement; milestone sync remains pending.
 
-Published browser-only entrypoint in 3e7dba4; deployment dpl_3TfLYRRYVjb9buPzCnjAzrH1HgCn is READY. Production opens without sign-in. Imported original Base case in owner IAB tab 8; exported values match every original scenario field except the deliberately regenerated import ID/name suffix. Cloud backup exactly matches migration source. Local Export/Import also passes. Follow-up fixes the pre-existing hidden Edit name control at tablet widths; local naming dialog/save and console checks pass. Final browser cleanup/rename and screenshot follow this CSS deployment.
+Published browser-only entrypoint in 3e7dba4 and tablet naming fix in 11c771f; deployment dpl_4XH2x7esocXrXzYDZcKfPG11aQko is READY. Production opens without sign-in. Original Base case restored in owner IAB tab 8, renamed back to Base case, and untouched fresh workbook seed removed through reversible UI control. Reload shows the one original case and expected results. Final exported document matches every original scenario field/name except the deliberately regenerated import ID. Cloud backup exactly matches migration source. Local Export/Import, naming, console and hosted bundle checks pass. Proof: qa-artifacts/browser-only-production.jpg; final private export: qa-artifacts/browser-only-production-export.json. Browser-only saving is per browser/origin: Chrome or another device requires Import of the private backup; never claim it automatically syncs. Original localhost data and Supabase revision 1 remain preserved.
 
 The hosted calculator is deployed and the owner’s **one Base case is saved in Supabase and verified identical to the fresh browser export**. Production: https://neuronetics-scenario-calculator.vercel.app. Final user handoff: the owner invitation has been accepted in IAB tab 8, which is on “Choose your password.” Justin must enter/confirm a password and submit; do not enter it for him. All independent provisioning/security checks are complete.
 
@@ -89,13 +89,13 @@ Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source
 
 ## Next steps
 
-1. Observe owner finishing password setup in hosted IAB tab 8; verify the Base case loads and “Saved to your account” is visible. Do not edit financial inputs. If invitation was consumed and the tab was lost, issue an owner recovery link through a controlled administrator workflow; never rerun bootstrap or overwrite the workspace.
-2. Final screenshot, checkpoint outcome, commit/push documentation, and concise user instructions for return visits/sharing/invitations. User approval for publishing persists.
-3. Notify Cornbot of the milestone when Tin Can recovers.
+1. Owner tests the public browser-local calculator. Use Export/Import for backup or moving cases to another browser.
+2. Revisit accounts/cloud sharing only when the owner requests it; preserve private Supabase workspace and do not rerun bootstrap.
+3. Notify Cornbot of the milestone when Tin Can recovers. Relay peer remains offline; local tailnet is connected.
 
 ## Open decisions
 
-None. Password creation is a user-only browser handoff, not a request for publishing approval. No paid upgrades or custom domain authorized.
+Authentication/cloud saving is deferred by the owner. There is no pending password handoff. No paid upgrades or custom domain authorized.
 
 ## Known issues and limits
 
