@@ -2,11 +2,23 @@
 
 ## Status
 
-Cloud rollout is **in progress, awaiting Supabase connector access to the personal organization**. The personal Free organization exists: **Justin Cornetta - Personal Projects**, ID `boltpnjnoespqrjlbhoz`. Its dashboard is signed in, but the Supabase connector rejects `get_organization` with “You do not have permission to perform this action.” Justin has been asked to reconnect Supabase in Codex and select that organization. Do not create another organization or use IPN.
+The hosted calculator is deployed and the owner’s **one Base case is saved in Supabase and verified identical to the fresh browser export**. Production: https://neuronetics-scenario-calculator.vercel.app. Final user handoff: the owner invitation has been accepted in IAB tab 6, which is on “Choose your password.” Justin must enter/confirm a password and submit; do not enter it for him. All independent provisioning/security checks are complete.
 
-Vercel project `prj_I9P2afqa3bUAFpNte5kPg4q8uy3V` is created and linked to the private GitHub repo. Initial deployment `dpl_BU3UiLTNaUbrQjWy9K54m3VLx7Af` of `b62defa824b4c1dee766465092b2f1db83c8ea39` is READY at https://neuronetics-scenario-calculator.vercel.app. It correctly displays “Setup is in progress” because Supabase environment variables are not configured. **No Supabase project, cloud user, cloud import or working hosted calculator yet.**
+Supabase: personal Free org `boltpnjnoespqrjlbhoz`, project `vnrsnssftgatproudqiv` (`neuronetics-scenarios`, us-east-1). **Every Supabase call must include personal `link_id: link_6afc5a09e3f881918e3922ee6c988ff9`.** Reconnection added a second account; omitting link_id initially used IPN or errored. IPN resources remain untouched.
 
-Original calculator remains at http://127.0.0.1:4178/. A fresh November 17 export, `qa-artifacts/pre-cloud-backup-2026-11-17.json`, matches the previous one-case backup exactly excluding export timestamp. All backups remain local and gitignored. Workbook unchanged. Private GitHub publishing and Free-tier hosting are explicitly approved.
+Vercel project `prj_I9P2afqa3bUAFpNte5kPg4q8uy3V`, team `team_e2lB4bG76YNBeC7OeuhVZ9vU`. Configured production deployment `dpl_HTuZDhev2zDhuQwcgi5X2c4KfPP5` of `9f2ca669565032c10a04a0a3bfb034b7d8a15b57` is READY. Public URL/key are configured; no service key in frontend/Vercel. Later documentation pushes rebuild the same frontend automatically.
+
+Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source is gitignored `qa-artifacts/migration-source.json`; earlier backups also retained. Owner ID `c2d4b47d-8edd-4d71-b5aa-a915673865fc`, workspace revision 1. Workbook remains read-only. Publishing was approved; no PR.
+
+## Last session — November 17, 2026, cloud provisioning
+
+- Created the authorized personal Free project, inspected its empty schema, applied `invite_only_workspaces`, deployed `scenario-api` v1 with its own explicit session/membership checks. Public signup and anonymous signin disabled; email enabled, password minimum 12, OTP expiry 3600 seconds. Site URL and exact redirect URL point to production.
+- Imported fresh browser export with one-time privileged bootstrap; database JSON equality is true for every case/input/ID. One active owner, zero active shares and zero bootstrap settings at final verification. No owner scenario was used to test sharing.
+- Live API tests pass: bootstrap replay denial, invite-token authentication, signup rejection, missing/invalid session rejection, member isolation, owner-only invitations, RLS anonymous/cross-account/direct-write denial, save/readback, 409 stale-save rejection, immutable snapshot, cross-user revocation protection, owner revocation and inactive-member denial.
+- Production browser QA with synthetic account passes: password signin, autosave acknowledgment, reload keeps Q4 input, share creation, unauthenticated readonly view with disabled inputs and expandable actual calculations, signout and revoked-link screen. Browser logs were empty. All QA links revoked, both synthetic accounts inactive and demoted to members; retired session denied (401 after signout).
+- Health advisors clean; security has only informational RLS-without-policy on `app_settings` (intentional service-only table), performance only unused index on newly created shares table. Function logs in rollout window show log entries only, no warning/error entries.
+- Owner invitation accepted successfully. Password-entry handoff displayed and requested via async user input. Proof: `qa-artifacts/owner-password-setup.jpg`. Await completion before claiming the owner has signed in with their new password.
+- Tin Can inbox remains unreachable; previous doctor within the hour already found no local fix. Milestone summary remains pending and must not block deployment.
 
 ## Last session — November 17, 2026, hosting retry
 
@@ -62,21 +74,20 @@ Original calculator remains at http://127.0.0.1:4178/. A fresh November 17 expor
 
 ## Next steps
 
-1. After Justin reconnects Supabase, verify access to personal org `boltpnjnoespqrjlbhoz` and create a $0 project there. The org already exists; do not recreate it. Keep IPN resources untouched.
-2. Follow CLOUD-SETUP.md: schema/advisors, function deployment, signup-disabled Auth settings, Vercel public env/project/deploy, one-time owner bootstrap and exact scenario-data comparison. User enters their own password.
-3. Run live cross-account security, save/readback, sharing/revocation tests, inspect logs and finish production deployment verification. Only then report hosted/cloud-saved.
-4. Record actual project/URL/commit and notify Cornbot when relay recovers.
+1. Observe owner finishing password setup in hosted IAB tab 6; verify the Base case loads and “Saved to your account” is visible. Do not edit financial inputs. If invitation was consumed and the tab was lost, issue an owner recovery link through a controlled administrator workflow; never rerun bootstrap or overwrite the workspace.
+2. Final screenshot, checkpoint outcome, commit/push documentation, and concise user instructions for return visits/sharing/invitations. User approval for publishing persists.
+3. Notify Cornbot of the milestone when Tin Can recovers.
 
 ## Open decisions
 
-No design choice is pending. Free-tier hosting, invite-only access, readonly sharing, personal org and owner email are approved. Supabase connector authorization for the personal organization is missing; the dashboard is already signed in. No paid upgrades or custom domain authorized.
+None. Password creation is a user-only browser handoff, not a request for publishing approval. No paid upgrades or custom domain authorized.
 
 ## Known issues and limits
 
 - Valuation capital snapshot predates the November offering. Reviewed 8-K describes expected closing; actual closing/option exercise/debt repayment was not confirmed. App labels this and all future capital entries explicitly. No live quote feed.
 - FY2026 EPS uses explicitly labeled point-in-time post-offering scenario shares at the owner’s request; it is not a GAAP annual weighted-average EPS forecast. FY2027/FY2028 average shares remain editable workbook assumptions. Fully diluted counts are an award sum without exercise proceeds. NCI book equity is a proxy, not a market valuation.
 - Annual effective-rate taxes may differ from quarterly workbook taxes. No automatic loss tax benefit. No cash-flow/financing/covenant forecast.
-- Scenarios persist only within one browser/origin; use JSON backups to move or protect them. Maximum 50 cases.
+- Hosted scenarios save to the signed-in account; localhost without cloud env stays browser-local. Maximum 50 cases. Free Supabase may pause with inactivity; keep JSON exports.
 - QA used the available in-app browser, not multiple browser engines or assistive-technology certification. Source AI boards have different aspect ratios and no authoritative CSS dimensions; design comparisons are structural/content-region comparisons, not pixel-perfect claims.
 - An earlier milestone reached Cornbot/Organizer, but the current relay is unavailable again. The latest P&L/share-count milestone sync is pending; no direct Notion writes were made.
 
@@ -103,3 +114,5 @@ Current revision commit message: `feat: organize P&L sections and seed post-offe
 Cloud implementation commit message: `feat: add invite-only cloud workspaces and snapshot sharing`. Rollout is blocked on personal-org connector access, not complete.
 
 Hosting retry commit: `chore: prepare database migration and record hosting setup`. Git-linked Vercel builds automatically on main; until env configuration is complete it remains the setup page.
+
+Cloud completion documentation commit: `docs: record hosted deployment and verified scenario migration`.

@@ -1,6 +1,6 @@
 # Neuronetics scenario calculator
 
-A browser-local scenario workspace based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
+An invite-only scenario workspace based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
 
 ## Run and verify
 
@@ -23,7 +23,9 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 4. Hover or focus a result and click its label or year value. The row opens to show the actual numbers in its calculation. Click again to close it. The year tabs let you inspect the FY2025 historical reference too.
 5. Review combined earnings, taxes and shares, then choose a valuation method and multiple. Distinguish a forward-multiple value today from a future target discounted to today.
 6. Duplicate and name a case, change assumptions, and compare both forecast years. Match valuation settings to isolate operating changes. The profit bridge reconciles the difference in common earnings.
-7. Export a JSON backup. Cases are saved in this browser only, not in your GitHub account or the source workbook. Import adds cases without replacing existing ones. Removing a case has an immediate Undo action; backups provide longer-term recovery.
+7. On the hosted app, wait for “Saved to your account” before leaving. Sign in on another device to reopen your cases. Export a JSON backup for an independent copy; import adds cases without replacing existing ones. Localhost without cloud configuration remains browser-only.
+8. Use “Share read-only” to create a fixed snapshot of the selected case. Anyone with that link can view it, expand calculations and export a copy; they cannot edit your saved scenario. Future edits stay private. Use “Shared links” to revoke access.
+9. The owner can use “Invitations” to generate private access links for other people. Copy and send a link yourself; the app sends no email. Each invited account gets a separate private workspace.
 
 Dollar amounts and shares use millions, except EPS and price. Inputs and results display rounded values; calculations preserve full precision. Expand formulas for more digits. Editing an input replaces its full stored value with the entered number.
 
@@ -60,10 +62,14 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 ## Implementation and status
 
-React + Vite frontend, pure calculations in `src/model.js`, browser local storage and validated JSON backup import. Invite-only Supabase accounts, cloud workspaces and read-only snapshot sharing are implemented; live provisioning is pending dashboard sign-in. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
+React + Vite frontend, pure calculations in `src/model.js`, Supabase cloud storage, local recovery and validated JSON backup import. Invite-only accounts, cloud saving and read-only snapshot sharing are deployed and live-tested. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
-The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. The quarterly-baseline, guided-setup and P&L-label revisions are on `main`. No web deployment or PR has been opened.
+The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. The quarterly-baseline, guided-setup and P&L-label revisions are on `main`. The production deployment is linked to this private repository. No PR has been opened.
 
-## Cloud rollout — in progress
+## Hosted calculator
 
-Justin approved Free-tier Vercel/Supabase hosting, a separate personal Supabase organization, invite-only accounts and read-only scenario links. Owner: justin.cornetta@gmail.com. The application code and local checks are ready, but the personal Supabase organization, live database import and Vercel deployment still require the authenticated Supabase dashboard. Nothing is hosted or cloud-saved yet. Existing scenarios remain unchanged in the original browser and in private local JSON backups. See [CLOUD-SETUP.md](CLOUD-SETUP.md) for the concrete completion steps and test boundaries.
+Open https://neuronetics-scenario-calculator.vercel.app. Vercel Hobby serves the frontend; Supabase Free project `vnrsnssftgatproudqiv` in the personal organization `boltpnjnoespqrjlbhoz` stores private scenarios. No paid upgrade was enabled. Owner: justin.cornetta@gmail.com. The owner’s one Base case was imported and compared exactly with the fresh local export on November 17, 2026. The original browser copy and private JSON backups remain intact.
+
+Live checks passed for invitation authentication, disabled public signup, account isolation, database permissions, save/readback, stale-write conflicts, immutable snapshots, revocation and removed-member denial. Production browser checks passed for sign-in, autosave, reload persistence, public read-only viewing with working calculation disclosures, sign-out and revoked-link handling. Disposable test accounts are inactive and their share links are revoked. The final owner password setup is a user-only handoff; do not enter a password on the owner’s behalf.
+
+See [CLOUD-SETUP.md](CLOUD-SETUP.md) for operations and test details. Free projects may pause after inactivity; keep periodic JSON exports. Scenarios are not stored in GitHub or written to the reference workbook.

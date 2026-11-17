@@ -1,10 +1,20 @@
 # Invite-only cloud setup
 
-## Authorized scope and current state
+## Deployment and migration status — November 17, 2026
 
-Justin approved Vercel + Supabase on Free tiers, invite-only accounts and read-only scenario sharing. He selected a **separate personal Free Supabase organization**, with `justin.cornetta@gmail.com` as the owner. Do not use the IPN organization or incur costs. The personal Free organization now exists: **Justin Cornetta - Personal Projects**, ID `boltpnjnoespqrjlbhoz`. Dashboard access works, but the connector returns a permission error for this org. Justin has been asked to reconnect Supabase and select it. No Supabase project/user/scenario data has been provisioned yet.
+The app is deployed at https://neuronetics-scenario-calculator.vercel.app using Vercel Hobby and Supabase Free. No paid upgrade. The owner’s **one Base case is saved in Supabase**, with exact database JSON equality against the fresh local export. Original browser data and local backups remain intact. The owner invitation has been accepted; Justin is at the password setup handoff. Password entry/submission must be done by the user.
 
-Vercel account: `justin-cornetta`, team `team_e2lB4bG76YNBeC7OeuhVZ9vU`, previously verified Hobby plan. Git repository: `justincornetta/neuronetics-scenario-calculator`, private, production branch main. Created project `prj_I9P2afqa3bUAFpNte5kPg4q8uy3V`, linked to Git. First deployment `dpl_BU3UiLTNaUbrQjWy9K54m3VLx7Af` is READY at https://neuronetics-scenario-calculator.vercel.app (commit `b62defa`). It intentionally shows the setup screen until Supabase public environment values are set. `vercel.json` configures Vite with `dist/client` output and no-referrer/no-store headers.
+- Supabase personal organization `boltpnjnoespqrjlbhoz`, project `vnrsnssftgatproudqiv`, us-east-1. Use personal connector `link_id=link_6afc5a09e3f881918e3922ee6c988ff9` on every call. Do not use IPN.
+- Owner `justin.cornetta@gmail.com`, user ID `c2d4b47d-8edd-4d71-b5aa-a915673865fc`, initial workspace revision 1.
+- Vercel team `team_e2lB4bG76YNBeC7OeuhVZ9vU`, project `prj_I9P2afqa3bUAFpNte5kPg4q8uy3V`, private GitHub main. Configured deployment `dpl_HTuZDhev2zDhuQwcgi5X2c4KfPP5`, commit `9f2ca66`, READY. Documentation-only pushes rebuild automatically.
+- Migration `20261117133815_invite_only_workspaces.sql` applied; `scenario-api` v1 active. Frontend URL/publishable key set for production/preview. Service key remains only in Supabase function runtime.
+- Auth: public signup disabled, anonymous signin disabled, email enabled, minimum password length 12, OTP expiry 3600. Site URL/redirect URL exactly match production origin.
+
+## Live verification
+
+API checks passed: invite authentication, one-time bootstrap replay rejection, public signup rejection, nonmember and cross-account isolation, direct database write denial, cloud save/readback, stale-write conflict, immutable public snapshot, owner-only invitations, share revocation and removed-member denial. Browser checks passed on production: sign-in, autosave, reload persistence, read-only inputs with active formula explanations, sign-out and revoked-link handling. The two synthetic test accounts are inactive members and every test share is revoked. Only Justin is active; no live share exposes his scenario.
+
+Health advisors returned no findings. Security's informational `app_settings` RLS/no-policy notice is intentional: this table is service-only and has no client grants ([Supabase explanation](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)). The new shares index is retained for owner link queries despite its initial unused-index informational notice. Rollout function logs contain no warning/error entries; hosted browser console is clean.
 
 ## Implemented behavior
 
@@ -14,7 +24,9 @@ Vercel account: `justin-cornetta`, team `team_e2lB4bG76YNBeC7OeuhVZ9vU`, previou
 - Owner-only invitations/access management are enforced in the Edge Function against server-controlled membership rows. Supabase service credentials stay inside the function runtime. The frontend receives only a publishable key. All exposed tables have RLS; only own member/workspace rows are directly readable. All writes use the authenticated function with explicit ownership filters and payload validation.
 - No cloud configuration: localhost retains the original browser-only app; a hosted build shows a setup page rather than accidentally presenting an unsecured local workspace as cloud saving.
 
-## Finish provisioning after connector reconnection
+## Completed provisioning reference — do not rerun bootstrap
+
+These steps document the completed rollout. For future changes inspect current state first; never overwrite the imported owner workspace or recreate the project.
 
 1. Verify connector access to the existing personal Free organization `boltpnjnoespqrjlbhoz`. Do not create another organization. Create `neuronetics-scenarios` in US East only if quoted $0. Never modify IPN projects or plans. If the account's Free project limit blocks creation, report the actual limit and ask for the user's preferred resolution; do not pause/delete another project.
 2. Inspect the project's schema before changes. The generated migration `supabase/migrations/20261117133815_invite_only_workspaces.sql` matches `supabase/schema.sql` and is ready to apply through the connector to the intended hosted project. Run security/performance advisors and address material findings. Schema tests run locally with actual Postgres/PGlite roles and policies.
@@ -28,7 +40,7 @@ Vercel account: `justin-cornetta`, team `team_e2lB4bG76YNBeC7OeuhVZ9vU`, previou
 
 ## Current preservation evidence
 
-The fresh November 17 export `qa-artifacts/pre-cloud-backup-2026-11-17.json` matches the original backup exactly excluding export timestamp. The localhost app has one **Base case**. `qa-artifacts/pre-cloud-backup.json` and `after-cloud-local-backup.json` are identical after excluding export timestamp. They preserve the owner’s $60m FY2026 NeuroStar revenue and 96.478311m/103.479311m share inputs. These private backups are gitignored and were not sent to a remote service. The existing workbook remains read-only.
+The fresh November 17 export `qa-artifacts/pre-cloud-backup-2026-11-17.json` matches the original backup exactly excluding export timestamp. The localhost app has one **Base case**. `qa-artifacts/pre-cloud-backup.json` and `after-cloud-local-backup.json` are identical after excluding export timestamp. They preserve the owner’s $60m FY2026 NeuroStar revenue and 96.478311m/103.479311m share inputs. The fresh `qa-artifacts/migration-source.json` was imported into the owner’s private Supabase workspace and verified by complete JSON equality. Private backup files remain gitignored; they are never published to GitHub. The existing workbook remains read-only.
 
 ## Local checks
 
