@@ -56,14 +56,124 @@ export function format(n, unit = "money", digits) {
   return `${n < 0 && Math.abs(n) >= 0.5 * 10 ** -d ? "−" : ""}${["money", "eps", "price"].includes(unit) ? "$" : ""}${v}${unit === "money" ? "m" : unit === "shares" ? "m" : unit === "pct" ? "%" : ""}`;
 }
 export function newCase(name = "Base case") {
-  return {
+  return upgradeCostMethods({
     id: crypto.randomUUID(),
     name,
     setup: emptySetup(),
     base: clone(seed.base),
     forecast: clone(seed.forecast),
     valuation: clone(seed.valuation),
+  });
+}
+export const costMethod = (c, y, s) =>
+  c.costMethods?.[y]?.[s] || {
+    mode: s === "ns" ? "margin" : "costs",
+    basis: s === "ns" ? "dollars" : "growth",
   };
+
+// Add drivers using the saved results, never the default workbook case.
+export function upgradeCostMethods(c) {
+  if (!c || typeof c !== "object") return c;
+  if (c.costMethods) {
+    const out = clone(c);
+    for (const s of ["ns", "gb"]) {
+      const method = out.costMethods[2026]?.[s];
+      if (method && !Object.hasOwn(method, "margin"))
+        method.margin = baselineQuarter(c, s).margin ?? 0;
+    }
+    return out;
+  }
+  const out = clone(c),
+    results = calculate(c);
+  out.costMethods = {};
+  for (const y of [2026, 2027, 2028]) {
+    out.costMethods[y] = {};
+    for (const s of ["ns", "gb"]) {
+      out.costMethods[y][s] = { ...costMethod(c, y, s) };
+      if (y === 2026)
+        out.costMethods[y][s].margin = baselineQuarter(c, s).margin ?? 0;
+      if (y > 2026) {
+        const a = out.forecast[y][s];
+        a.margin ??= results[y][s].margin ?? 0;
+        a.cogs = results[y][s].cogs;
+        a.costGrowth ??=
+          growth(results[y][s].cogs, results[y - 1][s].cogs) ?? 0;
+      }
+    }
+  }
+  return out;
+}
+
+export function baselineQuarter(c, s) {
+  return segment(
+    Object.fromEntries(
+      ["revenue", "cogs", "sga", "rd"].map((k) => [
+        k,
+        c.base[s][k] - seed.nineMonths[s][k],
+      ]),
+    ),
+  );
+}
+
+// Convert the active result when changing methods; inactive old inputs never jump back in.
+export function updateCostInput(c, path, value) {
+  const methodChange = path.match(
+    /^costMethods\.(2026|2027|2028)\.(ns|gb)\.(mode|basis)$/,
+  );
+  if (methodChange) {
+    const [, year, s, field] = methodChange,
+      y = Number(year),
+      results = calculate(c);
+    const r = y === 2026 ? baselineQuarter(c, s) : results[y][s];
+    if (field === "mode" && value === "margin" && r.revenue <= 0 && r.cogs > 0)
+      throw Error(
+        "Enter positive revenue before switching these costs to a margin.",
+      );
+    let next = setAt(c, path, value);
+    if (y === 2026 && r.margin !== null)
+      next = setAt(next, `costMethods.2026.${s}.margin`, r.margin);
+    if (y > 2026) {
+      const previous = results[y - 1][s].cogs;
+      if (field === "basis" && value === "growth" && previous <= 0)
+        throw Error(
+          "Cost growth needs positive prior-year costs. Use a dollar amount.",
+        );
+      next = setAt(next, `forecast.${y}.${s}.margin`, r.margin ?? 0);
+      next = setAt(next, `forecast.${y}.${s}.cogs`, r.cogs);
+      next = setAt(
+        next,
+        `forecast.${y}.${s}.costGrowth`,
+        growth(r.cogs, previous) ?? 0,
+      );
+      if (previous <= 0)
+        next = setAt(next, `costMethods.${y}.${s}.basis`, "dollars");
+    }
+    return next;
+  }
+  const baseChange = path.match(/^base\.(ns|gb)\.(margin|revenue)$/);
+  if (baseChange) {
+    const [, s, key] = baseChange,
+      q = baselineQuarter(c, s),
+      ytd = seed.nineMonths[s];
+    if (key === "margin")
+      return setAt(
+        setAt(c, `base.${s}.cogs`, ytd.cogs + q.revenue * (1 - value / 100)),
+        `costMethods.2026.${s}.margin`,
+        value,
+      );
+    let next = setAt(c, path, value);
+    if (costMethod(c, 2026, s).mode === "margin") {
+      const margin = q.margin ?? costMethod(c, 2026, s).margin ?? 0;
+      next = setAt(
+        next,
+        `base.${s}.cogs`,
+        ytd.cogs + (value - ytd.revenue) * (1 - margin / 100),
+      );
+      next = setAt(next, `costMethods.2026.${s}.margin`, margin);
+    }
+    return next;
+  }
+  return setAt(c, path, value);
 }
 export function segment(raw) {
   const gp = raw.revenue - raw.cogs,
@@ -125,9 +235,11 @@ export function calculate(c) {
       raw[s] = {
         revenue,
         cogs:
-          s === "ns"
+          costMethod(c, y, s).mode === "margin"
             ? revenue * (1 - a.margin / 100)
-            : p[s].cogs * (1 + a.costGrowth / 100),
+            : costMethod(c, y, s).basis === "dollars"
+              ? a.cogs
+              : p[s].cogs * (1 + a.costGrowth / 100),
         sga: p[s].sga * (1 + a.sgaGrowth / 100),
         rd: p[s].rd * (1 + a.rdGrowth / 100),
       };
@@ -383,10 +495,19 @@ export function formula(c, results, scope, key, y) {
       return `${money(s.sga)} SG&A + ${money(s.rd)} research = ${money(s.opex)}`;
     if (key === "profit")
       return `${money(s.gp)} gross profit − ${money(s.opex)} operating expenses = ${money(s.profit)}. Unallocated G&A are deducted later.`;
+    if (y === 2026 && key === "cogs") {
+      const q = baselineQuarter(c, scope);
+      return `${money(seed.nineMonths[scope].cogs)} Q1–Q3 actual costs + ${money(q.cogs)} Q4 costs = ${money(s.cogs)} FY2026 cost of revenues. ${costMethod(c, 2026, scope).mode === "margin" ? `Q4 costs = ${money(q.revenue)} Q4 revenues × (1 − ${pct(q.margin ?? costMethod(c, 2026, scope).margin)} gross margin).` : "Q4 costs use your dollar input."}`;
+    }
     if (y > 2026) {
       const a = c.forecast[y][scope];
-      if (key === "cogs" && scope === "ns")
-        return `${money(s.revenue)} sales × (1 − ${pct(a.margin)}) = ${money(s.cogs)}`;
+      if (key === "cogs") {
+        const method = costMethod(c, y, scope);
+        if (method.mode === "margin")
+          return `${money(s.revenue)} revenues × (1 − ${pct(a.margin)} gross margin) = ${money(s.cogs)} cost of revenues`;
+        if (method.basis === "dollars")
+          return `Your ${y} cost of revenues input = ${money(s.cogs)}. Gross profit = ${money(s.revenue)} revenues − ${money(s.cogs)} costs = ${money(s.gp)}.`;
+      }
       const driver = {
         revenue: "revenueGrowth",
         cogs: "costGrowth",
@@ -489,14 +610,7 @@ export function contributions(a, b, y) {
   return rows;
 }
 export function validateCase(c) {
-  const tmpl = {
-    id: "",
-    name: "",
-    setup: emptySetup(),
-    base: seed.base,
-    forecast: seed.forecast,
-    valuation: seed.valuation,
-  };
+  const tmpl = newCase();
   function check(x, t, path = "") {
     if (t === null) {
       if (x !== null && !(typeof x === "number" && Number.isFinite(x) && x > 0))
@@ -540,10 +654,20 @@ export function validateCase(c) {
         if (
           y > 2026 &&
           ((k.endsWith("Growth") && v < -100) ||
-            (k === "margin" && (v < 0 || v > 100)))
+            (k === "margin" && v > 100) ||
+            (k === "cogs" && v < 0))
         )
           throw Error("Invalid segment assumption.");
       }
+    for (const s of ["ns", "gb"]) {
+      const method = costMethod(c, y, s);
+      if (
+        !["margin", "costs"].includes(method.mode) ||
+        !["dollars", "growth"].includes(method.basis) ||
+        (y === 2026 && method.margin > 100)
+      )
+        throw Error("Invalid cost method.");
+    }
     if (
       (y === 2026 && r.corporate < 0) ||
       (y > 2026 && r.corporateGrowth < -100)
@@ -601,6 +725,7 @@ export function parseBackup(text) {
       ? { ...c, setup: emptySetup() }
       : c,
   );
+  d.cases = d.cases.map(upgradeCostMethods);
   d.cases.forEach(validateCase);
   if (new Set(d.cases.map((c) => c.id)).size !== d.cases.length)
     throw Error("Duplicate case IDs.");

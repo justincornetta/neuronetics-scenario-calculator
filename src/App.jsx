@@ -40,6 +40,10 @@ import {
   contributions,
   parseBackup,
   validateCase,
+  costMethod,
+  baselineQuarter,
+  updateCostInput,
+  segment,
 } from "./model.js";
 import quarterly from "./quarterly.json";
 const ReadOnlyContext = createContext(false);
@@ -75,6 +79,9 @@ const shortLabel = {
   rd: "research",
   rdGrowth: "research growth",
   margin: "gross margin",
+  costMethods: "Cost assumptions",
+  mode: "input method",
+  basis: "cost entry",
   corporate: "unallocated G&A",
   corporateGrowth: "unallocated G&A growth",
   interest: "interest",
@@ -381,17 +388,6 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
       "Revenue growth",
       "How much sales change from the previous year.",
     ],
-    s === "ns"
-      ? [
-          "margin",
-          "Gross margin",
-          "The share of sales left after direct costs.",
-        ]
-      : [
-          "costGrowth",
-          "Cost of revenues growth",
-          "How fast the direct cost of providing care changes.",
-        ],
     [
       "sgaGrowth",
       "SG&A growth",
@@ -405,9 +401,98 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
         title={`${s === "ns" ? "2. NeuroStar" : "3. Greenbrook"} Expenses & Results`}
       />
       <div className="table-scroll">
-        <table className="model-table assumptions">
+        <table className="model-table assumptions segment-assumptions">
           <YearHead first="Assumptions" />
           <tbody>
+            <tr>
+              <th scope="row">
+                <strong>How to estimate costs</strong>
+                <small>
+                  Choose a method for each forecast year. Switching keeps the
+                  current result.
+                </small>
+              </th>
+              {YEARS.map((y) => (
+                <td key={y} className={y === 2025 ? "history" : ""}>
+                  {y < 2027 ? (
+                    y === 2025 ? (
+                      "Reported"
+                    ) : (
+                      "Set in baseline"
+                    )
+                  ) : (
+                    <CostControls
+                      c={c}
+                      y={y}
+                      s={s}
+                      results={results}
+                      update={update}
+                    />
+                  )}
+                </td>
+              ))}
+            </tr>
+            {["cogs", "margin"].map((key) => (
+              <tr key={key}>
+                <th scope="row">
+                  <strong>
+                    {key === "cogs" ? "Cost of revenues" : "Gross margin"}
+                  </strong>
+                  <small>
+                    {key === "cogs"
+                      ? "Enter costs in millions or as annual growth. Otherwise calculated from margin."
+                      : "The percentage of revenues left after costs. Otherwise calculated from cost of revenues."}
+                  </small>
+                </th>
+                {YEARS.map((y) => {
+                  const method = costMethod(c, y, s),
+                    a = c.forecast[y]?.[s];
+                  const editable =
+                    y > 2026 &&
+                    (key === "margin"
+                      ? method.mode === "margin"
+                      : method.mode === "costs");
+                  const useGrowth = key === "cogs" && method.basis === "growth";
+                  const driver = useGrowth ? "costGrowth" : key;
+                  return (
+                    <td key={y} className={y === 2025 ? "history" : ""}>
+                      {editable ? (
+                        <>
+                          <NumberInput
+                            label={`${segNames[s]} ${driver === "costGrowth" ? "Cost of revenues growth" : key === "cogs" ? "Cost of revenues" : "Gross margin"} ${y}`}
+                            value={a[driver]}
+                            unit={
+                              key === "margin" || useGrowth ? "pct" : "money"
+                            }
+                            min={
+                              key === "margin"
+                                ? undefined
+                                : useGrowth
+                                  ? -100
+                                  : 0
+                            }
+                            max={key === "margin" ? 100 : undefined}
+                            onChange={(v) =>
+                              update(`forecast.${y}.${s}.${driver}`, v)
+                            }
+                          />
+                          {useGrowth && (
+                            <small>
+                              {format(results[y][s].cogs)} calculated costs
+                            </small>
+                          )}
+                        </>
+                      ) : (
+                        format(
+                          results[y][s][key],
+                          key === "margin" ? "pct" : "money",
+                        )
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
             {drivers.map(([key, label, desc]) => (
               <tr key={key}>
                 <th scope="row">
@@ -465,10 +550,55 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
         </table>
       </div>
       <p className="table-note">
-        2028 growth starts from your 2027 results. Hover or focus a result, then
-        click to explore its calculation.
+        Growth assumptions use the previous year; dollar cost inputs stay fixed
+        until you edit them. Gross profit = revenues − cost of revenues. Hover
+        or focus a result, then click to explore its calculation.
       </p>
     </section>
+  );
+}
+function CostControls({ c, y, s, results, update }) {
+  const method = costMethod(c, y, s);
+  const r = y === 2026 ? baselineQuarter(c, s) : results[y][s];
+  const cannotMargin = r.revenue <= 0 && r.cogs > 0;
+  return (
+    <div className="cost-controls">
+      <label>
+        <span>
+          {y === 2026 ? `${segNames[s]} · Q4 2026` : `FY${y} cost method`}
+        </span>
+        <ModelSelect
+          aria-label={`${segNames[s]} cost method ${y}`}
+          value={method.mode}
+          onChange={(e) => update(`costMethods.${y}.${s}.mode`, e.target.value)}
+        >
+          <option value="costs">Cost of revenues</option>
+          <option value="margin" disabled={cannotMargin}>
+            Gross margin
+          </option>
+        </ModelSelect>
+      </label>
+      {y > 2026 && method.mode === "costs" && (
+        <label>
+          <span>Enter costs as</span>
+          <ModelSelect
+            aria-label={`${segNames[s]} cost entry ${y}`}
+            value={method.basis}
+            onChange={(e) =>
+              update(`costMethods.${y}.${s}.basis`, e.target.value)
+            }
+          >
+            <option value="dollars">Dollar amount ($m)</option>
+            <option value="growth" disabled={results[y - 1][s].cogs <= 0}>
+              Annual growth (%)
+            </option>
+          </ModelSelect>
+        </label>
+      )}
+      {cannotMargin && (
+        <small>Enter positive revenue to use gross margin.</small>
+      )}
+    </div>
   );
 }
 const setupSteps = [
@@ -562,11 +692,14 @@ function SetupGuide({ c, update }) {
 function Baseline({ c, update, results }) {
   const readOnly = useContext(ReadOnlyContext);
   const [quarters, setQuarters] = useState({ 2025: false, 2026: false });
+  const [explain, setExplain] = useState(null);
   const groups = [
     ...["gb", "ns"].map((s) => ({
       name: segNames[s],
-      rows: ["revenue", "cogs", "sga", "rd"].map((k) => ({
+      scope: s,
+      rows: ["revenue", "cogs", "gp", "margin", "sga", "rd"].map((k) => ({
         path: `${s}.${k}`,
+        key: k,
         label: segmentRows.find((r) => r[0] === k)[1],
       })),
     })),
@@ -604,7 +737,25 @@ function Baseline({ c, update, results }) {
               ? "This baseline combines the shared Q4 2026 estimates with reported Q1–Q3 actuals."
               : "Fill in your Q4 2026 results to calculate the FY2026 baseline."}{" "}
             We add your Q4 estimates to reported Q1–Q3 actuals. All figures
-            below are in millions of dollars.
+            below are in millions of dollars, except gross margin (%).
+          </p>
+          <div className="baseline-cost-controls">
+            {["gb", "ns"].map((s) => (
+              <CostControls
+                key={s}
+                c={c}
+                y={2026}
+                s={s}
+                results={results}
+                update={update}
+              />
+            ))}
+          </div>
+          <p className="table-note">
+            Cost of revenues: enter Q4 costs directly. Gross margin: enter the
+            percentage of Q4 revenues left after costs. Gross profit = revenues
+            − cost of revenues. Full-year margin uses full-year totals, not an
+            average of quarterly percentages.
           </p>
           <div
             className="quarter-controls"
@@ -688,44 +839,169 @@ function Baseline({ c, update, results }) {
                     </th>
                   </tr>
                   {group.rows.map((g) => {
-                    const total =
-                        g.path === "tax"
-                          ? results[2026].tax
-                          : getAt(c.base, g.path),
+                    const total = getAt(results[2026], g.path),
                       ytd = getAt(seed.nineMonths, g.path),
                       min = ["other", "tax", "nci", "adjustment"].includes(
                         g.path,
                       )
                         ? undefined
                         : 0;
+                    const s = group.scope,
+                      key = g.key;
+                    const method = s ? costMethod(c, 2026, s).mode : "costs";
+                    const q4 = s ? baselineQuarter(c, s) : null;
+                    const unit = key === "margin" ? "pct" : "money";
+                    const derived = ["gp", "margin", "cogs"].includes(key);
+                    const editable =
+                      key === "gp"
+                        ? false
+                        : key === "margin"
+                          ? method === "margin" && q4.revenue > 0
+                          : key === "cogs"
+                            ? method === "costs"
+                            : true;
+                    const periods = [
+                      ...(quarters[2025]
+                        ? [1, 2, 3, 4].map((q) => ({
+                            id: `2025q${q}`,
+                            label: `Q${q} 2025`,
+                            raw: quarterly[2025][q],
+                            history: true,
+                          }))
+                        : []),
+                      {
+                        id: "2025",
+                        label: "FY2025",
+                        raw: results[2025],
+                        history: true,
+                        annual: true,
+                      },
+                      ...(quarters[2026]
+                        ? [1, 2, 3].map((q) => ({
+                            id: `2026q${q}`,
+                            label: `Q${q} 2026`,
+                            raw: quarterly[2026][q],
+                            history: true,
+                          }))
+                        : []),
+                      {
+                        id: "q4",
+                        label: "Q4 2026",
+                        raw: s ? { [s]: q4 } : null,
+                      },
+                      {
+                        id: "2026",
+                        label: "FY2026",
+                        raw: results[2026],
+                        annual: true,
+                      },
+                    ];
+                    const valueFor = (p) =>
+                      s
+                        ? segment(p.raw[s])[key]
+                        : p.id === "q4"
+                          ? total - ytd
+                          : getAt(p.raw, g.path);
+                    const selected =
+                      explain?.path === g.path
+                        ? periods.find((p) => p.id === explain.period)
+                        : null;
+                    const toggle = (period) =>
+                      setExplain((p) =>
+                        p?.path === g.path && p?.period === period
+                          ? null
+                          : { path: g.path, period },
+                      );
+                    const explainText = (p) => {
+                      const r = segment(p.raw[s]),
+                        money = (v) => format(v, "money", 6);
+                      if (key === "gp")
+                        return `${money(r.revenue)} revenues − ${money(r.cogs)} cost of revenues = ${money(r.gp)} gross profit.`;
+                      if (key === "margin")
+                        return r.revenue > 0
+                          ? `${money(r.gp)} gross profit ÷ ${money(r.revenue)} revenues × 100 = ${format(r.margin, "pct", 6)}.`
+                          : "Gross margin is not meaningful when revenues are zero.";
+                      if (p.id === "2026")
+                        return `${money(seed.nineMonths[s].cogs)} Q1–Q3 actual costs + ${money(q4.cogs)} Q4 costs = ${money(r.cogs)} full-year costs.`;
+                      if (p.id === "q4" && method === "margin")
+                        return `${money(r.revenue)} Q4 revenues × (1 − ${format(r.margin, "pct", 6)} gross margin) = ${money(r.cogs)} Q4 costs.`;
+                      return `${money(r.cogs)} cost of revenues: ${p.id === "q4" ? "your Q4 dollar input" : "historical reference"}. Gross profit = ${money(r.revenue)} revenues − ${money(r.cogs)} costs = ${money(r.gp)}.`;
+                    };
                     return (
-                      <tr key={g.path}>
-                        <th scope="row">{g.label}</th>
-                        {quarters[2025] &&
-                          [1, 2, 3, 4].map((q) => (
-                            <td className="history" key={q}>
-                              {format(getAt(quarterly[2025][q], g.path))}
+                      <React.Fragment key={g.path}>
+                        <tr
+                          className={
+                            key === "gp" ? "baseline-subtotal" : undefined
+                          }
+                        >
+                          <th scope="row">
+                            {derived ? (
+                              <button
+                                className="baseline-result"
+                                aria-expanded={!!selected}
+                                onClick={() => toggle("q4")}
+                              >
+                                {g.label}
+                                <CaretDown size={13} />
+                              </button>
+                            ) : (
+                              g.label
+                            )}
+                          </th>
+                          {periods.map((p) => (
+                            <td
+                              key={p.id}
+                              className={`${p.history ? "history" : ""} ${p.annual ? "annual-column" : p.id === "q4" ? "editable-column" : ""}`}
+                            >
+                              {p.id === "q4" && editable ? (
+                                <NumberInput
+                                  label={`Q4 2026 ${group.name} ${g.label}`}
+                                  value={valueFor(p)}
+                                  unit={unit}
+                                  min={key === "margin" ? undefined : min}
+                                  max={key === "margin" ? 100 : undefined}
+                                  onChange={(v) =>
+                                    update(
+                                      `base.${g.path}`,
+                                      key === "margin" ? v : ytd + v,
+                                    )
+                                  }
+                                />
+                              ) : derived ? (
+                                <button
+                                  className="baseline-result"
+                                  aria-label={`Explain ${group.name} ${g.label} ${p.label}`}
+                                  aria-expanded={selected?.id === p.id}
+                                  onClick={() => toggle(p.id)}
+                                >
+                                  {format(valueFor(p), unit)}
+                                </button>
+                              ) : (
+                                format(valueFor(p), unit)
+                              )}
+                              {p.id === "q4" &&
+                                key === "margin" &&
+                                method === "margin" &&
+                                q4.revenue <= 0 && (
+                                  <small>Enter Q4 revenues first.</small>
+                                )}
                             </td>
                           ))}
-                        <td className="history annual-column">
-                          {format(getAt(seed.history, g.path))}
-                        </td>
-                        {quarters[2026] &&
-                          [1, 2, 3].map((q) => (
-                            <td className="history" key={q}>
-                              {format(getAt(quarterly[2026][q], g.path))}
+                        </tr>
+                        {selected && (
+                          <tr>
+                            <td
+                              colSpan={columnCount}
+                              className="baseline-calculation"
+                            >
+                              <strong>
+                                {group.name} · {g.label} · {selected.label}
+                              </strong>
+                              <p>{explainText(selected)}</p>
                             </td>
-                          ))}
-                        <td className="editable-column">
-                          <NumberInput
-                            label={`Q4 2026 ${group.name} ${g.label}`}
-                            value={total - ytd}
-                            min={min}
-                            onChange={(v) => update(`base.${g.path}`, ytd + v)}
-                          />
-                        </td>
-                        <td className="annual-column">{format(total)}</td>
-                      </tr>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
@@ -1745,7 +2021,7 @@ export function App({
     setCases((all) =>
       all.map((x) => {
         if (x.id !== c.id) return x;
-        let next = setAt(x, path, value);
+        let next = updateCostInput(x, path, value);
         if (path === "base.tax") next = setAt(next, "base.taxMode", "dollars");
         if (path.endsWith(".basic")) {
           const prefix = path.slice(0, -6);
@@ -1760,7 +2036,7 @@ export function App({
             ? "valuation"
             : /\.(basic|diluted)$/.test(path)
               ? "shares"
-              : path.startsWith("base.")
+              : path.startsWith("base.") || path.startsWith("costMethods.2026.")
                 ? "baseline"
                 : path.includes(".ns.")
                   ? "ns"

@@ -2,6 +2,13 @@
 
 ## Status
 
+## Last session — November 17, 2026, selectable cost assumptions
+
+- Added independent cost-of-revenues/gross-margin methods for each segment in Q4 2026 and FY2027/FY2028. Defaults remain NeuroStar margin and Greenbrook costs. Forecast cost mode accepts dollars or annual growth. Switching converts from the current result; baseline gross profit/margin and numeric calculation disclosures are now visible.
+- Old browser cases/backups migrate without replacing original inputs or identity. Fresh private owner export is qa-artifacts/pre-cost-methods.json; its full calculated results exactly match the prior model. Workbook and parked Supabase workspace are untouched. Before reenabling cloud, redeploy scenario-api with the expanded model validator; see CLOUD-SETUP.md.
+- npm ci, lint, 33 tests, production build and four Sites checks pass. Local browser edit/reload, method conversion, formulas and console checks pass. One read-only design reviewer returned GO after a forecast-column mobile overlap fix; rechecked 390/1280/1440px and all sections. Evidence in design-qa.md. Publishing and live preservation verification follow.
+- Tin Can relay remains unavailable; concise milestone sync is pending and does not block this update.
+
 ## Last session — November 17, 2026, clearer saving controls
 
 - Replaced small Export/Import actions with prominent Download backup and Restore backup controls below the summary results. Added same-browser/device return instructions and backup guidance, a dated filename and a download-started message explaining restoration. Existing autosave, storage key and model data are unchanged. Kit: Personal Brand v0.3.
@@ -95,7 +102,7 @@ Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source
 
 ## Next steps
 
-1. Owner tests the public browser-local calculator. Use Export/Import for backup or moving cases to another browser.
+1. Owner tests the public browser-local calculator. Use Download backup / Restore backup for backup or moving cases to another browser.
 2. Revisit accounts/cloud sharing only when the owner requests it; preserve private Supabase workspace and do not rerun bootstrap.
 3. Notify Cornbot of the milestone when Tin Can recovers. Relay peer remains offline; local tailnet is connected.
 

@@ -15,10 +15,129 @@ import {
   shareRows,
   differences,
   getAt,
+  costMethod,
+  baselineQuarter,
+  updateCostInput,
 } from "../src/model.js";
 import quarterly from "../src/quarterly.json" with { type: "json" };
 const near = (a, b, e = 1e-7) =>
   assert.ok(Math.abs(a - b) < e, `${a} differs from ${b}`);
+test("legacy saved cases acquire cost methods without changing financial results", () => {
+  const old = newCase();
+  delete old.costMethods;
+  for (const y of [2027, 2028]) {
+    delete old.forecast[y].ns.cogs;
+    delete old.forecast[y].ns.costGrowth;
+    delete old.forecast[y].gb.cogs;
+    delete old.forecast[y].gb.margin;
+  }
+  old.base.ns.revenue = 60;
+  old.forecast[2027].gb.costGrowth = 12;
+  const before = calculate(old);
+  const migrated = parseBackup(JSON.stringify({ version: 1, cases: [old] }))[0];
+  for (const y of [2026, 2027, 2028]) {
+    near(calculate(migrated)[y].op, before[y].op);
+    near(calculate(migrated)[y].eps, before[y].eps);
+    assert.equal(costMethod(migrated, y, "ns").mode, "margin");
+    assert.equal(costMethod(migrated, y, "gb").mode, "costs");
+  }
+  assert.deepEqual(migrated.base, old.base);
+  assert.equal(migrated.id, old.id);
+});
+test("switching either segment and year preserves all rolled-up results", () => {
+  let c = newCase();
+  const before = calculate(c);
+  for (const y of [2026, 2027, 2028])
+    for (const s of ["ns", "gb"]) {
+      const original = costMethod(c, y, s).mode;
+      c = updateCostInput(
+        c,
+        `costMethods.${y}.${s}.mode`,
+        original === "margin" ? "costs" : "margin",
+      );
+      c = updateCostInput(c, `costMethods.${y}.${s}.mode`, original);
+      for (const year of [2026, 2027, 2028])
+        for (const key of ["op", "net", "eps"])
+          near(calculate(c)[year][key], before[year][key]);
+    }
+  validateCase(c);
+});
+test("Q4 margin holds as revenue changes; dollar costs hold in cost mode", () => {
+  let c = newCase();
+  c = updateCostInput(c, "base.ns.margin", 70);
+  c = updateCostInput(c, "base.ns.revenue", seed.nineMonths.ns.revenue + 20);
+  near(baselineQuarter(c, "ns").cogs, 6);
+  near(baselineQuarter(c, "ns").gp, 14);
+  c = updateCostInput(c, "base.ns.revenue", seed.nineMonths.ns.revenue);
+  assert.equal(baselineQuarter(c, "ns").margin, null);
+  c = updateCostInput(c, "base.ns.revenue", seed.nineMonths.ns.revenue + 20);
+  near(baselineQuarter(c, "ns").cogs, 6);
+  near(
+    calculate(c)[2026].ns.margin,
+    ((c.base.ns.revenue - c.base.ns.cogs) / c.base.ns.revenue) * 100,
+  );
+  c = updateCostInput(c, "costMethods.2026.ns.mode", "costs");
+  c = updateCostInput(c, "base.ns.revenue", seed.nineMonths.ns.revenue + 30);
+  near(baselineQuarter(c, "ns").cogs, 6);
+  near(baselineQuarter(c, "ns").margin, 80);
+});
+test("direct dollar forecasts and margin forecasts flow into earnings and valuation", () => {
+  let c = newCase();
+  c = updateCostInput(c, "costMethods.2028.ns.mode", "costs");
+  c = updateCostInput(c, "costMethods.2028.ns.basis", "dollars");
+  c = updateCostInput(c, "forecast.2028.ns.cogs", 10);
+  c = updateCostInput(c, "costMethods.2028.gb.mode", "margin");
+  c = updateCostInput(c, "forecast.2028.gb.margin", 50);
+  const before = calculate(c)[2028],
+    price = valueCase(c).present;
+  c = updateCostInput(c, "forecast.2028.ns.cogs", 11);
+  const after = calculate(c)[2028];
+  near(after.op, before.op - 1);
+  near(after.common, before.common - 1);
+  near(
+    valueCase(c).present,
+    price - c.valuation.multiple / after.effectiveDiluted,
+  );
+  near(after.gb.cogs, after.gb.revenue * 0.5);
+  assert.match(formula(c, calculate(c), "ns", "cogs", 2028), /input/);
+  assert.match(formula(c, calculate(c), "gb", "cogs", 2028), /gross margin/);
+});
+test("negative margin and zero-revenue costs are preserved without invalid conversions", () => {
+  let c = newCase();
+  c = updateCostInput(c, "costMethods.2027.gb.basis", "dollars");
+  c = updateCostInput(c, "forecast.2027.gb.cogs", 200);
+  const before = calculate(c)[2027].gb;
+  c = updateCostInput(c, "costMethods.2027.gb.mode", "margin");
+  assert.ok(c.forecast[2027].gb.margin < 0);
+  near(calculate(c)[2027].gb.cogs, before.cogs);
+  validateCase(c);
+  c = updateCostInput(c, "costMethods.2027.gb.mode", "costs");
+  c = updateCostInput(c, "forecast.2027.gb.revenueGrowth", -100);
+  assert.throws(
+    () => updateCostInput(c, "costMethods.2027.gb.mode", "margin"),
+    /positive revenue/,
+  );
+  c = updateCostInput(c, "forecast.2027.gb.cogs", 0);
+  c = updateCostInput(c, "costMethods.2028.gb.basis", "dollars");
+  assert.throws(
+    () => updateCostInput(c, "costMethods.2028.gb.basis", "growth"),
+    /prior-year/,
+  );
+});
+test("cost method and amounts round-trip in backups and reject invalid values", () => {
+  let c = updateCostInput(newCase(), "costMethods.2027.ns.mode", "costs");
+  c = updateCostInput(c, "forecast.2027.ns.cogs", 15);
+  assert.deepEqual(
+    parseBackup(JSON.stringify({ version: 1, cases: [c] }))[0],
+    c,
+  );
+  const bad = clone(c);
+  bad.costMethods[2026].ns.mode = "guess";
+  assert.throws(() => validateCase(bad), /cost method/);
+  bad.costMethods[2026].ns.mode = "margin";
+  bad.forecast[2027].ns.cogs = -1;
+  assert.throws(() => validateCase(bad), /segment assumption/);
+});
 test("2025 reconciles to audited annual segment and consolidated figures", () => {
   const r = calculate(newCase())[2025];
   near(r.revenue, 149.157);

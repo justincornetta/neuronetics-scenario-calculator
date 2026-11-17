@@ -49,3 +49,8 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 17 saving clarity
 
 - Make saving obvious: a prominent Download backup button and Restore backup beside the automatic-save status. Explain same-browser/device return visits and downloading before clearing site data. Download all cases in one dated JSON file; preserve existing cases on restore. Keep the Personal Brand v0.3 styling and existing automatic saving.
+
+## November 17 cost-method controls
+
+- Starting point and each segment forecast must allow Cost of revenues or Gross margin, defaulting Greenbrook to costs and NeuroStar to margin. Keep FY2027 and FY2028 independent. Forecast cost inputs support direct dollars or existing annual growth.
+- Switching methods preserves current results. Add gross profit/margin to the baseline with expandable numeric explanations. Q4 margin applies only to Q4; full-year margins use annual totals. Preserve old cases/backups and the read-only workbook.
