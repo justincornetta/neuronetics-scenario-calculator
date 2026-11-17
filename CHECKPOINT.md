@@ -2,7 +2,7 @@
 
 ## Status
 
-The hosted calculator is deployed and the owner’s **one Base case is saved in Supabase and verified identical to the fresh browser export**. Production: https://neuronetics-scenario-calculator.vercel.app. Final user handoff: the owner invitation has been accepted in IAB tab 6, which is on “Choose your password.” Justin must enter/confirm a password and submit; do not enter it for him. All independent provisioning/security checks are complete.
+The hosted calculator is deployed and the owner’s **one Base case is saved in Supabase and verified identical to the fresh browser export**. Production: https://neuronetics-scenario-calculator.vercel.app. Final user handoff: the owner invitation has been accepted in IAB tab 8, which is on “Choose your password.” Justin must enter/confirm a password and submit; do not enter it for him. All independent provisioning/security checks are complete.
 
 Supabase: personal Free org `boltpnjnoespqrjlbhoz`, project `vnrsnssftgatproudqiv` (`neuronetics-scenarios`, us-east-1). **Every Supabase call must include personal `link_id: link_6afc5a09e3f881918e3922ee6c988ff9`.** Reconnection added a second account; omitting link_id initially used IPN or errored. IPN resources remain untouched.
 
@@ -15,7 +15,9 @@ Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source
 - Justin confirmed lowering the password minimum to 8 characters and keeping accounts/cloud saving as the default after discussing administrator access and browser-only tradeoffs. No browser-only public mode added.
 - Updated both password fields and plain-language instruction; no required digits, symbols or uppercase. Applied the approved Supabase password policy in the dashboard. Invitation fixture now supports the verify endpoint for local QA.
 - `npm ci`, lint, all 27 tests and production build pass. Local browser QA verifies the displayed policy, both minimum-length attributes, absence of character-pattern requirements and empty console logs. No owner financial inputs changed. Screenshot: `qa-artifacts/password-eight-preview.jpg`.
-- Owner password-entry handoff remains user-only. If the live invitation has been consumed, generate a fresh owner recovery link through the signed-in account; do not rerun bootstrap or overwrite cloud scenarios.
+- Published `6c9b59094fdec4cfd8dfe928e7e543da5a92eb8e`; deployment `dpl_4B6Q8bXKDwfxstff46PaU6njohy7` is READY. Verified the actual hosted setup displays eight characters, both fields enforce minLength=8 with no pattern, and console logs are empty. Screenshot: `qa-artifacts/password-eight-live.jpg`.
+- Opened the signed-in owner workspace and observed original Base case with “Saved to your account” and unchanged summary results. Generated a fresh recovery link for Justin through the owner invitation UI, accepted it, and left updated password setup in IAB tab 8. Closed outdated tab 6. No password entered by the agent. Owner must finish that handoff; do not rerun bootstrap or overwrite scenarios.
+- Tin Can doctor at 10:12 EST confirms correct local 0.15.0 binary/MCP but unreachable relay; no local fix. Do not repeat before 11:12.
 
 ## Last session — November 17, 2026, cloud provisioning
 
@@ -81,7 +83,7 @@ Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source
 
 ## Next steps
 
-1. Observe owner finishing password setup in hosted IAB tab 6; verify the Base case loads and “Saved to your account” is visible. Do not edit financial inputs. If invitation was consumed and the tab was lost, issue an owner recovery link through a controlled administrator workflow; never rerun bootstrap or overwrite the workspace.
+1. Observe owner finishing password setup in hosted IAB tab 8; verify the Base case loads and “Saved to your account” is visible. Do not edit financial inputs. If invitation was consumed and the tab was lost, issue an owner recovery link through a controlled administrator workflow; never rerun bootstrap or overwrite the workspace.
 2. Final screenshot, checkpoint outcome, commit/push documentation, and concise user instructions for return visits/sharing/invitations. User approval for publishing persists.
 3. Notify Cornbot of the milestone when Tin Can recovers.
 
