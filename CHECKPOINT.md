@@ -2,9 +2,19 @@
 
 ## Status
 
-Cloud rollout is **in progress, awaiting the user's Supabase dashboard sign-in**. Invite-only accounts, private cloud-saving client, immutable read-only links, revocation and owner invitation controls are implemented and locally tested. The user selected a separate personal Free organization and owner email justin.cornetta@gmail.com. No Supabase personal organization/project, live user, cloud import or Vercel deployment has been created yet. Do not call this hosted or cloud-saved.
+Cloud rollout is **in progress, awaiting Supabase connector access to the personal organization**. The personal Free organization exists: **Justin Cornetta - Personal Projects**, ID `boltpnjnoespqrjlbhoz`. Its dashboard is signed in, but the Supabase connector rejects `get_organization` with “You do not have permission to perform this action.” Justin has been asked to reconnect Supabase in Codex and select that organization. Do not create another organization or use IPN.
 
-Original local calculator remains at http://127.0.0.1:4178/. One Base case is preserved exactly in browser and gitignored `qa-artifacts/pre-cloud-backup.json` / `after-cloud-local-backup.json`. Workbook unchanged. Private GitHub publishing and hosting on Free tiers are explicitly approved.
+Vercel project `prj_I9P2afqa3bUAFpNte5kPg4q8uy3V` is created and linked to the private GitHub repo. Initial deployment `dpl_BU3UiLTNaUbrQjWy9K54m3VLx7Af` of `b62defa824b4c1dee766465092b2f1db83c8ea39` is READY at https://neuronetics-scenario-calculator.vercel.app. It correctly displays “Setup is in progress” because Supabase environment variables are not configured. **No Supabase project, cloud user, cloud import or working hosted calculator yet.**
+
+Original calculator remains at http://127.0.0.1:4178/. A fresh November 17 export, `qa-artifacts/pre-cloud-backup-2026-11-17.json`, matches the previous one-case backup exactly excluding export timestamp. All backups remain local and gitignored. Workbook unchanged. Private GitHub publishing and Free-tier hosting are explicitly approved.
+
+## Last session — November 17, 2026, hosting retry
+
+- Verified the user-supplied personal organization URL in the signed-in dashboard. Connector access is still scoped elsewhere; no repeated project-creation attempt against IPN.
+- Created the authorized Vercel Git-linked project; remote build passed and production alias resolves. Hosted setup page has no console warnings/errors. Evidence: `qa-artifacts/vercel-setup-2026-11-17.jpg`. Full live authentication/save/share tests remain pending Supabase provisioning.
+- Generated `supabase/migrations/20261117133815_invite_only_workspaces.sql` with pinned CLI 3.2.0 after reading command help. Its contents match the already tested `supabase/schema.sql`; not applied to any hosted database.
+- Preserved fresh exported scenario backup with exact JSON comparison. The original local browser remains unchanged.
+- Tin Can doctor at 08:36 EST: local config/binary/MCP valid (0.15.0), relay unreachable and no proven replacement. No local fix identified; milestone sync still pending. Do not repeat doctor before 09:36.
 
 ## Last session — November 16, 2026, cloud rollout
 
@@ -52,14 +62,14 @@ Original local calculator remains at http://127.0.0.1:4178/. One Base case is pr
 
 ## Next steps
 
-1. Resume from the Supabase dashboard sign-in handoff. After user signs in, create the authorized separate personal Free org, then a $0 project. Keep all IPN resources untouched.
+1. After Justin reconnects Supabase, verify access to personal org `boltpnjnoespqrjlbhoz` and create a $0 project there. The org already exists; do not recreate it. Keep IPN resources untouched.
 2. Follow CLOUD-SETUP.md: schema/advisors, function deployment, signup-disabled Auth settings, Vercel public env/project/deploy, one-time owner bootstrap and exact scenario-data comparison. User enters their own password.
 3. Run live cross-account security, save/readback, sharing/revocation tests, inspect logs and finish production deployment verification. Only then report hosted/cloud-saved.
 4. Record actual project/URL/commit and notify Cornbot when relay recovers.
 
 ## Open decisions
 
-No design choice is pending. Free-tier hosting, invite-only access, readonly sharing, personal org and owner email are approved. Dashboard login is missing access, not a request for approval. No paid upgrades or custom domain authorized.
+No design choice is pending. Free-tier hosting, invite-only access, readonly sharing, personal org and owner email are approved. Supabase connector authorization for the personal organization is missing; the dashboard is already signed in. No paid upgrades or custom domain authorized.
 
 ## Known issues and limits
 
@@ -90,4 +100,6 @@ Latest revision commit: `feat: simplify baseline with quarterly actuals and guid
 
 Current revision commit message: `feat: organize P&L sections and seed post-offering shares`. Previous remote head: `37a8b77`. Final remote verification checks the new local HEAD against origin/main.
 
-Cloud implementation commit message: `feat: add invite-only cloud workspaces and snapshot sharing`. Rollout is blocked on dashboard login, not complete.
+Cloud implementation commit message: `feat: add invite-only cloud workspaces and snapshot sharing`. Rollout is blocked on personal-org connector access, not complete.
+
+Hosting retry commit: `chore: prepare database migration and record hosting setup`. Git-linked Vercel builds automatically on main; until env configuration is complete it remains the setup page.
