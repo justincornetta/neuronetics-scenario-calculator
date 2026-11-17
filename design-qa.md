@@ -143,3 +143,5 @@ Keyboard focus is visible and Enter opens calculations. No console warnings/erro
 
 Native browser evidence (gitignored): qa-artifacts/review-cost-gb-mobile-fixed.jpg, review-cost-ns-mobile-fixed.jpg, review-cost-gb-1280-fixed.jpg, review-cost-ns-1440-fixed.jpg, review-cost-formula-1280.jpg, review-cost-consolidated-1280.jpg, review-cost-shares-1280.jpg, review-cost-bottom-1280.jpg, review-cost-footer-mobile.jpg and review-cost-top-purpose-1440.jpg. This is available-browser QA, not cross-engine or screen-reader certification.
 
+Live verification: 7f233dc deployed READY. Production defaults match the requested methods; gross-profit disclosure shows exact dollar arithmetic. Fresh UI download compares identically for every original input, ID and calculated output against the pre-update export and prior model. No production scenario edits were needed. Console warnings/errors empty. Final screenshot: qa-artifacts/cost-methods-live.jpg.
+
