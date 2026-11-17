@@ -1163,7 +1163,7 @@ footer {
     font-size: 11px;
   }
   .case-toolbar .icon-button {
-    display: none;
+    display: inline-flex;
   }
   .app-header h1 {
     font-size: 30px;
