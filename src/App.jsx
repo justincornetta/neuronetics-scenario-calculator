@@ -1721,7 +1721,7 @@ export function App({
       localStorage.setItem(STORAGE, JSON.stringify({ version: 1, cases }));
       setSaveStatus("Saved on this browser");
     } catch {
-      setSaveStatus("Could not save · export a backup");
+      setSaveStatus("Could not save · download a backup");
     }
   }, [cases, warning, readOnly, onCasesChange]);
   useEffect(() => {
@@ -1776,7 +1776,7 @@ export function App({
   function duplicate() {
     if (cases.length >= 50) {
       setNotice(
-        "You can save up to 50 cases. Export a backup to keep an archive.",
+        "You can save up to 50 cases. Download a backup to keep an archive.",
       );
       return;
     }
@@ -1809,11 +1809,11 @@ export function App({
       url = URL.createObjectURL(blob),
       a = document.createElement("a");
     a.href = url;
-    a.download = "neuronetics-scenarios.json";
+    a.download = `neuronetics-scenarios-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNotice(
-      "Backup exported. Keep this file to restore cases in another browser.",
+      "Backup download started. It includes all your scenarios. Keep the file, then choose Restore backup to reopen it here or in another browser.",
     );
   }
   async function importCases(e) {
@@ -1971,18 +1971,36 @@ export function App({
         </a>
       </div>
       <div className="utility-bar">
-        <span>
-          <Check size={14} />
-          {readOnly ? "Read-only snapshot" : cloudStatus || saveStatus}
-        </span>
-        <span>All dollars and shares in millions, except per-share values</span>
-        <div>
-          <button onClick={exportCases}>
-            <DownloadSimple size={15} /> Export
+        <div className="save-details">
+          <strong className="save-state" role="status">
+            <Check size={16} />
+            {readOnly ? "Read-only snapshot" : cloudStatus || saveStatus}
+          </strong>
+          {!readOnly && !onCasesChange && (
+            <p id="backup-help">
+              {saveStatus === "Saved on this browser"
+                ? "Changes save automatically. Come back using this same browser and device. "
+                : "Browser saving is unavailable. Download a backup to keep your work. "}
+              Keep a backup before clearing browser data or switching devices.
+            </p>
+          )}
+          <span className="units-note">
+            All dollars and shares in millions, except per-share values
+          </span>
+        </div>
+        <div className="backup-actions">
+          <button
+            className="backup-button"
+            onClick={exportCases}
+            aria-describedby={
+              !readOnly && !onCasesChange ? "backup-help" : undefined
+            }
+          >
+            <DownloadSimple size={18} /> Download backup
           </button>
           {!readOnly && (
             <button onClick={() => upload.current?.click()}>
-              <UploadSimple size={15} /> Import
+              <UploadSimple size={18} /> Restore backup
             </button>
           )}
           <ModelInput

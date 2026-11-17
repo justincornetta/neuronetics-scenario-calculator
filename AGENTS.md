@@ -45,3 +45,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - User asked to remove authentication while testing and revisit accounts later. Public builds open directly with browser-local saving and JSON Export/Import. Cloud mode requires explicit VITE_ENABLE_CLOUD=true.
 - Keep private Supabase workspaces, Auth and RLS intact. Do not expose or embed the owner's saved cases in a public build. Preserve existing cases with private backups and normal Import. Cloud saving and snapshot sharing are parked.
+
+## November 17 saving clarity
+
+- Make saving obvious: a prominent Download backup button and Restore backup beside the automatic-save status. Explain same-browser/device return visits and downloading before clearing site data. Download all cases in one dated JSON file; preserve existing cases on restore. Keep the Personal Brand v0.3 styling and existing automatic saving.

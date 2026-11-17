@@ -2,6 +2,12 @@
 
 ## Status
 
+## Last session — November 17, 2026, clearer saving controls
+
+- Replaced small Export/Import actions with prominent Download backup and Restore backup controls below the summary results. Added same-browser/device return instructions and backup guidance, a dated filename and a download-started message explaining restoration. Existing autosave, storage key and model data are unchanged. Kit: Personal Brand v0.3.
+- npm ci, lint, 27 tests, production build and all four Sites checks pass. Local browser QA covers desktop/mobile layout, a valid four-case download, successful restore without replacement, reload and empty console warnings/errors. No owner case inputs changed. Live deployment check follows publication.
+- Tin Can inbox failed at 17:20 EST; earlier doctor within the hour found the relay offline and no local fix. Milestone sync remains pending.
+
 **Current override (November 17, browser-only testing):** User requested removing sign-in and revisiting accounts later. Frontend defaults to browser-local saving and Export/Import; VITE_ENABLE_CLOUD=false is set in production/preview. Password handoff is cancelled. Private cloud Base case remains at revision 1 with Auth/RLS unchanged. Earlier cloud rollout details below are historical, not an instruction to resume password setup.
 
 Local verification passed: npm ci, verify (lint, 27 tests, production build), all four Sites tests; browser edit/reload persistence, duplicate/compare, direct entry from an expired invitation URL and no console warnings/errors. Default bundle excludes Supabase/auth strings. Fresh private backup: qa-artifacts/pre-local-mode-cloud-backup.json. Publication and owner browser restore are the remaining verification steps for this session. Tin Can doctor at 17:13 EST confirms correct local binary/MCP but unreachable relay, no proven replacement; milestone sync remains pending.

@@ -28,10 +28,7 @@ function LocalWorkspace() {
       accountBar={
         <div className="account-bar">
           <strong>Browser-only workspace</strong>
-          <span>
-            No sign-in needed. Changes stay in this browser. Use Export to keep
-            a backup.
-          </span>
+          <span>No sign-in needed. Your scenarios stay on this device.</span>
         </div>
       }
     />

@@ -4,7 +4,7 @@ A browser-saved scenario workspace based on the approved guided layout (option 2
 
 ## Saving while testing
 
-Open https://neuronetics-scenario-calculator.vercel.app directly; no account or password is needed. Scenarios save in this browser on this device. Export a JSON backup before clearing site data or switching browsers; Import restores it. Cloud saving and read-only link sharing are parked. The existing private cloud Base case remains protected and unchanged.
+Open https://neuronetics-scenario-calculator.vercel.app directly; no account or password is needed. Scenarios save in this browser on this device. Use **Download backup** to save all scenarios in a dated JSON file before clearing site data or switching browsers. **Restore backup** reopens that file, adding cases without replacing existing ones. Cloud saving and read-only link sharing are parked. The existing private cloud Base case remains protected and unchanged.
 
 Cloud code is retained behind VITE_ENABLE_CLOUD=true. The default (unset or false) does not load the Supabase client, even when URL/key variables remain configured. Do not re-enable it without the owner's decision.
 
@@ -29,7 +29,7 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 4. Hover or focus a result and click its label or year value. The row opens to show the actual numbers in its calculation. Click again to close it. The year tabs let you inspect the FY2025 historical reference too.
 5. Review combined earnings, taxes and shares, then choose a valuation method and multiple. Distinguish a forward-multiple value today from a future target discounted to today.
 6. Duplicate and name a case, change assumptions, and compare both forecast years. Match valuation settings to isolate operating changes. The profit bridge reconciles the difference in common earnings.
-7. On the hosted app, wait for “Saved to your account” before leaving. Sign in on another device to reopen your cases. Export a JSON backup for an independent copy; import adds cases without replacing existing ones. Localhost without cloud configuration remains browser-only.
+7. Look for “Saved on this browser” before leaving. Return using the same browser and device. Use Download backup for an independent copy, and Restore backup to reopen that file here or elsewhere. These controls sit just below the summary results with a short saving explanation.
 8. Use “Share read-only” to create a fixed snapshot of the selected case. Anyone with that link can view it, expand calculations and export a copy; they cannot edit your saved scenario. Future edits stay private. Use “Shared links” to revoke access.
 9. The owner can use “Invitations” to generate private access links for other people. Copy and send a link yourself; the app sends no email. Each invited account gets a separate private workspace.
 
