@@ -10,6 +10,13 @@ Vercel project `prj_I9P2afqa3bUAFpNte5kPg4q8uy3V`, team `team_e2lB4bG76YNBeC7Oeu
 
 Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source is gitignored `qa-artifacts/migration-source.json`; earlier backups also retained. Owner ID `c2d4b47d-8edd-4d71-b5aa-a915673865fc`, workspace revision 1. Workbook remains read-only. Publishing was approved; no PR.
 
+## Last session — November 17, 2026, simpler passwords
+
+- Justin confirmed lowering the password minimum to 8 characters and keeping accounts/cloud saving as the default after discussing administrator access and browser-only tradeoffs. No browser-only public mode added.
+- Updated both password fields and plain-language instruction; no required digits, symbols or uppercase. Applied the approved Supabase password policy in the dashboard. Invitation fixture now supports the verify endpoint for local QA.
+- `npm ci`, lint, all 27 tests and production build pass. Local browser QA verifies the displayed policy, both minimum-length attributes, absence of character-pattern requirements and empty console logs. No owner financial inputs changed. Screenshot: `qa-artifacts/password-eight-preview.jpg`.
+- Owner password-entry handoff remains user-only. If the live invitation has been consumed, generate a fresh owner recovery link through the signed-in account; do not rerun bootstrap or overwrite cloud scenarios.
+
 ## Last session — November 17, 2026, cloud provisioning
 
 - Created the authorized personal Free project, inspected its empty schema, applied `invite_only_workspaces`, deployed `scenario-api` v1 with its own explicit session/membership checks. Public signup and anonymous signin disabled; email enabled, password minimum 12, OTP expiry 3600 seconds. Site URL and exact redirect URL point to production.

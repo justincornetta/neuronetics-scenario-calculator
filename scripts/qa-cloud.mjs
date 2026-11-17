@@ -10,7 +10,7 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Access-Control-Allow-Origin','http://127.0.0.1:4181');res.setHeader('Access-Control-Allow-Headers','authorization,apikey,content-type,x-client-info,x-supabase-api-version');res.setHeader('Access-Control-Allow-Methods','POST,GET,PUT,OPTIONS');res.setHeader('Content-Type','application/json');
  if(req.method==='OPTIONS'){res.end();return;}
  let body='';for await(const chunk of req)body+=chunk;let b=body?JSON.parse(body):{};let data={};
- if(req.url.startsWith('/auth/v1/token'))data={access_token:jwt,refresh_token:'fixture-refresh',expires_in:3600,token_type:'bearer',user};
+ if(req.url.startsWith('/auth/v1/token')||req.url==='/auth/v1/verify')data={access_token:jwt,refresh_token:'fixture-refresh',expires_in:3600,token_type:'bearer',user};
  else if(req.url.startsWith('/auth/v1/user'))data=user;
  else if(req.url.startsWith('/auth/v1/logout'))data={};
  else if(req.url==='/functions/v1/scenario-api'){

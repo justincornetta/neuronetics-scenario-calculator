@@ -124,8 +124,8 @@ function SetPassword({ done }) {
   return (
     <Card title="Choose your password">
       <p>
-        Your account is ready. Use at least 12 characters so you can return
-        without an invitation link.
+        Use at least 8 characters. Numbers, symbols and uppercase letters are
+        optional.
       </p>
       <form
         onSubmit={async (e) => {
@@ -149,7 +149,7 @@ function SetPassword({ done }) {
           <input
             type="password"
             autoComplete="new-password"
-            minLength={12}
+            minLength={8}
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -160,7 +160,7 @@ function SetPassword({ done }) {
           <input
             type="password"
             autoComplete="new-password"
-            minLength={12}
+            minLength={8}
             required
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}

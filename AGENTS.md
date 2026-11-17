@@ -35,3 +35,8 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Accounts are invite-only. Each person's scenarios are private; sharing publishes only an explicit read-only snapshot through an unguessable, revocable link. Owner-created invitation links are copied and sent manually; the app does not send messages.
 - Preserve original browser scenarios and verify the complete JSON cloud import before claiming migration success. Never overwrite cloud data from a stale device or silently replace existing cases. Surface save failures/conflicts and retain export/recovery paths.
 - Cloud rollout is not complete until real authentication, cross-user isolation, save/readback, sharing/revocation and migrated-data comparisons pass. Local fixture QA is not live backend verification.
+
+## November 17 password and storage preference
+
+- User confirmed an 8-character password minimum with no required character classes. Keep frontend and Supabase Auth policy aligned.
+- After reviewing privacy tradeoffs, user chose to keep accounts and cloud saving as the default. No public browser-only mode is authorized in this revision. Preserve JSON export/import for independent backups. Explain that account isolation does not prevent the project administrator from accessing cloud-stored scenario data.
