@@ -27,5 +27,5 @@ const server=http.createServer(async(req,res)=>{
  res.end(JSON.stringify(data));
 });
 server.listen(4180,'127.0.0.1');
-process.env.VITE_SUPABASE_URL='http://127.0.0.1:4180';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-publishable-key';
+process.env.VITE_ENABLE_CLOUD='true';process.env.VITE_SUPABASE_URL='http://127.0.0.1:4180';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-publishable-key';
 const vite=await createServer({server:{host:'127.0.0.1',port:4181,strictPort:true}});await vite.listen();console.log('Cloud UI fixture: http://127.0.0.1:4181 (not live cloud)');

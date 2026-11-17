@@ -2,6 +2,10 @@
 
 ## Status
 
+**Current override (November 17, browser-only testing):** User requested removing sign-in and revisiting accounts later. Frontend defaults to browser-local saving and Export/Import; VITE_ENABLE_CLOUD=false is set in production/preview. Password handoff is cancelled. Private cloud Base case remains at revision 1 with Auth/RLS unchanged. Earlier cloud rollout details below are historical, not an instruction to resume password setup.
+
+Local verification passed: npm ci, verify (lint, 27 tests, production build), all four Sites tests; browser edit/reload persistence, duplicate/compare, direct entry from an expired invitation URL and no console warnings/errors. Default bundle excludes Supabase/auth strings. Fresh private backup: qa-artifacts/pre-local-mode-cloud-backup.json. Publication and owner browser restore are the remaining verification steps for this session. Tin Can doctor at 17:13 EST confirms correct local binary/MCP but unreachable relay, no proven replacement; milestone sync remains pending.
+
 The hosted calculator is deployed and the owner’s **one Base case is saved in Supabase and verified identical to the fresh browser export**. Production: https://neuronetics-scenario-calculator.vercel.app. Final user handoff: the owner invitation has been accepted in IAB tab 8, which is on “Choose your password.” Justin must enter/confirm a password and submit; do not enter it for him. All independent provisioning/security checks are complete.
 
 Supabase: personal Free org `boltpnjnoespqrjlbhoz`, project `vnrsnssftgatproudqiv` (`neuronetics-scenarios`, us-east-1). **Every Supabase call must include personal `link_id: link_6afc5a09e3f881918e3922ee6c988ff9`.** Reconnection added a second account; omitting link_id initially used IPN or errored. IPN resources remain untouched.
@@ -96,7 +100,7 @@ None. Password creation is a user-only browser handoff, not a request for publis
 - Valuation capital snapshot predates the November offering. Reviewed 8-K describes expected closing; actual closing/option exercise/debt repayment was not confirmed. App labels this and all future capital entries explicitly. No live quote feed.
 - FY2026 EPS uses explicitly labeled point-in-time post-offering scenario shares at the owner’s request; it is not a GAAP annual weighted-average EPS forecast. FY2027/FY2028 average shares remain editable workbook assumptions. Fully diluted counts are an award sum without exercise proceeds. NCI book equity is a proxy, not a market valuation.
 - Annual effective-rate taxes may differ from quarterly workbook taxes. No automatic loss tax benefit. No cash-flow/financing/covenant forecast.
-- Hosted scenarios save to the signed-in account; localhost without cloud env stays browser-local. Maximum 50 cases. Free Supabase may pause with inactivity; keep JSON exports.
+- Current hosted scenarios save only to this browser/device. Clearing site data removes them; keep JSON exports. Cloud saving and snapshot sharing are parked. Maximum 50 cases. Private Supabase backup is subject to Free-plan inactivity pauses.
 - QA used the available in-app browser, not multiple browser engines or assistive-technology certification. Source AI boards have different aspect ratios and no authoritative CSS dimensions; design comparisons are structural/content-region comparisons, not pixel-perfect claims.
 - An earlier milestone reached Cornbot/Organizer, but the current relay is unavailable again. The latest P&L/share-count milestone sync is pending; no direct Notion writes were made.
 

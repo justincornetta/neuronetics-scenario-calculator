@@ -2,6 +2,8 @@
 
 ## Deployment and migration status — November 17, 2026
 
+**Current override:** The owner subsequently asked to remove sign-in while testing. The frontend now defaults to the browser-local calculator with Export/Import. VITE_ENABLE_CLOUD=false is set for production/preview; cloud mode requires explicit true. The password handoff is cancelled. Supabase Auth, RLS, secure API and the private Base case remain intact. Fresh private backup: qa-artifacts/pre-local-mode-cloud-backup.json. Default builds do not load the Supabase client; old sessions cannot silently save to cloud. Browser-local cases do not sync across devices. The following records describe the earlier cloud rollout, which is now parked.
+
 The app is deployed at https://neuronetics-scenario-calculator.vercel.app using Vercel Hobby and Supabase Free. No paid upgrade. The owner’s **one Base case is saved in Supabase**, with exact database JSON equality against the fresh local export. Original browser data and local backups remain intact. The owner invitation has been accepted; Justin is at the password setup handoff. Password entry/submission must be done by the user.
 
 - Supabase personal organization `boltpnjnoespqrjlbhoz`, project `vnrsnssftgatproudqiv`, us-east-1. Use personal connector `link_id=link_6afc5a09e3f881918e3922ee6c988ff9` on every call. Do not use IPN.

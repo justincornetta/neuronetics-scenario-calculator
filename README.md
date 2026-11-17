@@ -1,6 +1,12 @@
 # Neuronetics scenario calculator
 
-An invite-only scenario workspace based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
+A browser-saved scenario workspace based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
+
+## Saving while testing
+
+Open https://neuronetics-scenario-calculator.vercel.app directly; no account or password is needed. Scenarios save in this browser on this device. Export a JSON backup before clearing site data or switching browsers; Import restores it. Cloud saving and read-only link sharing are parked. The existing private cloud Base case remains protected and unchanged.
+
+Cloud code is retained behind VITE_ENABLE_CLOUD=true. The default (unset or false) does not load the Supabase client, even when URL/key variables remain configured. Do not re-enable it without the owner's decision.
 
 ## Run and verify
 
@@ -62,7 +68,7 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 ## Implementation and status
 
-React + Vite frontend, pure calculations in `src/model.js`, Supabase cloud storage, local recovery and validated JSON backup import. Invite-only accounts, cloud saving and read-only snapshot sharing are deployed and live-tested. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
+React + Vite frontend, pure calculations in `src/model.js`, browser-local storage and validated JSON backup import. Cloud accounts, saving and snapshot sharing were deployed and live-tested but are currently disabled in the frontend. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
 The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. The quarterly-baseline, guided-setup and P&L-label revisions are on `main`. The production deployment is linked to this private repository. No PR has been opened.
 

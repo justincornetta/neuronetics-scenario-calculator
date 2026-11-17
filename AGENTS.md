@@ -39,4 +39,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 17 password and storage preference
 
 - User confirmed an 8-character password minimum with no required character classes. Keep frontend and Supabase Auth policy aligned.
-- After reviewing privacy tradeoffs, user chose to keep accounts and cloud saving as the default. No public browser-only mode is authorized in this revision. Preserve JSON export/import for independent backups. Explain that account isolation does not prevent the project administrator from accessing cloud-stored scenario data.
+- Earlier preference was accounts/cloud by default; superseded by the testing decision below. Account isolation does not prevent the project administrator from accessing cloud-stored scenario data.
+
+## November 17 browser-only testing decision
+
+- User asked to remove authentication while testing and revisit accounts later. Public builds open directly with browser-local saving and JSON Export/Import. Cloud mode requires explicit VITE_ENABLE_CLOUD=true.
+- Keep private Supabase workspaces, Auth and RLS intact. Do not expose or embed the owner's saved cases in a public build. Preserve existing cases with private backups and normal Import. Cloud saving and snapshot sharing are parked.
