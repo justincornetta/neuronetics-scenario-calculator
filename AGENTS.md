@@ -89,3 +89,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - (Nov 18) Reconciliation adjustment removed from view: hidden in the baseline, earnings table, operating-expense formula and profit bridge unless a case has a non-zero value. It stays in the model so saved cases and backups calculate unchanged.
 - (Nov 18) The baseline Consolidated group starts with read-only combined Total revenues, Cost of revenues, Gross profit and Gross margin (NeuroStar + Greenbrook), with YoY and expandable calculations. FY2025 YoY is N/M because FY2024 includes only about three weeks of Greenbrook.
 - (Nov 18) After Unallocated G&A, the baseline Consolidated group shows read-only Total operating expenses (both segments' SG&A and R&D plus Unallocated G&A), Income (loss) from operations and Operating margin (operating income ÷ revenues, YoY in pp), before the non-operating lines.
+
+## November 18 baseline notes and quarter expanders
+
+- The 2026 Baseline has a Notes column on the right: one optional free-text box per metric for rationale (guidance, management commentary, benchmarks). Notes save with each case (`notes` object, keys `baseline-<path>`), travel in backups and copy with duplicates; they never affect results or comparison.
+- New cases, and existing cases with no non-blank notes, are pre-filled from `src/seedNotes.js`: FY2026 guidance and Q3 2026 call commentary (Nov 4, 2026) taken from the Notion Research Log and STIM Model Research pages. Implied Q4 figures are guidance less reported Q1–Q3. Keep seeded notes sourced and dated; label inferences.
+- Year headers use Excel-style +/− outline boxes instead of “Show quarters” text.

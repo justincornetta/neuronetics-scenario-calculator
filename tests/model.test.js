@@ -436,3 +436,25 @@ test("changing 2026 share counts preserves operating results and separate future
   assert.deepEqual(A[2028], B[2028]);
   assert.deepEqual(old.valuation, updated.valuation);
 });
+
+test("metric notes round-trip through backups and old backups gain empty notes", () => {
+  const c = newCase("Notes case");
+  c.notes["baseline-ns-revenue"] =
+    "Management guided to mid-single-digit growth.";
+  const [back] = parseBackup(JSON.stringify({ version: 1, cases: [c] }));
+  assert.equal(
+    back.notes["baseline-ns-revenue"],
+    c.notes["baseline-ns-revenue"],
+  );
+  const old = newCase("Old");
+  delete old.notes;
+  const [migrated] = parseBackup(JSON.stringify({ version: 1, cases: [old] }));
+  assert.ok(migrated.notes["baseline-combined-revenue"].includes("$160–164M"));
+  // A case whose notes were edited keeps exactly those notes.
+  assert.equal(Object.keys(back.notes).length, Object.keys(c.notes).length);
+  const bad = newCase("Bad");
+  bad.notes["baseline-ns-revenue"] = 42;
+  assert.throws(() =>
+    parseBackup(JSON.stringify({ version: 1, cases: [bad] })),
+  );
+});

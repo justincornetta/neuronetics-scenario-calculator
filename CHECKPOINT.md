@@ -2,6 +2,14 @@
 
 ## Status
 
+## Last session — November 18, 2026, baseline notes and +/− expanders
+
+- Added a Notes column to the baseline (auto-growing text box per metric; saved in the case's new `notes` field, validated as id → string ≤2000 chars; included in backups; ignored by Compare). Old backups gain the field on import.
+- Pre-filled notes (`src/seedNotes.js`) for new cases and cases with only blank notes: FY2026 guidance (revenue $160–164M, GM 49–50%, opex $92.5–95.5M with implied Q4 ranges), Q3 2026 call commentary on Greenbrook revenue/margin/SG&A, NeuroStar units, G&A one-offs, Perceptive prepayment, ERC, NOLs. Sources: Notion Research Log (Q3 2026 results) and STIM Model Research (Greenbrook revenue page).
+- Replaced “Show quarters” with Excel-style +/− boxes beside each year.
+- Before re-enabling cloud: the scenario-api validator must accept the `notes` field (in addition to the earlier expanded-model change).
+- `npm run verify` passes (34 tests, including notes backup round-trip and migration). Local browser: notes pre-filled and editable, +/− works, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, operating lines in baseline
 
 - Added read-only Total operating expenses, Income (loss) from operations and Operating margin to the baseline Consolidated group (after Unallocated G&A), computed for every period from segment data plus Unallocated G&A; values match the earnings table (FY2025 opex $103.74m / op −$31.44m). Added Operating margin help text. `npm run verify` passes; local browser checked, console clean. Committed locally; not pushed or deployed pending Justin's approval.

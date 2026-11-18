@@ -219,6 +219,29 @@ function combinedValue(raw, key) {
     opMargin: revenue > 0 ? (op / revenue) * 100 : null,
   }[key];
 }
+function NoteInput({ value, onChange, label }) {
+  const readOnly = useContext(ReadOnlyContext);
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  if (readOnly) return <p className="note-text">{value || "—"}</p>;
+  return (
+    <textarea
+      ref={ref}
+      className="note-input"
+      rows={1}
+      maxLength={2000}
+      placeholder="Add a note…"
+      aria-label={`Notes for ${label}`}
+      value={value || ""}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
 const INPUT_TIPS = new Set([
   "adjustment",
   "interest",
@@ -1016,7 +1039,7 @@ function Baseline({ c, update, results }) {
       ],
     },
   ];
-  const columnCount = 1 + (quarters[2025] ? 5 : 1) + (quarters[2026] ? 5 : 2);
+  const columnCount = 2 + (quarters[2025] ? 5 : 1) + (quarters[2026] ? 5 : 2);
   return (
     <section id="baseline" className="baseline">
       <details open>
@@ -1067,15 +1090,19 @@ function Baseline({ c, update, results }) {
                           setQuarters((p) => ({ ...p, [y]: !p[y] }))
                         }
                         aria-label={`${quarters[y] ? "Hide" : "Show"} ${y} quarters`}
+                        title={`${quarters[y] ? "Collapse" : "Expand"} ${y} quarters`}
                       >
-                        {quarters[y] ? <CaretDown /> : <CaretRight />}
-                        <strong>{y}</strong>
-                        <span>
-                          {quarters[y] ? "Hide quarters" : "Show quarters"}
+                        <span className="outline-box" aria-hidden="true">
+                          {quarters[y] ? "−" : "+"}
                         </span>
+                        <strong>{y}</strong>
                       </button>
                     </th>
                   ))}
+                  <th rowSpan={2} scope="col" className="notes-column">
+                    Notes
+                    <small>Rationale, guidance, benchmarks</small>
+                  </th>
                 </tr>
                 <tr>
                   {quarters[2025] &&
@@ -1121,7 +1148,8 @@ function Baseline({ c, update, results }) {
                         ? undefined
                         : 0;
                     const s = group.scope,
-                      key = g.key;
+                      key = g.key,
+                      noteId = `baseline-${g.path.replace(/\./g, "-")}`;
                     const method = s ? costMethod(c, 2026, s).mode : "costs";
                     const q4 = s ? baselineQuarter(c, s) : null;
                     const unit =
@@ -1409,6 +1437,13 @@ function Baseline({ c, update, results }) {
                               )}
                             </td>
                           ))}
+                          <td className="notes-column">
+                            <NoteInput
+                              label={`${group.name} ${g.label}`}
+                              value={c.notes?.[noteId]}
+                              onChange={(v) => update(`notes.${noteId}`, v)}
+                            />
+                          </td>
                         </tr>
                         {selected && (
                           <tr>
@@ -1434,7 +1469,7 @@ function Baseline({ c, update, results }) {
             </table>
           </div>
           <p className="table-note">
-            Click a year heading to show its quarters; scroll across the table
+            Click + beside a year to show its quarters; scroll across the table
             if needed. Historical figures stay fixed. Share inputs are set in{" "}
             <a href="#shares">Shares & EPS</a>; quarterly share counts are not
             added together.
@@ -2386,7 +2421,8 @@ function allAssumptions(a, b) {
   const out = [];
   function walk(x, y, path) {
     for (const k of Object.keys(x)) {
-      if (["id", "name", "valuation", "setup"].includes(k) && !path) continue;
+      if (["id", "name", "valuation", "setup", "notes"].includes(k) && !path)
+        continue;
       const p = path ? `${path}.${k}` : k;
       if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
       else out.push({ path: p, a: x[k], b: y[k] });

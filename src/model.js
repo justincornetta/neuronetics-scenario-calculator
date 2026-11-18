@@ -1,4 +1,5 @@
 import seed from "./seed.json" with { type: "json" };
+import { seedNotes } from "./seedNotes.js";
 export { seed };
 export const emptySetup = () => ({
   baseline: false,
@@ -60,6 +61,7 @@ export function newCase(name = "Base case") {
     id: crypto.randomUUID(),
     name,
     setup: emptySetup(),
+    notes: clone(seedNotes),
     base: clone(seed.base),
     forecast: clone(seed.forecast),
     valuation: clone(seed.valuation),
@@ -573,7 +575,8 @@ export function differences(a, b) {
   const out = [];
   function walk(x, y, path) {
     for (const k of Object.keys(x)) {
-      if (["id", "name", "valuation", "setup"].includes(k) && !path) continue;
+      if (["id", "name", "valuation", "setup", "notes"].includes(k) && !path)
+        continue;
       const p = path ? `${path}.${k}` : k;
       if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
       else if (x[k] !== y[k]) out.push({ path: p, a: x[k], b: y[k] });
@@ -613,6 +616,21 @@ export function contributions(a, b, y) {
 export function validateCase(c) {
   const tmpl = newCase();
   function check(x, t, path = "") {
+    if (path === ".notes") {
+      // Free-text rationale per metric: { [metricId]: string }.
+      if (!x || typeof x !== "object" || Array.isArray(x))
+        throw Error("Missing .notes");
+      const entries = Object.entries(x);
+      if (entries.length > 300) throw Error("Too many notes");
+      for (const [k, v] of entries)
+        if (
+          !/^[a-z0-9-]{1,80}$/i.test(k) ||
+          typeof v !== "string" ||
+          v.length > 2000
+        )
+          throw Error(`Invalid note ${k}`);
+      return;
+    }
     if (t === null) {
       if (x !== null && !(typeof x === "number" && Number.isFinite(x) && x > 0))
         throw Error("Invalid optional quote");
@@ -724,6 +742,18 @@ export function parseBackup(text) {
     !Array.isArray(c) &&
     !Object.hasOwn(c, "setup")
       ? { ...c, setup: emptySetup() }
+      : c,
+  );
+  // Pre-fill starter notes for cases that have none yet (all blank counts).
+  d.cases = d.cases.map((c) =>
+    c &&
+    typeof c === "object" &&
+    !Array.isArray(c) &&
+    (!Object.hasOwn(c, "notes") ||
+      (c.notes &&
+        typeof c.notes === "object" &&
+        Object.values(c.notes).every((v) => !v)))
+      ? { ...c, notes: clone(seedNotes) }
       : c,
   );
   d.cases = d.cases.map(upgradeCostMethods);

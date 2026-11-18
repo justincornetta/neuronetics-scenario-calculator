@@ -1970,15 +1970,22 @@ select:disabled {
   border-radius: 4px;
   cursor: pointer;
 }
-.year-toggle span {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--ink-soft);
+.year-toggle .outline-box {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 3px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
 }
-.year-toggle:hover span,
-.year-toggle:focus-visible span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.year-toggle:hover .outline-box {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .year-toggle:focus-visible {
   outline: 2px solid var(--accent);
@@ -2156,4 +2163,47 @@ select:disabled {
 .metric-help-pop small {
   font-size: 11px;
   color: var(--muted);
+}
+
+.baseline-table .notes-column {
+  min-width: 200px;
+  width: 220px;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+.note-input {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+.note-input:hover {
+  border-style: solid;
+}
+.note-input:focus {
+  outline: none;
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.note-input::placeholder {
+  color: var(--muted);
+}
+.note-text {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
 }
