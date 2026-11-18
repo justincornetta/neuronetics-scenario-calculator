@@ -2,6 +2,12 @@
 
 ## Status
 
+## Last session — November 18, 2026, EBITDA added
+
+- Model: new consolidated D&A input (seed, quarterly, nine-month, prior and forecast values from Neuronetics cash-flow statements) and EBITDA / EBITDA margin; upgradeDa migration; grid merges new metrics; validation requires D&A ≥ 0. EBITDA added as a Valuation metric. Baseline and Consolidated tables show D&A (editable Q4 / FY2027–28), EBITDA and EBITDA margin with formula text and help.
+- Peers: plain EBITDA = operating income + D&A for BrainsWay (incl. leased-system depreciation) and LifeStance, FY2026E from Q1–Q3 + Q4 run rate, FY2027E at the FY2026E margin; older saved peer data (which held company adjusted EBITDA) is replaced with plain EBITDA. Market table now has a FY2026E/FY2027E switch with EV/revenue, EV/op. income, EV/EBITDA and P/E, plus a definitions popover.
+- 38 tests pass (new EBITDA/migration test). Browser checked baseline, consolidated, valuation metric list and peers. Before re-enabling cloud, the scenario-api validator must also accept `da`. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, Phase 1: peers and valuation toggle
 
 - Added section 7 Peers (BWAY, LFST, STIM consensus, current case) with consensus table, market multiples and click-to-use multiples; seed data in src/peers.json from Yahoo Finance consensus (read Nov 18, 2026) and company filings; editable per browser and included in backup export/import. BWAY 1:1 ADS ratio since Mar 3, 2026 noted.

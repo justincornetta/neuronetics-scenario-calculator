@@ -196,7 +196,9 @@ export function consolidate(raw) {
     cogs = ns.cogs + gb.cogs,
     gp = revenue - cogs;
   const opex = ns.opex + gb.opex + raw.corporate + raw.adjustment,
-    op = gp - opex;
+    op = gp - opex,
+    da = raw.da ?? 0,
+    ebitda = op + da;
   const pretax = op - raw.interest - raw.debtLoss + raw.other;
   const tax =
     raw.taxMode === "rate"
@@ -217,6 +219,9 @@ export function consolidate(raw) {
     opex,
     op,
     opMargin: revenue > 0 ? (op / revenue) * 100 : null,
+    da,
+    ebitda,
+    ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : null,
     pretax,
     tax,
     net,
@@ -256,6 +261,7 @@ export function calculate(c) {
 export const VALUATION_METRICS = {
   revenue: { label: "Revenue", base: "ev", get: (r) => r.revenue },
   ev: { label: "Operating profit", base: "ev", get: (r) => r.op },
+  ebitda: { label: "EBITDA", base: "ev", get: (r) => r.ebitda },
   market: { label: "Net income", base: "market", get: (r) => r.common },
   pe: { label: "EPS", base: "market", get: (r) => r.eps },
 };
@@ -289,7 +295,7 @@ export function valuePick(r, pick, cap, shareBasis) {
     mismatch:
       pick.metric !== "pe" && pick.base !== metric.base
         ? metric.base === "ev"
-          ? "Revenue and operating profit belong to lenders and shareholders, so they usually pair with enterprise value."
+          ? "Revenue, operating profit and EBITDA belong to lenders and shareholders, so they usually pair with enterprise value."
           : "Net income belongs to shareholders only, so it usually pairs with market cap."
         : "",
   };
@@ -425,6 +431,15 @@ export function valueCase(c, settings = c.valuation, year) {
 // Fill fields added to valuation over time without changing saved choices.
 // An untouched pre-offering capital snapshot is replaced with the
 // post-offering estimate; edited figures are kept.
+// Add depreciation & amortization (added Nov 2026) without touching other inputs.
+export function upgradeDa(c) {
+  if (!c || typeof c !== "object" || !c.base || !c.forecast) return c;
+  const out = clone(c);
+  out.base.da ??= seed.base.da;
+  for (const y of [2027, 2028])
+    if (out.forecast[y]) out.forecast[y].da ??= seed.forecast[y].da;
+  return out;
+}
 export function upgradeValuation(c) {
   if (!c || typeof c !== "object" || !c.valuation) return c;
   const v = { ...c.valuation },
@@ -436,7 +451,7 @@ export function upgradeValuation(c) {
     base: v.base,
     multiple: v.multiple,
   };
-  v.grid ??= clone(s.grid);
+  v.grid = { ...clone(s.grid), ...(v.grid || {}) };
   v.sotp ??= clone(s.sotp);
   if (v.quote === null && !v.quoteDate) {
     v.quote = s.quote;
@@ -558,6 +573,24 @@ export const consolidatedRows = [
     "opMargin",
     "Operating margin",
     "Income (loss) from operations as a percentage of total revenues.",
+    "pct",
+  ],
+  [
+    "da",
+    "Depreciation & amortization",
+    "Non-cash cost of equipment and intangibles, spread over their lives.",
+    "money",
+  ],
+  [
+    "ebitda",
+    "EBITDA",
+    "Income (loss) from operations plus depreciation & amortization.",
+    "money",
+  ],
+  [
+    "ebitdaMargin",
+    "EBITDA margin",
+    "EBITDA as a percentage of total revenues.",
     "pct",
   ],
   [
@@ -693,6 +726,11 @@ export function formula(c, results, scope, key, y) {
       "gb.opex": `${money(r.gb.sga)} SG&A + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
       opex: `${money(r.ns.opex)} NeuroStar + ${money(r.gb.opex)} Greenbrook + ${money(r.corporate)} unallocated G&A${r.adjustment ? ` + ${money(r.adjustment)} adjustment` : ""} = ${money(r.opex)}`,
       op: `${money(r.gp)} gross profit − ${money(r.opex)} operating expenses = ${money(r.op)}`,
+      ebitda: `${money(r.op)} income (loss) from operations + ${money(r.da)} depreciation & amortization = ${money(r.ebitda)} EBITDA`,
+      ebitdaMargin:
+        r.revenue > 0
+          ? `${money(r.ebitda)} EBITDA ÷ ${money(r.revenue)} revenues = ${pct(r.ebitdaMargin)} EBITDA margin`
+          : "No EBITDA margin: revenues are zero.",
       opMargin:
         r.revenue > 0
           ? `${money(r.op)} income (loss) from operations ÷ ${money(r.revenue)} revenues = ${pct(r.opMargin)} operating margin`
@@ -834,7 +872,7 @@ export function validateCase(c) {
       r.taxRate > 100
     )
       throw Error("Invalid tax settings.");
-    for (const k of ["interest", "debtLoss"])
+    for (const k of ["interest", "debtLoss", "da"])
       if (r[k] < 0) throw Error("Expenses must be positive.");
     for (const s of ["ns", "gb"])
       for (const [k, v] of Object.entries(r[s])) {
@@ -939,7 +977,10 @@ export function parseBackup(text) {
       ? { ...c, notes: clone(seedNotes) }
       : c,
   );
-  d.cases = d.cases.map(upgradeCostMethods).map(upgradeValuation);
+  d.cases = d.cases
+    .map(upgradeCostMethods)
+    .map(upgradeDa)
+    .map(upgradeValuation);
   d.cases.forEach(validateCase);
   if (new Set(d.cases.map((c) => c.id)).size !== d.cases.length)
     throw Error("Duplicate case IDs.");

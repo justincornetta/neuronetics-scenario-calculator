@@ -545,3 +545,27 @@ test("sum of the parts values each business, subtracts capitalised G&A, then bri
   if (out.price !== null) near(out.price, out.equity / cap.fullyDiluted);
   near(valueCase(c, v, 2027).pick.year, 2027);
 });
+
+test("EBITDA is operating income plus D&A, and older cases gain D&A", () => {
+  const c = newCase(),
+    r = calculate(c);
+  for (const y of [2025, 2026, 2027, 2028])
+    near(r[y].ebitda, r[y].op + r[y].da);
+  near(r[2025].da, 3.465);
+  const v = c.valuation;
+  v.metric = "ebitda";
+  v.base = "ev";
+  v.year = 2028;
+  v.multiple = 10;
+  const out = valueCase(c);
+  near(out.ev, r[2028].ebitda * 10);
+  const old = newCase();
+  delete old.base.da;
+  delete old.forecast[2027].da;
+  delete old.forecast[2028].da;
+  delete old.valuation.grid.ebitda;
+  const [up] = parseBackup(JSON.stringify({ version: 1, cases: [old] }));
+  assert.equal(up.base.da, c.base.da);
+  assert.equal(up.forecast[2027].da, c.forecast[2027].da);
+  assert.ok(up.valuation.grid.ebitda > 0);
+});

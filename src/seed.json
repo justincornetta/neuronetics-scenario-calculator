@@ -22,7 +22,8 @@
     "diluted": 65.951,
     "adjustment": 0.0,
     "taxMode": "dollars",
-    "taxRate": 5
+    "taxRate": 5,
+    "da": 3.465
   },
   "prior": {
     "ns": {
@@ -37,7 +38,8 @@
       "sga": 0.854,
       "rd": 0.013
     },
-    "corporate": 30.322
+    "corporate": 30.322,
+    "da": 2.073
   },
   "base": {
     "ns": {
@@ -62,7 +64,8 @@
     "diluted": 103.479311,
     "adjustment": 0,
     "taxMode": "dollars",
-    "taxRate": 5
+    "taxRate": 5,
+    "da": 2.958
   },
   "forecast": {
     "2027": {
@@ -90,7 +93,8 @@
       "adjustment": 0.0,
       "taxMode": "dollars",
       "taxRate": 5,
-      "corporateGrowth": 1.6449161509603405
+      "corporateGrowth": 1.6449161509603405,
+      "da": 3.0
     },
     "2028": {
       "ns": {
@@ -117,7 +121,8 @@
       "adjustment": 0.0,
       "taxMode": "dollars",
       "taxRate": 5,
-      "corporateGrowth": -7.886435331230279
+      "corporateGrowth": -7.886435331230279,
+      "da": 3.0
     }
   },
   "nineMonths": {
@@ -139,7 +144,8 @@
     "other": 1.2289999999999999,
     "tax": 0,
     "nci": 0.12100000000000001,
-    "adjustment": 0
+    "adjustment": 0,
+    "da": 2.216
   },
   "valuation": {
     "year": 2028,
@@ -183,7 +189,8 @@
       "revenue": 2,
       "ev": 15,
       "market": 20,
-      "pe": 20
+      "pe": 20,
+      "ebitda": 12
     },
     "sotp": {
       "year": 2027,

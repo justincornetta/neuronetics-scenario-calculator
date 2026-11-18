@@ -2620,3 +2620,8 @@ select:disabled {
   color: var(--accent);
   font-weight: 600;
 }
+.peer-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

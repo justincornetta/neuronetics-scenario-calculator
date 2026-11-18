@@ -35,6 +35,10 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 
 Dollar amounts and shares use millions, except EPS and price. Inputs, results and calculation disclosures display rounded values; calculations preserve full precision internally. Editing an input replaces its full stored value with the entered number.
 
+## EBITDA
+
+EBITDA is plain EBITDA: income (loss) from operations plus depreciation & amortization (D&A), with stock-based compensation and one-off items kept as costs. Neuronetics D&A comes from its cash-flow statements (FY2025 $3.465m; Q1–Q3 2026 $2.216m) and is an editable consolidated input; peers in section 7 use the same definition, not company-defined adjusted EBITDA.
+
 ## Sources and financial conventions
 
 - [Reference workbook](https://docs.google.com/spreadsheets/d/1eojnp4tJJRJo9Hvh3snCKWAtFF5Cun1V5YVZAn4gvnM/edit?gid=601): read November 16, 2026. `workbook-reference.json` records the relevant annual source rows. `src/seed.json` contains the annual baseline and derived forecast drivers.

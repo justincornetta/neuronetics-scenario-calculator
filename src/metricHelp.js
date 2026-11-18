@@ -113,6 +113,25 @@ export const metricHelp = {
     what: "Operating income as a % of revenues.",
     points: ["Negative means operating costs exceed gross profit."],
   },
+  da: {
+    what: "The yearly non-cash cost of equipment and intangibles, spread over their useful lives.",
+    points: [
+      "Already inside cost of revenues and operating expenses.",
+      "Added back to operating income to get EBITDA.",
+    ],
+    source: "Source: Neuronetics cash-flow statements (2025 10-K; 2026 10-Qs).",
+  },
+  ebitda: {
+    what: "Income (loss) from operations + depreciation & amortization.",
+    points: [
+      "Plain EBITDA: stock comp and one-offs stay in as costs.",
+      "Not the company’s “adjusted EBITDA”, which also adds back stock comp, restructuring and debt-extinguishment losses.",
+      "Peers use the same definition in section 7.",
+    ],
+  },
+  ebitdaMargin: {
+    what: "EBITDA as a % of revenues.",
+  },
   interest: {
     what: "The cost of borrowing.",
     points: [

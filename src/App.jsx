@@ -304,7 +304,9 @@ function combinedValue(raw, key) {
     cogs = a.cogs + b.cogs,
     gp = revenue - cogs,
     opex = a.opex + b.opex + (raw.corporate ?? 0) + (raw.adjustment ?? 0),
-    op = gp - opex;
+    op = gp - opex,
+    da = raw.da ?? 0,
+    ebitda = op + da;
   return {
     revenue,
     cogs,
@@ -313,6 +315,8 @@ function combinedValue(raw, key) {
     opex,
     op,
     opMargin: revenue > 0 ? (op / revenue) * 100 : null,
+    ebitda,
+    ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : null,
   }[key];
 }
 // A note icon per metric. Click opens a dialog to read or edit the note;
@@ -519,6 +523,7 @@ function priorValue(scope, key) {
   if (scope === "gb") return { nm: true };
   if (scope === "ns") return segment(seed.prior.ns)[key];
   if (key === "corporate") return seed.prior.corporate;
+  if (key === "da") return seed.prior.da;
   if (
     [
       "revenue",
@@ -530,6 +535,8 @@ function priorValue(scope, key) {
       "opex",
       "op",
       "opMargin",
+      "ebitda",
+      "ebitdaMargin",
     ].includes(key)
   )
     return { nm: true };
@@ -1073,7 +1080,8 @@ function Formula({ text, resultLabel }) {
 const ENTRY_KEY = "neuronetics-baseline-entry-modes";
 function yoyChange(cur, prev, key) {
   if (!Number.isFinite(cur) || !Number.isFinite(prev)) return null;
-  if (key === "margin" || key === "opMargin") return { pts: cur - prev };
+  if (["margin", "opMargin", "ebitdaMargin"].includes(key))
+    return { pts: cur - prev };
   if (prev === 0) return cur === 0 ? null : { nm: true };
   if ((prev < 0 && cur > 0) || (prev > 0 && cur < 0)) return { nm: true };
   return { pct: ((cur - prev) / Math.abs(prev)) * 100 };
@@ -1302,6 +1310,16 @@ function Baseline({ c, update, results }) {
           combined: true,
           label,
         })),
+        { path: "da", label: "Depreciation & amortization" },
+        ...[
+          ["ebitda", "EBITDA"],
+          ["ebitdaMargin", "EBITDA margin"],
+        ].map(([k, label]) => ({
+          path: `combined.${k}`,
+          key: k,
+          combined: true,
+          label,
+        })),
         ...["interest", "debtLoss", "other", "tax", "nci"].map((k) => ({
           path: k,
           label: consolidatedRows.find((r) => r[0] === k)[1],
@@ -1413,8 +1431,13 @@ function Baseline({ c, update, results }) {
                       noteId = `baseline-${g.path.replace(/\./g, "-")}`;
                     const method = s ? costMethod(c, 2026, s).mode : "costs";
                     const q4 = s ? baselineQuarter(c, s) : null;
-                    const unit =
-                      key === "margin" || key === "opMargin" ? "pct" : "money";
+                    const unit = [
+                      "margin",
+                      "opMargin",
+                      "ebitdaMargin",
+                    ].includes(key)
+                      ? "pct"
+                      : "money";
                     const derived =
                       g.combined ||
                       ["gp", "margin", "cogs", "profit"].includes(key);
@@ -1465,6 +1488,7 @@ function Baseline({ c, update, results }) {
                                 adjustment:
                                   results[2026].adjustment -
                                   seed.nineMonths.adjustment,
+                                da: results[2026].da - seed.nineMonths.da,
                               }
                             : null,
                       },
@@ -1511,8 +1535,8 @@ function Baseline({ c, update, results }) {
                       if (s === "gb" || g.combined) return { nm: true };
                       const prior = s
                         ? segment(seed.prior[s])[key]
-                        : g.path === "corporate"
-                          ? seed.prior.corporate
+                        : g.path === "corporate" || g.path === "da"
+                          ? seed.prior[g.path]
                           : undefined;
                       return yoyChange(valueFor(p), prior, key);
                     };
@@ -1536,6 +1560,12 @@ function Baseline({ c, update, results }) {
                           return `${money(a.sga)} NeuroStar SG&A + ${money(a.rd)} NeuroStar R&D + ${money(b.sga)} Greenbrook SG&A + ${money(b.rd)} Greenbrook R&D + ${money(p.raw.corporate)} unallocated G&A${p.raw.adjustment ? ` + ${money(p.raw.adjustment)} adjustment` : ""} = ${money(total)} total operating expenses.`;
                         if (key === "op")
                           return `${money(combinedValue(p.raw, "gp"))} gross profit − ${money(combinedValue(p.raw, "opex"))} total operating expenses = ${money(total)} income (loss) from operations.`;
+                        if (key === "ebitda")
+                          return `${money(combinedValue(p.raw, "op"))} income (loss) from operations + ${money(p.raw.da ?? 0)} depreciation & amortization = ${money(total)} EBITDA.`;
+                        if (key === "ebitdaMargin")
+                          return total == null
+                            ? "EBITDA margin is not meaningful when revenues are zero."
+                            : `${money(combinedValue(p.raw, "ebitda"))} EBITDA ÷ ${money(combinedValue(p.raw, "revenue"))} revenues = ${format(total, "pct")} EBITDA margin.`;
                         if (key === "opMargin")
                           return total == null
                             ? "Operating margin is not meaningful when revenues are zero."
@@ -1570,7 +1600,7 @@ function Baseline({ c, update, results }) {
                       <React.Fragment key={g.path}>
                         <tr
                           className={
-                            key === "gp" || key === "opex"
+                            key === "gp" || key === "opex" || key === "ebitda"
                               ? "baseline-subtotal"
                               : key === "profit" || key === "op"
                                 ? "baseline-subtotal baseline-profit"
@@ -1835,9 +1865,15 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
     }
     const root = y === 2026 ? "base" : `forecast.${y}`;
     if (
-      ["interest", "debtLoss", "other", "tax", "nci", "adjustment"].includes(
-        key,
-      )
+      [
+        "da",
+        "interest",
+        "debtLoss",
+        "other",
+        "tax",
+        "nci",
+        "adjustment",
+      ].includes(key)
     ) {
       if (key === "tax" && getAt(c, `${root}.taxMode`) === "rate")
         return {
@@ -1986,6 +2022,9 @@ function Seg({ value, options, onChange, label }) {
   );
 }
 const METRIC_OPTIONS = Object.entries(VALUATION_METRICS);
+// Lower-case a metric name for running text, keeping acronyms (EBITDA, EPS).
+const metricWord = (label) =>
+  /^[A-Z]+$/.test(label) ? label : label.toLowerCase();
 const signedPct = (n) => `${n > 0.05 ? "+" : ""}${format(n, "pct")}`;
 const baseLabel = (pick) =>
   pick.metric === "pe" ? "Price" : pick.base === "ev" ? "EV" : "Market cap";
@@ -2595,7 +2634,7 @@ function Valuation({ c, update, results }) {
                   <th scope="row">
                     {k === "pe"
                       ? "P/E on EPS"
-                      : `${metric.base === "ev" ? "EV" : "Market cap"} / ${metric.label.toLowerCase()}`}
+                      : `${metric.base === "ev" ? "EV" : "Market cap"} / ${metricWord(metric.label)}`}
                   </th>
                   <td>
                     <NumberInput
@@ -2645,8 +2684,14 @@ function readPeers() {
       // Fill operating income added after the first seed, keeping edits.
       const fill = (years, seedYears) => {
         for (const y of Object.keys(seedYears || {}))
-          if (years?.[y] && !Object.hasOwn(years[y], "opIncome"))
-            years[y].opIncome = seedYears[y].opIncome ?? null;
+          if (years?.[y]) {
+            if (!Object.hasOwn(years[y], "opIncome"))
+              years[y].opIncome = seedYears[y].opIncome ?? null;
+            if (!Object.hasOwn(years[y], "da")) {
+              years[y].da = seedYears[y].da ?? null;
+              years[y].ebitda = seedYears[y].ebitda ?? null;
+            }
+          }
       };
       for (const co of saved.companies)
         fill(co.years, peerSeed.companies.find((x) => x.id === co.id)?.years);
@@ -2681,6 +2726,7 @@ function Peers({ c, results }) {
   const readOnly = useContext(ReadOnlyContext);
   const [data, setData] = useState(readPeers);
   const [editing, setEditing] = useState(false);
+  const [mktYear, setMktYear] = useState(2027);
   useEffect(() => {
     const reload = () => setData(readPeers());
     window.addEventListener("peers-updated", reload);
@@ -2711,6 +2757,7 @@ function Peers({ c, results }) {
       {
         revenue: results[y].revenue,
         opIncome: results[y].op,
+        ebitda: results[y].ebitda,
         eps: results[y].eps,
       },
     ]),
@@ -2800,6 +2847,7 @@ function Peers({ c, results }) {
           {
             revenue: results[y][s].revenue,
             opIncome: allocatedOp(y, s),
+            ebitda: null,
             eps: null,
           },
         ]),
@@ -2895,7 +2943,9 @@ function Peers({ c, results }) {
       ["=", "Enterprise value", format(g.market.ev)],
     ];
     const figureSource =
-      kind === "op" && g.kind === "analyst" && g.key !== "stim"
+      (kind === "op" || kind === "ebitda") &&
+      g.kind === "analyst" &&
+      g.key !== "stim"
         ? "an estimate from reported results (Q1–Q3 2026 + Q4 at the Q3 run rate; FY2027E at the FY2026E margin), not consensus"
         : g.estimateSource;
     const sources = `Sources: ${g.key === "stim" || g.key === "case" ? "price, cash, debt and shares from Today’s Valuation (section 6)" : `cash, debt and shares as of ${day(cap.capitalDate)}`}; ${label} figure from ${figureSource}.`;
@@ -2913,8 +2963,18 @@ function Peers({ c, results }) {
         ],
         source: `Source: ${label} EPS from ${g.estimateSource}${g.key === "lfst" ? " (may be adjusted)" : ""}.`,
       };
-    const metric = kind === "op" ? "operating income" : "revenue",
-      amount = kind === "op" ? yr.opIncome : yr.revenue;
+    const metric =
+        kind === "op"
+          ? "operating income"
+          : kind === "ebitda"
+            ? "EBITDA"
+            : "revenue",
+      amount =
+        kind === "op"
+          ? yr.opIncome
+          : kind === "ebitda"
+            ? yr.ebitda
+            : yr.revenue;
     return {
       what: `Enterprise value ÷ ${label} ${metric}.`,
       calc: [
@@ -2922,6 +2982,14 @@ function Peers({ c, results }) {
         ["÷", `${label} ${metric}`, format(amount)],
         ["=", `EV / ${metric}`, `${(g.market.ev / amount).toFixed(1)}×`],
       ],
+      ...(kind === "ebitda"
+        ? {
+            points: [
+              `EBITDA = operating income ${format(yr.opIncome)} + D&A ${format(yr.da ?? yr.ebitda - yr.opIncome)}.`,
+              "Plain EBITDA, same definition for every company.",
+            ],
+          }
+        : {}),
       source: sources,
     };
   };
@@ -2932,7 +3000,7 @@ function Peers({ c, results }) {
       ) : (
         <MathValue
           text={`${value.toFixed(1)}×`}
-          label={`${g.title} · ${kind === "pe" ? "P/E" : kind === "op" ? "EV / operating income" : "EV / revenue"} ${peerYearLabel(year)}`}
+          label={`${g.title} · ${kind === "pe" ? "P/E" : kind === "op" ? "EV / operating income" : kind === "ebitda" ? "EV / EBITDA" : "EV / revenue"} ${peerYearLabel(year)}`}
           help={multipleHelp(g, kind, year)}
         />
       )}
@@ -2943,6 +3011,7 @@ function Peers({ c, results }) {
   const lines = [
     ["revenue", "Revenue", "money"],
     ["opIncome", "Operating income", "money"],
+    ["ebitda", "EBITDA", "money"],
     ["eps", "EPS", "eps"],
   ];
   const cell = (g, y, k, unit) => {
@@ -3005,8 +3074,33 @@ function Peers({ c, results }) {
         )}
       </div>
       <div className="results-heading">
-        <h3>How the market values them today</h3>
-        <span>Hover a multiple to see the math</span>
+        <h3 className="peer-heading">
+          How the market values them today
+          <HelpTip
+            label="How EBITDA is defined here"
+            help={{
+              what: "Every EBITDA in this section is plain EBITDA: GAAP operating income + D&A, worked out the same way for each company.",
+              points: [
+                "Company “adjusted EBITDA” figures are not used: each adds back different items.",
+                "BrainsWay adds back stock comp ($1.8m in Q1–Q3 2026). It reports under IFRS, so some lease cost is depreciation, lifting EBITDA slightly vs US GAAP.",
+                "LifeStance adds back stock comp ($53.1m in Q1–Q3 2026), contingent-consideration losses and cloud-software amortization.",
+                "Neuronetics adds back stock comp, restructuring and debt-extinguishment losses.",
+                "NeuroStar and Greenbrook show no EBITDA: D&A isn’t reported by segment.",
+              ],
+            }}
+          />
+        </h3>
+        <span className="peer-year-switch">
+          <Seg
+            label="Forecast year for multiples"
+            value={mktYear}
+            onChange={setMktYear}
+            options={[
+              [2026, "FY2026E"],
+              [2027, "FY2027E"],
+            ]}
+          />
+        </span>
       </div>
       <div className="table-scroll">
         <table className="model-table peers-multiples">
@@ -3019,36 +3113,25 @@ function Peers({ c, results }) {
               <th scope="col">Price</th>
               <th scope="col">Market cap</th>
               <th scope="col">EV</th>
-              <th scope="col">
-                EV / revenue<small>FY2026E</small>
-              </th>
-              <th scope="col">
-                EV / revenue<small>FY2027E</small>
-              </th>
-              <th scope="col">
-                EV / op. income<small>FY2026E</small>
-              </th>
-              <th scope="col">
-                EV / op. income<small>FY2027E</small>
-              </th>
-              <th scope="col">
-                P/E<small>FY2026E</small>
-              </th>
-              <th scope="col">
-                P/E<small>FY2027E</small>
-              </th>
+              {["EV / revenue", "EV / op. income", "EV / EBITDA", "P/E"].map(
+                (h) => (
+                  <th scope="col" key={h}>
+                    {h}
+                    <small>{peerYearLabel(mktYear)}</small>
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           {peerCategories.map(([cat, members]) => (
             <tbody key={cat}>
               <tr className="peer-category">
-                <th scope="rowgroup" colSpan={11}>
+                <th scope="rowgroup" colSpan={9}>
                   {cat}
                 </th>
               </tr>
               {members.map((g) => {
-                const y6 = g.years[2026] || {},
-                  y7 = g.years[2027] || {};
+                const yr = g.years[mktYear] || {};
                 const pe = (eps) =>
                   g.price > 0 && eps > 0 ? g.price / eps : null;
                 return (
@@ -3067,38 +3150,26 @@ function Peers({ c, results }) {
                     <MultipleCell
                       g={g}
                       kind="revenue"
-                      year={2026}
-                      value={ratio(g.market.ev, y6.revenue)}
-                    />
-                    <MultipleCell
-                      g={g}
-                      kind="revenue"
-                      year={2027}
-                      value={ratio(g.market.ev, y7.revenue)}
+                      year={mktYear}
+                      value={ratio(g.market.ev, yr.revenue)}
                     />
                     <MultipleCell
                       g={g}
                       kind="op"
-                      year={2026}
-                      value={ratio(g.market.ev, y6.opIncome)}
+                      year={mktYear}
+                      value={ratio(g.market.ev, yr.opIncome)}
                     />
                     <MultipleCell
                       g={g}
-                      kind="op"
-                      year={2027}
-                      value={ratio(g.market.ev, y7.opIncome)}
-                    />
-                    <MultipleCell
-                      g={g}
-                      kind="pe"
-                      year={2026}
-                      value={pe(y6.eps)}
+                      kind="ebitda"
+                      year={mktYear}
+                      value={ratio(g.market.ev, yr.ebitda)}
                     />
                     <MultipleCell
                       g={g}
                       kind="pe"
-                      year={2027}
-                      value={pe(y7.eps)}
+                      year={mktYear}
+                      value={pe(yr.eps)}
                     />
                   </tr>
                 );
@@ -3205,7 +3276,7 @@ function Peers({ c, results }) {
                 <tr key={k}>
                   <th scope="row">
                     {label}
-                    {k === "opIncome" &&
+                    {(k === "opIncome" || k === "ebitda") &&
                       g.kind === "analyst" &&
                       g.key !== "stim" && (
                         <small>Estimated from reported results</small>
@@ -3246,7 +3317,7 @@ function valuationFormula(c, v, year) {
   const p = calc.pick,
     metric = VALUATION_METRICS[p.metric],
     mm = (n) => format(n, "money"),
-    head = `${p.metric === "pe" ? format(calc.amount, "eps") : mm(calc.amount)} ${metric.label.toLowerCase()} × ${p.multiple}`;
+    head = `${p.metric === "pe" ? format(calc.amount, "eps") : mm(calc.amount)} ${metricWord(metric.label)} × ${p.multiple}`;
   const body =
     p.metric === "pe"
       ? `${head} = ${format(calc.price, "price")} per share.`
@@ -3906,7 +3977,7 @@ export function App({
                 : "Select 2026–2028 to value"
               : c.valuation.mode === "sotp"
                 ? "Sum of the parts"
-                : `${valuation.pick.multiple}× ${VALUATION_METRICS[valuation.pick.metric].label.toLowerCase()}${c.valuation.mode === "future" ? " · discounted" : ""}`}
+                : `${valuation.pick.multiple}× ${metricWord(VALUATION_METRICS[valuation.pick.metric].label)}${c.valuation.mode === "future" ? " · discounted" : ""}`}
           </small>
         </a>
       </div>
