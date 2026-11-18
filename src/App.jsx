@@ -214,12 +214,11 @@ function HelpBody({ help }) {
     </>
   );
 }
-// A number that explains itself: hover or focus shows the math and source;
-// click opens the same explanation in a dialog, with an optional action.
-function MathValue({ text, label, help, action }) {
+// A number that explains itself: hover or keyboard focus shows the math and
+// sources. No click action.
+function MathValue({ text, label, help }) {
   const [pos, setPos] = useState(null);
-  const [open, setOpen] = useState(false);
-  const btn = useRef(null);
+  const ref = useRef(null);
   useEffect(() => {
     if (!pos) return;
     const close = () => setPos(null);
@@ -227,7 +226,7 @@ function MathValue({ text, label, help, action }) {
     return () => window.removeEventListener("scroll", close, true);
   }, [pos]);
   const show = () => {
-    const r = btn.current.getBoundingClientRect();
+    const r = ref.current.getBoundingClientRect();
     const width = Math.min(300, window.innerWidth - 32);
     const left = Math.max(
       16,
@@ -240,30 +239,22 @@ function MathValue({ text, label, help, action }) {
         : { left, width, bottom: window.innerHeight - r.top + 6 },
     );
   };
-  const close = () => {
-    setOpen(false);
-    btn.current?.focus();
-  };
   return (
     <>
-      <button
-        ref={btn}
-        type="button"
+      <span
+        ref={ref}
+        tabIndex={0}
         className="math-value"
-        aria-label={`${label}: ${text}. Show the calculation`}
+        aria-label={`${label}: ${text}`}
         onMouseEnter={show}
         onMouseLeave={() => setPos(null)}
         onFocus={show}
         onBlur={() => setPos(null)}
-        onClick={() => {
-          setPos(null);
-          setOpen(true);
-        }}
+        onKeyDown={(e) => e.key === "Escape" && setPos(null)}
       >
         {text}
-      </button>
+      </span>
       {pos &&
-        !open &&
         createPortal(
           <span
             role="tooltip"
@@ -272,46 +263,7 @@ function MathValue({ text, label, help, action }) {
           >
             <strong>{label}</strong>
             <HelpBody help={help} />
-            <small>Click for details{action ? " or to use it" : ""}.</small>
           </span>,
-          document.body,
-        )}
-      {open &&
-        createPortal(
-          <div className="modal-backdrop" onClick={close}>
-            <div
-              className="modal note-modal math-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="math-title"
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.key === "Escape" && close()}
-            >
-              <span className="note-modal-kicker">How it’s calculated</span>
-              <h2 id="math-title">{label}</h2>
-              <div className="math-modal-body">
-                <HelpBody help={help} />
-              </div>
-              <div>
-                <button type="button" autoFocus={!action} onClick={close}>
-                  Close
-                </button>
-                {action && (
-                  <button
-                    type="button"
-                    className="primary"
-                    autoFocus
-                    onClick={() => {
-                      action.run();
-                      setOpen(false);
-                    }}
-                  >
-                    {action.label}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>,
           document.body,
         )}
     </>
@@ -2715,7 +2667,7 @@ function peerMarket(p) {
   };
 }
 const ratio = (a, b) => (a > 0 && b > 0 ? a / b : null);
-function Peers({ c, results, update }) {
+function Peers({ c, results }) {
   const readOnly = useContext(ReadOnlyContext);
   const [data, setData] = useState(readPeers);
   const [editing, setEditing] = useState(false);
@@ -2743,16 +2695,6 @@ function Peers({ c, results, update }) {
       priceDate: v.quoteDate,
       capitalDate: v.current.date,
     };
-  const useMultiple = (metric, base, year, multiple) => {
-    update("valuation.mode", "today");
-    update("valuation.year", year);
-    update("valuation.metric", metric);
-    update("valuation.base", base);
-    update("valuation.multiple", Math.round(multiple * 10) / 10);
-    document
-      .getElementById("valuation")
-      ?.scrollIntoView({ behavior: "smooth" });
-  };
   const caseYears = Object.fromEntries(
     PEER_YEARS.map((y) => [
       y,
@@ -2777,11 +2719,12 @@ function Peers({ c, results, update }) {
         capitalDate: p.capitalDate,
       },
       estimateSource: "Yahoo Finance consensus, read Nov 18, 2026",
+      kind: "analyst",
       editable: true,
     })),
     {
       key: "stim",
-      title: "Neuronetics (STIM) · consensus",
+      title: "Neuronetics (STIM)",
       sub: "Analyst consensus; price and capital from Today’s Valuation",
       years: data.neuronetics.years,
       path: "neuronetics.years",
@@ -2793,12 +2736,13 @@ function Peers({ c, results, update }) {
       price: v.quote,
       cap: stimCap,
       estimateSource: "Yahoo Finance consensus, read Nov 18, 2026",
+      kind: "analyst",
       editable: true,
     },
     {
       key: "case",
-      title: `Neuronetics · ${c.name}`,
-      sub: "This scenario’s forecast",
+      title: "Neuronetics total",
+      sub: `${c.name} forecast`,
       years: caseYears,
       market: {
         marketCap: stim.marketCap,
@@ -2808,14 +2752,71 @@ function Peers({ c, results, update }) {
       price: v.quote,
       cap: stimCap,
       estimateSource: `this scenario (${c.name})`,
+      kind: "model",
       editable: false,
     },
   ];
+  // Each peer is paired with the Neuronetics business it maps to:
+  // BrainsWay → NeuroStar, LifeStance → Greenbrook. Segment rows are the
+  // user's model; their "EV" is the Sum of the parts value from section 6.
+  const sotpCalc = valueSotp(
+    results[v.sotp.year],
+    v.sotp,
+    v.current,
+    v.shareBasis,
+  );
+  const segmentGroup = (s) => {
+    const part = sotpCalc.parts.find((x) => x.s === s);
+    return {
+      key: `seg-${s}`,
+      segment: s,
+      title: segNames[s],
+      sub: `${c.name} segment forecast`,
+      years: Object.fromEntries(
+        PEER_YEARS.map((y) => [
+          y,
+          { revenue: results[y][s].revenue, ebitda: null, eps: null },
+        ]),
+      ),
+      market: { marketCap: null, ev: part.value },
+      part,
+      price: null,
+      kind: "model",
+      editable: false,
+    };
+  };
+  const byKey = Object.fromEntries(groups.map((g) => [g.key, g]));
+  const orderedGroups = [
+    byKey.bway,
+    segmentGroup("ns"),
+    byKey.lfst,
+    segmentGroup("gb"),
+    byKey.stim,
+    byKey.case,
+  ].filter(Boolean);
   // Plain-language math behind each multiple in the market table.
   const multipleHelp = (g, kind, y) => {
     const yr = g.years[y] || {},
       label = peerYearLabel(y),
-      cap = g.cap;
+      cap = g.cap || {};
+    if (g.segment) {
+      return {
+        what: `Your Sum of the parts value for ${g.title} ÷ its ${label} revenue.`,
+        calc: [
+          [
+            "",
+            `${SOTP_METRICS[v.sotp[g.segment].metric].label} · ${yearLabel(v.sotp.year)}`,
+            format(g.part.amount),
+          ],
+          ["×", "Your multiple", `${v.sotp[g.segment].multiple}×`],
+          ["=", "Value (EV)", format(g.part.value)],
+          ["÷", `${label} revenue`, format(yr.revenue)],
+          ["=", "EV / revenue", `${(g.part.value / yr.revenue).toFixed(1)}×`],
+        ],
+        source:
+          "Your model: Sum of the parts (section 6) and this scenario’s segment revenue.",
+      };
+    }
     const day = (d) =>
       d && Number.isFinite(Date.parse(d))
         ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", {
@@ -2864,7 +2865,7 @@ function Peers({ c, results, update }) {
       source: sources,
     };
   };
-  const MultipleCell = ({ g, kind, year, value, use }) => (
+  const MultipleCell = ({ g, kind, year, value }) => (
     <td>
       {value === null ? (
         "—"
@@ -2873,41 +2874,17 @@ function Peers({ c, results, update }) {
           text={`${value.toFixed(1)}×`}
           label={`${g.title} · ${kind === "pe" ? "P/E" : kind === "ebitda" ? "EV / EBITDA" : "EV / revenue"} ${peerYearLabel(year)}`}
           help={multipleHelp(g, kind, year)}
-          action={
-            use && !readOnly
-              ? {
-                  label: `Use ${value.toFixed(1)}× in Valuation`,
-                  run: use,
-                }
-              : null
-          }
         />
       )}
     </td>
   );
-  // Consensus table pairs each peer with the Neuronetics business it maps
-  // to: BrainsWay → NeuroStar, LifeStance → Greenbrook.
-  const segmentGroup = (s) => ({
-    key: `seg-${s}`,
-    title: `${segNames[s]} · ${c.name}`,
-    sub: "This scenario’s segment forecast",
-    years: Object.fromEntries(
-      PEER_YEARS.map((y) => [
-        y,
-        { revenue: results[y][s].revenue, ebitda: null, eps: null },
-      ]),
-    ),
-    editable: false,
-  });
-  const byKey = Object.fromEntries(groups.map((g) => [g.key, g]));
-  const consensusGroups = [
-    byKey.bway,
-    segmentGroup("ns"),
-    byKey.lfst,
-    segmentGroup("gb"),
-    byKey.stim,
-    byKey.case,
-  ].filter(Boolean);
+  const Badge = ({ kind }) => (
+    <span className={`source-badge ${kind}`}>
+      {kind === "model" ? "Your model" : "Analyst consensus"}
+    </span>
+  );
+
+  const consensusGroups = orderedGroups;
   const lines = [
     ["revenue", "Revenue", "money"],
     ["ebitda", "Adj. EBITDA", "money"],
@@ -2974,7 +2951,7 @@ function Peers({ c, results, update }) {
       </div>
       <div className="results-heading">
         <h3>How the market values them today</h3>
-        <span>Hover a multiple to see the math · click for details</span>
+        <span>Hover a multiple to see the math</span>
       </div>
       <div className="table-scroll">
         <table className="model-table peers-multiples">
@@ -3002,44 +2979,37 @@ function Peers({ c, results, update }) {
             </tr>
           </thead>
           <tbody>
-            {groups.map((g) => {
+            {orderedGroups.map((g) => {
               const y6 = g.years[2026] || {},
                 y7 = g.years[2027] || {};
               const pe = (eps) =>
                 g.price > 0 && eps > 0 ? g.price / eps : null;
               return (
-                <tr key={g.key}>
-                  <th scope="row">{g.title}</th>
+                <tr key={g.key} className={`source-${g.kind}`}>
+                  <th scope="row">
+                    <span className="peer-row-title">
+                      {g.title}
+                      <Badge kind={g.kind} />
+                    </span>
+                  </th>
                   <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
-                  <td>{format(g.market.marketCap)}</td>
+                  <td>
+                    {g.market.marketCap === null
+                      ? "—"
+                      : format(g.market.marketCap)}
+                  </td>
                   <td>{format(g.market.ev)}</td>
                   <MultipleCell
                     g={g}
                     kind="revenue"
                     year={2026}
                     value={ratio(g.market.ev, y6.revenue)}
-                    use={() =>
-                      useMultiple(
-                        "revenue",
-                        "ev",
-                        2026,
-                        ratio(g.market.ev, y6.revenue),
-                      )
-                    }
                   />
                   <MultipleCell
                     g={g}
                     kind="revenue"
                     year={2027}
                     value={ratio(g.market.ev, y7.revenue)}
-                    use={() =>
-                      useMultiple(
-                        "revenue",
-                        "ev",
-                        2027,
-                        ratio(g.market.ev, y7.revenue),
-                      )
-                    }
                   />
                   <MultipleCell
                     g={g}
@@ -3052,14 +3022,12 @@ function Peers({ c, results, update }) {
                     kind="pe"
                     year={2026}
                     value={pe(y6.eps)}
-                    use={() => useMultiple("pe", "market", 2026, pe(y6.eps))}
                   />
                   <MultipleCell
                     g={g}
                     kind="pe"
                     year={2027}
                     value={pe(y7.eps)}
-                    use={() => useMultiple("pe", "market", 2027, pe(y7.eps))}
                   />
                 </tr>
               );
@@ -3067,11 +3035,6 @@ function Peers({ c, results, update }) {
           </tbody>
         </table>
       </div>
-      <p className="table-note">
-        EV = market cap + debt − cash (leases excluded). P/E uses consensus EPS,
-        which may be adjusted; loss years show —. Neuronetics rows use the
-        price, cash, debt and shares from Today’s Valuation in section 6.
-      </p>
       {editing && !readOnly && (
         <div className="table-scroll">
           <table className="model-table peers-capital">
@@ -3156,10 +3119,11 @@ function Peers({ c, results, update }) {
             </tr>
           </thead>
           {consensusGroups.map((g) => (
-            <tbody key={g.key}>
-              <tr className="peer-group">
+            <tbody key={g.key} className={`source-${g.kind}`}>
+              <tr className={`peer-group source-${g.kind}`}>
                 <th scope="rowgroup" colSpan={5}>
                   <strong>{g.title}</strong>
+                  <Badge kind={g.kind} />
                   <small>{g.sub}</small>
                 </th>
               </tr>
@@ -3971,7 +3935,7 @@ export function App({
           <Consolidated {...commonProps} />
           <Shares {...commonProps} />
           <Valuation c={c} results={results} update={update} />
-          <Peers c={c} results={results} update={update} />
+          <Peers c={c} results={results} />
           <footer>
             Neuronetics scenario workspace{" "}
             <span>Built for thoughtful assumptions.</span>

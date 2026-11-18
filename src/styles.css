@@ -2569,3 +2569,37 @@ select:disabled {
 .math-modal-body .metric-help-calc {
   font-size: 13px;
 }
+
+/* Analyst consensus vs the user's own model. */
+.source-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.source-badge.analyst {
+  background: #e6e2da;
+  color: #514a40;
+}
+.source-badge.model {
+  background: var(--accent);
+  color: var(--surface);
+}
+.peer-row-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.peers-multiples tr.source-model > *,
+.peers-table tbody.source-model tr:not(.peer-group) > * {
+  background: #f3e8d24d;
+}
+.peers-table .peer-group.source-model th {
+  background: #efdfc4;
+}
