@@ -1,6 +1,6 @@
 # Invite-only cloud setup
 
-## Email + password sign-in — LIVE November 18, 2026 (custom SMTP pending)
+## Email + password sign-in — LIVE November 18, 2026 (reset emails via Resend)
 
 **Rollout status (Nov 18, 2026, ~22:50 UTC)**
 - Backup: owner workspace unchanged since `qa-artifacts/pre-phase2-cloud-backup-2026-11-18.json` (revision 1, document md5 `7770e06bdcc483e85def0b2e992c60db`, re-checked after rollout).
@@ -16,7 +16,10 @@ Replaces username sign-in and recovery codes (see AGENTS.md, Nov 18 email sign-i
 
 - Resend (Nov 18, ~23:10 UTC): domain `mail.justincornetta.com` added (us-east-1, open/click tracking off) and **verified**; its DKIM TXT, SPF TXT, MX (priority 10) and return-path CNAME were added in Vercel DNS for justincornetta.com, with comments. A misspelled `mail.justinccornetta.com` created by mistake was deleted at Justin's request.
 
-**Rollout steps (1 and 3–9 done Nov 18; step 2 — API key + Supabase SMTP — remains, Justin's)**
+- Custom SMTP (Nov 18, ~23:15 UTC): Justin pasted the Resend API key into Supabase → Authentication → Emails → SMTP Settings (other fields pre-filled by Claude: sender `no-reply@mail.justincornetta.com`, name `Neuronetics Scenarios`, `smtp.resend.com:465`, user `resend`). Confirmed after reload. Test: throwaway account `delivered@resend.dev` (Resend's test inbox) → reset request 200 → Resend shows "Reset your password" from Neuronetics Scenarios <no-reply@mail.justincornetta.com>, **delivered**; the link 303-redirects to the production site with `type=recovery`. Throwaway deleted. Supabase's auth email limit is now 30/hour (adjustable under Rate Limits).
+- `scripts/set-supabase-smtp.sh` can redo the SMTP setting from a terminal (hidden prompts for a Supabase personal access token `sbp_…` and the Resend key) if the key is ever rotated.
+
+**Rollout steps (all done Nov 18)**
 1. Resend (free plan): create an account, add domain `mail.justincornetta.com`, and add the DNS records Resend lists to justincornetta.com in Vercel → Domains (Claude can add them if Justin pastes the records and approves). Wait for "Verified".
 2. Resend → API keys → create a key with "Sending access". In Supabase → Authentication → Emails → SMTP Settings: enable custom SMTP, host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `no-reply@mail.justincornetta.com`, sender name `Neuronetics Scenarios`. (Justin pastes the key; never in chat or files.)
 3. Fresh private export of the owner workspace to `qa-artifacts/`.

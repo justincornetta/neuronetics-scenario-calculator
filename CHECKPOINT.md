@@ -5,10 +5,10 @@
 Current state (November 18, 2026):
 - **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
 - **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
-- **Pending:** Justin sets up Resend on `mail.justincornetta.com` and pastes its API key into Supabase SMTP (steps in CLOUD-SETUP.md). Until then reset emails reach only Supabase team addresses (Justin).
+- **Reset emails** go through Resend from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>` (domain verified; DNS on Vercel). Delivery to an outside address confirmed Nov 18.
 - **Next:** Phase 3 community publishing (community table, Publish, read-only view).
 
-## Last session — November 18, 2026, switch to email + password sign-in (LIVE; Resend SMTP pending — see CLOUD-SETUP.md)
+## Last session — November 18, 2026, switch to email + password sign-in (LIVE, including Resend reset emails — see CLOUD-SETUP.md)
 
 - Starting state: username sign-in was live (VITE_ENABLE_CLOUD=true since Nov 18). Justin had claimed his owner account as `justin_cornetta` with a hidden username email; the rollout restored his Gmail as the sign-in email.
 - Justin found the recovery-code step too much for members and chose email + password, with reset emails sent through Resend from his own domain (justincornetta.com, on Vercel DNS), usernames kept as display names, and invite links still required to join.
