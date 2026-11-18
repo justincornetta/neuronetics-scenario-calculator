@@ -613,55 +613,13 @@ function useStickyTableHeaders() {
     };
   }, []);
 }
-// Horizontal scrolling for wide tables, with a scrollbar that stays visible
-// at the bottom of the screen while the table is on screen.
 function TableScroll({ className = "", children, ...rest }) {
-  const box = useRef(null),
-    bar = useRef(null);
-  const [width, setWidth] = useState(0);
-  const [over, setOver] = useState(false);
-  useEffect(() => {
-    const b = box.current;
-    if (!b) return;
-    const measure = () => {
-      setOver(b.scrollWidth > b.clientWidth + 1);
-      setWidth(b.scrollWidth);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(b);
-    if (b.firstElementChild) ro.observe(b.firstElementChild);
-    return () => ro.disconnect();
-  }, []);
-  const sync = (from, to) => {
-    if (
-      from.current &&
-      to.current &&
-      to.current.scrollLeft !== from.current.scrollLeft
-    )
-      to.current.scrollLeft = from.current.scrollLeft;
-  };
+  // Wide tables become their own scroll area (capped to the screen height),
+  // so their header stays frozen while scrolling in either direction.
   return (
-    <>
-      <div
-        ref={box}
-        className={`table-scroll ${className}`.trim()}
-        onScroll={() => sync(box, bar)}
-        {...rest}
-      >
-        {children}
-      </div>
-      {over && (
-        <div
-          ref={bar}
-          className="table-hscroll"
-          aria-hidden="true"
-          onScroll={() => sync(bar, box)}
-        >
-          <div style={{ width }} />
-        </div>
-      )}
-    </>
+    <div className={`table-scroll ${className}`.trim()} {...rest}>
+      {children}
+    </div>
   );
 }
 function YearHead({

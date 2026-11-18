@@ -2665,3 +2665,28 @@ select:disabled {
   width: fit-content;
   max-width: min(860px, calc(100vw - 320px));
 }
+
+/* Wide tables (e.g. baseline with quarters expanded) scroll inside their own
+   pane, capped to the screen height, so the header and first column stay
+   frozen while scrolling in both directions. */
+.table-scroll:not(.fits) {
+  max-height: calc(100vh - var(--summary-h, 0px) - 24px);
+  overflow: auto;
+}
+.table-scroll:not(.fits) .model-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  box-shadow: inset 0 -1px #c9beae;
+}
+.table-scroll:not(.fits) .baseline-table .header-row > th:first-child {
+  z-index: 7;
+}
+.table-scroll:not(.fits) .baseline-table .baseline-group th {
+  position: sticky;
+  top: var(--head-h, 0px);
+  z-index: 4;
+}
+.table-scroll::-webkit-scrollbar {
+  width: 12px;
+}
