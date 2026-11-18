@@ -970,6 +970,31 @@ function EntryToggle({ entry, setEntry, name, from = "the prior year" }) {
     </span>
   );
 }
+function TaxModeToggle({ mode, onChange }) {
+  return (
+    <span
+      className="cost-mode-toggle"
+      role="group"
+      aria-label="Enter income taxes for FY2026–FY2028 as"
+    >
+      {[
+        ["dollars", "$", "Enter taxes as a dollar amount"],
+        ["rate", "%", "Enter taxes as a rate on positive pretax profit"],
+      ].map(([value, text, title]) => (
+        <button
+          key={value}
+          type="button"
+          title={title}
+          aria-label={title}
+          aria-pressed={mode === value}
+          onClick={() => mode !== value && onChange(value)}
+        >
+          {text}
+        </button>
+      ))}
+    </span>
+  );
+}
 function CostModeToggle({ segmentName, mode, marginDisabled, onChange }) {
   return (
     <span
@@ -1670,7 +1695,25 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
         key,
       )
     ) {
-      if (key === "tax" && getAt(c, `${root}.taxMode`) === "rate") return null;
+      if (key === "tax" && getAt(c, `${root}.taxMode`) === "rate")
+        return {
+          node: (
+            <>
+              <div className="entry-cell">
+                <NumberInput
+                  label={`Tax rate ${y}`}
+                  unit="pct"
+                  min={0}
+                  max={100}
+                  value={getAt(c, `${root}.taxRate`)}
+                  onChange={(v) => update(`${root}.taxRate`, v)}
+                />
+              </div>
+              <small className="yoy-note">= {format(results[y].tax)}</small>
+            </>
+          ),
+          hideYoy: true,
+        };
       return (
         <NumberInput
           value={getAt(c, `${root}.${key}`)}
@@ -1685,57 +1728,6 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
   return (
     <section id="combined" className="model-section">
       <SectionTitle title="4. Consolidated Expenses & Results" />
-      <div className="table-scroll">
-        <table className="model-table assumptions">
-          <YearHead first="Tax method" />
-          <tbody>
-            <tr>
-              <th>
-                <MetricLabel
-                  text="How to enter taxes"
-                  help={withTip(
-                    helpFor("", "tax"),
-                    "In this model: enter taxes as a dollar amount, or as a rate on positive annual pretax profit (no tax benefit in loss years).",
-                  )}
-                />
-              </th>
-              {YEARS.map((y) => {
-                const p = y === 2026 ? "base" : `forecast.${y}`;
-                return (
-                  <td key={y}>
-                    {y === 2025 ? (
-                      <span className="muted">Reported</span>
-                    ) : (
-                      <>
-                        <ModelSelect
-                          aria-label={`Tax method ${y}`}
-                          value={getAt(c, `${p}.taxMode`)}
-                          onChange={(e) =>
-                            update(`${p}.taxMode`, e.target.value)
-                          }
-                        >
-                          <option value="dollars">Dollar amount</option>
-                          <option value="rate">Effective rate</option>
-                        </ModelSelect>
-                        {getAt(c, `${p}.taxMode`) === "rate" && (
-                          <NumberInput
-                            label={`Tax rate ${y}`}
-                            unit="pct"
-                            min={0}
-                            max={100}
-                            value={getAt(c, `${p}.taxRate`)}
-                            onChange={(v) => update(`${p}.taxRate`, v)}
-                          />
-                        )}
-                      </>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          </tbody>
-        </table>
-      </div>
       <div className="results-heading">
         <h3>Consolidated income statement</h3>
         <span>Annual amounts · $m</span>
@@ -1758,6 +1750,23 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
                   setExpanded={setExpanded}
                   renderInput={renderInput}
                   update={update}
+                  labelExtra={
+                    row[0] === "tax" &&
+                    !readOnly && (
+                      <TaxModeToggle
+                        mode={c.forecast[2027].taxMode}
+                        onChange={(m) => {
+                          for (const r of [
+                            "base",
+                            "forecast.2027",
+                            "forecast.2028",
+                          ])
+                            if (getAt(c, `${r}.taxMode`) !== m)
+                              update(`${r}.taxMode`, m);
+                        }}
+                      />
+                    )
+                  }
                 />
               ))}
           </tbody>

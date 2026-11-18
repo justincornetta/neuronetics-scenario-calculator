@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, tax method folded into tax row
+
+- Removed the Tax method table; the Income tax row now has a $ / % label toggle (FY2026–FY2028 together) and shows rate inputs with the resulting dollars in % mode. With about $454M of federal NOLs, dollar tax near zero remains the sensible default even if the company turns profitable. `npm run verify` passes; local browser toggled % and back with results restored. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, segment footnote removed
 
 - Removed the footnote under the NeuroStar/Greenbrook tables (cost-toggle explanation and Greenbrook FY2025 N/M note) at Justin's request; the ⓘ help covers the cost toggle. Committed locally; not pushed or deployed pending Justin's approval.
