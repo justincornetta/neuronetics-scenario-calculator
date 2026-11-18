@@ -500,7 +500,6 @@ function YearHead({
         {notes && (
           <th scope="col" className="notes-column">
             Notes
-            <small>Rationale, guidance, benchmarks</small>
           </th>
         )}
       </tr>
@@ -595,6 +594,7 @@ function MetricRow({
               )}
               label={label}
             />
+            {labelExtra}
             <button
               className="calc-affordance"
               tabIndex={-1}
@@ -604,7 +604,6 @@ function MetricRow({
               {isOpen ? <CaretDown /> : <CaretRight />}
               <span>{isOpen ? "Hide" : "Explain"}</span>
             </button>
-            {labelExtra}
           </div>
         </th>
         {YEARS.map((y) => {
@@ -1234,7 +1233,6 @@ function Baseline({ c, update, results }) {
                   </th>
                   <th scope="col" className="notes-column">
                     Notes
-                    <small>Rationale, guidance, benchmarks</small>
                   </th>
                 </tr>
               </thead>

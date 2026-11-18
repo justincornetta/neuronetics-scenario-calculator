@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, table widths aligned
+
+- All year tables now use the baseline's 235px label column, toggles beside inputs (not stacked) and label toggles right after the ⓘ; Notes header shortened to “Notes”. `npm run verify` passes; local browser checked NeuroStar and Consolidated, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, note icons
 
 - Replaced inline note text boxes with a note icon per row that opens a dialog (portal, focus-trapped; Save/Cancel; Esc cancels; Cmd/Ctrl+Enter saves). Filled icon marks rows with notes; Notes column narrowed to 64px. `npm run verify` passes; local browser opened the NeuroStar revenue note and closed it unchanged. Committed locally; not pushed or deployed pending Justin's approval.

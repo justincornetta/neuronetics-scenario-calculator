@@ -2170,13 +2170,14 @@ select:disabled {
 .model-table td {
   vertical-align: top;
 }
-.model-table:not(.baseline-table) td .entry-cell {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+/* Every year table matches the baseline: a 235px label column, toggles
+   beside inputs, and value columns sized to their content. */
+.model-table:not(.compare-table) th:first-child {
+  width: 235px;
+  min-width: 235px;
 }
-.model-table:not(.baseline-table) td {
-  min-width: 132px;
+.model-table:not(.baseline-table) td .entry-cell {
+  flex-wrap: nowrap;
 }
 
 /* Notes: an icon per row that opens a dialog. */
