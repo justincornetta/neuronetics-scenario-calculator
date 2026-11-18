@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, frozen headers for sections 2–5
+
+- Sections 2–5 tables were 1,000px minimum in a ~970px pane, so they side-scrolled and could not freeze. Narrowed reference columns (100px), inputs (104px) and notes (52px); minimum is now 890px. Verified at the pane's width: NeuroStar, Greenbrook, Consolidated and EPS headers all pin at the summary bar; no toggle/input overlap. `npm run verify` passes. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, frozen table headers
 
 - Added sticky table headers under the summary bar and sticky baseline group rows; header first cells now name the section (1. 2026 Baseline · $m … 5. EPS). Sticky only applies when a table fits its container (overflow-x containers block page-relative sticky); wider tables keep side scrolling. Uses setTimeout (rAF pauses in hidden panes). Verified at a 1400px viewport: NeuroStar header and baseline NeuroStar group row freeze correctly. `npm run verify` passes. Committed locally; not pushed or deployed pending Justin's approval.

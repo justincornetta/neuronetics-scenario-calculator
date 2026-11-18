@@ -2428,3 +2428,22 @@ select:disabled {
   top: calc(var(--summary-h, 0px) + var(--head-h, 0px));
   z-index: 4;
 }
+/* Sections 2–5 fit from ~890px so their headers can freeze too. */
+.model-table:not(.baseline-table):has(.notes-column) {
+  min-width: 890px;
+}
+.model-table:not(.baseline-table):has(.notes-column) thead th:nth-child(2),
+.model-table:not(.baseline-table):has(.notes-column) thead th:nth-child(3) {
+  width: 100px;
+}
+.model-table:not(.baseline-table) .notes-column {
+  width: 52px;
+  min-width: 52px;
+}
+.model-table:not(.baseline-table) td .number-field {
+  width: 104px;
+}
+.model-table td:has(> .entry-cell),
+.model-table td:has(> .entry-cell + small) {
+  min-width: 0;
+}
