@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, combined baseline rows
+
+- Added read-only combined Total revenues, Cost of revenues, Gross profit and Gross margin at the top of the baseline Consolidated group, computed from both segments for every period, with YoY (FY2025 N/M due to the Greenbrook acquisition timing) and stacked calculation disclosures. `npm run verify` passes; local browser checked Q4 revenue disclosure, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, adjustment line hidden
 
 - At Justin's request, hid the Reconciliation adjustment (always zero) from the baseline, earnings table, opex formula text and profit bridge; it reappears only for a case with a non-zero value, and the model still includes it. `npm run verify` passes; local browser shows no adjustment row and a clean console. Committed locally; not pushed or deployed pending Justin's approval.

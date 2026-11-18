@@ -200,6 +200,20 @@ function MetricLabel({ text, help }) {
 function usesAdjustment(results) {
   return YEARS.some((y) => Math.abs(results[y]?.adjustment ?? 0) > 1e-9);
 }
+// Combined NeuroStar + Greenbrook figure from a period's segment data.
+function combinedValue(raw, key) {
+  const a = segment(raw.ns),
+    b = segment(raw.gb);
+  const revenue = a.revenue + b.revenue,
+    cogs = a.cogs + b.cogs,
+    gp = revenue - cogs;
+  return {
+    revenue,
+    cogs,
+    gp,
+    margin: revenue > 0 ? (gp / revenue) * 100 : null,
+  }[key];
+}
 const INPUT_TIPS = new Set([
   "adjustment",
   "interest",
@@ -967,17 +981,25 @@ function Baseline({ c, update, results }) {
     {
       name: "Consolidated",
       rows: [
-        "corporate",
-        ...(usesAdjustment(results) ? ["adjustment"] : []),
-        "interest",
-        "debtLoss",
-        "other",
-        "tax",
-        "nci",
-      ].map((k) => ({
-        path: k,
-        label: consolidatedRows.find((r) => r[0] === k)[1],
-      })),
+        ...["revenue", "cogs", "gp", "margin"].map((k) => ({
+          path: `combined.${k}`,
+          key: k,
+          combined: true,
+          label: consolidatedRows.find((r) => r[0] === k)[1],
+        })),
+        ...[
+          "corporate",
+          ...(usesAdjustment(results) ? ["adjustment"] : []),
+          "interest",
+          "debtLoss",
+          "other",
+          "tax",
+          "nci",
+        ].map((k) => ({
+          path: k,
+          label: consolidatedRows.find((r) => r[0] === k)[1],
+        })),
+      ],
     },
   ];
   const columnCount = 1 + (quarters[2025] ? 5 : 1) + (quarters[2026] ? 5 : 2);
@@ -1089,11 +1111,11 @@ function Baseline({ c, update, results }) {
                     const method = s ? costMethod(c, 2026, s).mode : "costs";
                     const q4 = s ? baselineQuarter(c, s) : null;
                     const unit = key === "margin" ? "pct" : "money";
-                    const derived = ["gp", "margin", "cogs", "profit"].includes(
-                      key,
-                    );
+                    const derived =
+                      g.combined ||
+                      ["gp", "margin", "cogs", "profit"].includes(key);
                     const editable =
-                      key === "gp" || key === "profit"
+                      g.combined || key === "gp" || key === "profit"
                         ? false
                         : key === "margin"
                           ? method === "margin" && q4.revenue > 0
@@ -1127,7 +1149,14 @@ function Baseline({ c, update, results }) {
                       {
                         id: "q4",
                         label: "Q4 2026",
-                        raw: s ? { [s]: q4 } : null,
+                        raw: s
+                          ? { [s]: q4 }
+                          : g.combined
+                            ? {
+                                ns: baselineQuarter(c, "ns"),
+                                gb: baselineQuarter(c, "gb"),
+                              }
+                            : null,
                       },
                       {
                         id: "2026",
@@ -1137,14 +1166,18 @@ function Baseline({ c, update, results }) {
                       },
                     ];
                     const valueFor = (p) =>
-                      s
-                        ? segment(p.raw[s])[key]
-                        : p.id === "q4"
-                          ? total - ytd
-                          : getAt(p.raw, g.path);
-                    const prevQ4 = s
-                      ? segment(quarterly[2025][4][s])[key]
-                      : getAt(quarterly[2025][4], g.path);
+                      g.combined
+                        ? combinedValue(p.raw, key)
+                        : s
+                          ? segment(p.raw[s])[key]
+                          : p.id === "q4"
+                            ? total - ytd
+                            : getAt(p.raw, g.path);
+                    const prevQ4 = g.combined
+                      ? combinedValue(quarterly[2025][4], key)
+                      : s
+                        ? segment(quarterly[2025][4][s])[key]
+                        : getAt(quarterly[2025][4], g.path);
                     const q4Value = valueFor(
                       periods.find((x) => x.id === "q4"),
                     );
@@ -1165,7 +1198,7 @@ function Baseline({ c, update, results }) {
                           key,
                         );
                       if (p.id !== "2025") return null;
-                      if (s === "gb") return { nm: true };
+                      if (s === "gb" || g.combined) return { nm: true };
                       const prior = s
                         ? segment(seed.prior[s])[key]
                         : g.path === "corporate"
@@ -1184,8 +1217,23 @@ function Baseline({ c, update, results }) {
                           : { path: g.path, period },
                       );
                     const explainText = (p) => {
-                      const r = segment(p.raw[s]),
-                        money = (v) => format(v, "money");
+                      const money = (v) => format(v, "money");
+                      if (g.combined) {
+                        const a = segment(p.raw.ns),
+                          b = segment(p.raw.gb),
+                          total = combinedValue(p.raw, key);
+                        if (key === "margin")
+                          return total == null
+                            ? "Gross margin is not meaningful when revenues are zero."
+                            : `${money(combinedValue(p.raw, "gp"))} combined gross profit ÷ ${money(combinedValue(p.raw, "revenue"))} combined revenues = ${format(total, "pct")} gross margin.`;
+                        const name = {
+                          revenue: "revenues",
+                          cogs: "cost of revenues",
+                          gp: "gross profit",
+                        }[key];
+                        return `${money(a[key])} NeuroStar + ${money(b[key])} Greenbrook = ${money(total)} total ${name}.`;
+                      }
+                      const r = segment(p.raw[s]);
                       if (key === "profit")
                         return `${money(r.gp)} gross profit − ${money(r.sga)} SG&A − ${money(r.rd)} R&D = ${money(r.profit)} segment profit (loss), before unallocated corporate G&A.`;
                       if (key === "gp")
@@ -1229,7 +1277,7 @@ function Baseline({ c, update, results }) {
                                 help={helpFor(s, key || g.path)}
                                 label={g.label}
                               />
-                              {key === "cogs" && !readOnly && (
+                              {key === "cogs" && s && !readOnly && (
                                 <CostModeToggle
                                   segmentName={group.name}
                                   mode={method}
