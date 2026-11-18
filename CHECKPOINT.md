@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, operating lines in baseline
+
+- Added read-only Total operating expenses, Income (loss) from operations and Operating margin to the baseline Consolidated group (after Unallocated G&A), computed for every period from segment data plus Unallocated G&A; values match the earnings table (FY2025 opex $103.74m / op −$31.44m). Added Operating margin help text. `npm run verify` passes; local browser checked, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, combined baseline rows
 
 - Added read-only combined Total revenues, Cost of revenues, Gross profit and Gross margin at the top of the baseline Consolidated group, computed from both segments for every period, with YoY (FY2025 N/M due to the Greenbrook acquisition timing) and stacked calculation disclosures. `npm run verify` passes; local browser checked Q4 revenue disclosure, console clean. Committed locally; not pushed or deployed pending Justin's approval.

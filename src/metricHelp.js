@@ -99,6 +99,11 @@ export const metricHelp = {
     includes:
       "Gross profit minus all operating expenses, including Unallocated G&A. Before interest, debt items, other income and taxes.",
   },
+  opMargin: {
+    what: "Income (loss) from operations as a percentage of revenues: how many cents of each sales dollar are left after all operating costs.",
+    includes:
+      "A negative margin means operating costs exceed gross profit. It is before interest, debt items, other income and taxes.",
+  },
   interest: {
     what: "The cost of the company’s borrowing.",
     includes:

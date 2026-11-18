@@ -206,12 +206,17 @@ function combinedValue(raw, key) {
     b = segment(raw.gb);
   const revenue = a.revenue + b.revenue,
     cogs = a.cogs + b.cogs,
-    gp = revenue - cogs;
+    gp = revenue - cogs,
+    opex = a.opex + b.opex + (raw.corporate ?? 0) + (raw.adjustment ?? 0),
+    op = gp - opex;
   return {
     revenue,
     cogs,
     gp,
     margin: revenue > 0 ? (gp / revenue) * 100 : null,
+    opex,
+    op,
+    opMargin: revenue > 0 ? (op / revenue) * 100 : null,
   }[key];
 }
 const INPUT_TIPS = new Set([
@@ -756,7 +761,7 @@ function Formula({ text, resultLabel }) {
 const ENTRY_KEY = "neuronetics-baseline-entry-modes";
 function yoyChange(cur, prev, key) {
   if (!Number.isFinite(cur) || !Number.isFinite(prev)) return null;
-  if (key === "margin") return { pts: cur - prev };
+  if (key === "margin" || key === "opMargin") return { pts: cur - prev };
   if (prev === 0) return cur === 0 ? null : { nm: true };
   if ((prev < 0 && cur > 0) || (prev > 0 && cur < 0)) return { nm: true };
   return { pct: ((cur - prev) / Math.abs(prev)) * 100 };
@@ -990,12 +995,21 @@ function Baseline({ c, update, results }) {
         ...[
           "corporate",
           ...(usesAdjustment(results) ? ["adjustment"] : []),
-          "interest",
-          "debtLoss",
-          "other",
-          "tax",
-          "nci",
         ].map((k) => ({
+          path: k,
+          label: consolidatedRows.find((r) => r[0] === k)[1],
+        })),
+        ...[
+          ["opex", "Total operating expenses"],
+          ["op", "Income (loss) from operations"],
+          ["opMargin", "Operating margin"],
+        ].map(([k, label]) => ({
+          path: `combined.${k}`,
+          key: k,
+          combined: true,
+          label,
+        })),
+        ...["interest", "debtLoss", "other", "tax", "nci"].map((k) => ({
           path: k,
           label: consolidatedRows.find((r) => r[0] === k)[1],
         })),
@@ -1110,7 +1124,8 @@ function Baseline({ c, update, results }) {
                       key = g.key;
                     const method = s ? costMethod(c, 2026, s).mode : "costs";
                     const q4 = s ? baselineQuarter(c, s) : null;
-                    const unit = key === "margin" ? "pct" : "money";
+                    const unit =
+                      key === "margin" || key === "opMargin" ? "pct" : "money";
                     const derived =
                       g.combined ||
                       ["gp", "margin", "cogs", "profit"].includes(key);
@@ -1155,6 +1170,12 @@ function Baseline({ c, update, results }) {
                             ? {
                                 ns: baselineQuarter(c, "ns"),
                                 gb: baselineQuarter(c, "gb"),
+                                corporate:
+                                  results[2026].corporate -
+                                  seed.nineMonths.corporate,
+                                adjustment:
+                                  results[2026].adjustment -
+                                  seed.nineMonths.adjustment,
                               }
                             : null,
                       },
@@ -1222,6 +1243,14 @@ function Baseline({ c, update, results }) {
                         const a = segment(p.raw.ns),
                           b = segment(p.raw.gb),
                           total = combinedValue(p.raw, key);
+                        if (key === "opex")
+                          return `${money(a.sga)} NeuroStar SG&A + ${money(a.rd)} NeuroStar R&D + ${money(b.sga)} Greenbrook SG&A + ${money(b.rd)} Greenbrook R&D + ${money(p.raw.corporate)} unallocated G&A${p.raw.adjustment ? ` + ${money(p.raw.adjustment)} adjustment` : ""} = ${money(total)} total operating expenses.`;
+                        if (key === "op")
+                          return `${money(combinedValue(p.raw, "gp"))} gross profit − ${money(combinedValue(p.raw, "opex"))} total operating expenses = ${money(total)} income (loss) from operations.`;
+                        if (key === "opMargin")
+                          return total == null
+                            ? "Operating margin is not meaningful when revenues are zero."
+                            : `${money(combinedValue(p.raw, "op"))} income (loss) from operations ÷ ${money(combinedValue(p.raw, "revenue"))} revenues = ${format(total, "pct")} operating margin.`;
                         if (key === "margin")
                           return total == null
                             ? "Gross margin is not meaningful when revenues are zero."
@@ -1252,9 +1281,9 @@ function Baseline({ c, update, results }) {
                       <React.Fragment key={g.path}>
                         <tr
                           className={
-                            key === "gp"
+                            key === "gp" || key === "opex"
                               ? "baseline-subtotal"
-                              : key === "profit"
+                              : key === "profit" || key === "op"
                                 ? "baseline-subtotal baseline-profit"
                                 : undefined
                           }
