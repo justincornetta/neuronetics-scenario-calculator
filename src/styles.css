@@ -2398,3 +2398,15 @@ select:disabled {
 .valuation-grid th:first-child {
   text-align: left;
 }
+/* Keep toggle + input on one line; narrow windows scroll the table instead. */
+.model-table td:has(> .entry-cell),
+.model-table td:has(> .entry-cell + small) {
+  min-width: 222px;
+}
+.model-table:not(.baseline-table):has(.notes-column) {
+  min-width: 1000px;
+}
+.model-table:not(.baseline-table):has(.notes-column) thead th:nth-child(2),
+.model-table:not(.baseline-table):has(.notes-column) thead th:nth-child(3) {
+  width: 118px;
+}

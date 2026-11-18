@@ -216,6 +216,7 @@ export function consolidate(raw) {
     margin: revenue > 0 ? (gp / revenue) * 100 : null,
     opex,
     op,
+    opMargin: revenue > 0 ? (op / revenue) * 100 : null,
     pretax,
     tax,
     net,
@@ -500,6 +501,12 @@ export const consolidatedRows = [
     "money",
   ],
   [
+    "opMargin",
+    "Operating margin",
+    "Income (loss) from operations as a percentage of total revenues.",
+    "pct",
+  ],
+  [
     "interest",
     "Interest expense",
     "Subtract the annual cost of borrowing, including noncash interest.",
@@ -632,6 +639,10 @@ export function formula(c, results, scope, key, y) {
       "gb.opex": `${money(r.gb.sga)} SG&A + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
       opex: `${money(r.ns.opex)} NeuroStar + ${money(r.gb.opex)} Greenbrook + ${money(r.corporate)} unallocated G&A${r.adjustment ? ` + ${money(r.adjustment)} adjustment` : ""} = ${money(r.opex)}`,
       op: `${money(r.gp)} gross profit − ${money(r.opex)} operating expenses = ${money(r.op)}`,
+      opMargin:
+        r.revenue > 0
+          ? `${money(r.op)} income (loss) from operations ÷ ${money(r.revenue)} revenues = ${pct(r.opMargin)} operating margin`
+          : "No operating margin: revenues are zero.",
       pretax: `${money(r.op)} operating profit − ${money(r.interest)} interest − ${money(r.debtLoss)} debt loss + ${money(r.other)} other income = ${money(r.pretax)}`,
       net: `${money(r.pretax)} pretax profit − ${money(r.tax)} taxes = ${money(r.net)}`,
       common: `${money(r.net)} consolidated net income − (${money(r.nci)}) minority owners’ profit = ${money(r.common)}`,

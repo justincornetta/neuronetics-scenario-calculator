@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, operating margin row
+
+- Added consolidated opMargin to the model and a read-only Operating margin row above Interest expense (FY2025 −21.1% in the owner's case through FY2028E 7.9%). Fixed toggle/input overlap at narrow widths (fixed table layout ignored min-width): reference columns now 118px and year tables with notes have a 1,000px minimum width. `npm run verify` passes; browser checked. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, valuation redesign
 
 - Rebuilt section 6: Market today (manual price/date, share-basis toggle, market cap → EV bridge with editable debt, NCI, cash), forward-multiple and discounted-target cards with step tables, today's implied multiple, mismatch warnings and a summary-bar selector, plus an implied-price grid by framework and year. Model: VALUATION_METRICS, marketToday, valuePick, impliedMultiple, valueCase(c, settings, year), upgradeValuation migration and validation; seed capital is the pro forma post-offering estimate (cash $33.7M = $22.1M + $27.7M net proceeds − $16.1M Perceptive prepayment and fees; debt $50.0M). Compare and summary bar use the new logic.

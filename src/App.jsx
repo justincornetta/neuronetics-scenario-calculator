@@ -436,6 +436,7 @@ function priorValue(scope, key) {
       "gb.opex",
       "opex",
       "op",
+      "opMargin",
     ].includes(key)
   )
     return { nm: true };
