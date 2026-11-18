@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, adjustment line hidden
+
+- At Justin's request, hid the Reconciliation adjustment (always zero) from the baseline, earnings table, opex formula text and profit bridge; it reappears only for a case with a non-zero value, and the model still includes it. `npm run verify` passes; local browser shows no adjustment row and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, historical YoY
 
 - Baseline reported cells now show YoY (Q1–Q3 2026 vs same 2025 quarter; FY2025 vs FY2024 for segment rows and Unallocated G&A; Greenbrook FY2025 N/M due to the Dec 9, 2024 acquisition). Subtotal-row label cells now have an opaque background so sticky labels don't show scrolled numbers through them. `npm run verify` passes; local browser checked (e.g. NeuroStar FY2025 revenue −11.7%). Committed locally; not pushed or deployed pending Justin's approval.

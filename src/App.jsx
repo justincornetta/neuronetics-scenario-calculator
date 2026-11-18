@@ -194,6 +194,12 @@ function MetricLabel({ text, help }) {
     </span>
   );
 }
+// The reconciliation adjustment is a hidden model line: segment costs plus
+// Unallocated G&A already equal reported operating expenses, so it is zero.
+// Show it only if a saved case actually uses it.
+function usesAdjustment(results) {
+  return YEARS.some((y) => Math.abs(results[y]?.adjustment ?? 0) > 1e-9);
+}
 const INPUT_TIPS = new Set([
   "adjustment",
   "interest",
@@ -962,7 +968,7 @@ function Baseline({ c, update, results }) {
       name: "Consolidated",
       rows: [
         "corporate",
-        "adjustment",
+        ...(usesAdjustment(results) ? ["adjustment"] : []),
         "interest",
         "debtLoss",
         "other",
@@ -1520,17 +1526,21 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
         <table className="model-table">
           <YearHead first="Earnings calculation" />
           <tbody>
-            {consolidatedRows.map((row) => (
-              <MetricRow
-                key={row[0]}
-                row={row}
-                c={c}
-                results={results}
-                expanded={expanded}
-                setExpanded={setExpanded}
-                renderInput={renderInput}
-              />
-            ))}
+            {consolidatedRows
+              .filter(
+                ([key]) => key !== "adjustment" || usesAdjustment(results),
+              )
+              .map((row) => (
+                <MetricRow
+                  key={row[0]}
+                  row={row}
+                  c={c}
+                  results={results}
+                  expanded={expanded}
+                  setExpanded={setExpanded}
+                  renderInput={renderInput}
+                />
+              ))}
           </tbody>
         </table>
       </div>

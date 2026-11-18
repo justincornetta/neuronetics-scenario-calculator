@@ -527,7 +527,7 @@ export function formula(c, results, scope, key, y) {
           : "No gross margin: sales are zero.",
       "ns.opex": `${money(r.ns.sga)} SG&A + ${money(r.ns.rd)} research = ${money(r.ns.opex)}`,
       "gb.opex": `${money(r.gb.sga)} SG&A + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
-      opex: `${money(r.ns.opex)} NeuroStar + ${money(r.gb.opex)} Greenbrook + ${money(r.corporate)} corporate + ${money(r.adjustment)} adjustment = ${money(r.opex)}`,
+      opex: `${money(r.ns.opex)} NeuroStar + ${money(r.gb.opex)} Greenbrook + ${money(r.corporate)} unallocated G&A${r.adjustment ? ` + ${money(r.adjustment)} adjustment` : ""} = ${money(r.opex)}`,
       op: `${money(r.gp)} gross profit − ${money(r.opex)} operating expenses = ${money(r.op)}`,
       pretax: `${money(r.op)} operating profit − ${money(r.interest)} interest − ${money(r.debtLoss)} debt loss + ${money(r.other)} other income = ${money(r.pretax)}`,
       net: `${money(r.pretax)} pretax profit − ${money(r.tax)} taxes = ${money(r.net)}`,
@@ -606,7 +606,8 @@ export function contributions(a, b, y) {
     ["tax", "Tax expense", -1],
     ["nci", "Minority owners’ profit", -1],
   ])
-    rows.push({ label, delta: (B[key] - A[key]) * sign });
+    if (key !== "adjustment" || A[key] || B[key])
+      rows.push({ label, delta: (B[key] - A[key]) * sign });
   return rows;
 }
 export function validateCase(c) {
