@@ -1,10 +1,20 @@
 # Invite-only cloud setup
 
-## Email + password sign-in — built locally November 18, 2026, NOT yet live
+## Email + password sign-in — LIVE November 18, 2026 (custom SMTP pending)
+
+**Rollout status (Nov 18, 2026, ~22:50 UTC)**
+- Backup: owner workspace unchanged since `qa-artifacts/pre-phase2-cloud-backup-2026-11-18.json` (revision 1, document md5 `7770e06bdcc483e85def0b2e992c60db`, re-checked after rollout).
+- Migration `email_sign_in` applied (drops `account_recovery`); advisors show only the expected notices.
+- `scenario-api` v3 deployed (esbuild bundle, entrypoint `index.js`, `verify_jwt:false`).
+- Owner sign-in email restored to his Gmail in `auth.users`, the email identity's `identity_data` (provider_id is the user ID, unchanged) and `app_members`; username `justin_cornetta` and password unchanged.
+- Site: commits `ba141d5` and `cb9425e` (Account panel reads the current email via `auth.getUser()`, because sessions issued before the email change carried the old address) pushed and live.
+- Live end-to-end with a throwaway account: bad email refused, owner's email and username refused as taken, join with email, single-use invite, wrong password refused, email sign-in, load/save/readback, member refused owner actions, removed actions gone, member reads only own row/email, `account_recovery` gone (404), invites blocked. Throwaway account and invite deleted. Owner session in the browser pane carried over (Saved to your account; Account panel shows Gmail).
+- Reset email: requested for the owner; auth log shows `mail.send` (recovery) to his Gmail from `noreply@mail.app.supabase.io`. The built-in mailer refuses non-team addresses (`email_address_invalid` for the throwaway), so **other members cannot get reset emails until steps 1–2 below (Resend + custom SMTP) are done by Justin.** Not verified: clicking a real reset link (needs Justin's inbox).
+
 
 Replaces username sign-in and recovery codes (see AGENTS.md, Nov 18 email sign-in). Code: `src/accounts.js` (email rules), `scenario-api` `join` takes `{code, email, username, password}`; `recover`/`newRecoveryCode` removed; `members` includes email (owner only). Migration `20261118160000_email_sign_in.sql` drops `account_recovery`. Browser: `src/cloud.js` reads `#type=recovery` / `#error=` before the Supabase client consumes the address; `CloudApp.jsx` shows ForgotPassword and NewPassword screens.
 
-**Live rollout (Justin's go-ahead; steps 1–2 are Justin's)**
+**Rollout steps (3–9 done Nov 18; 1–2 remain, Justin's)**
 1. Resend (free plan): create an account, add domain `mail.justincornetta.com`, and add the DNS records Resend lists to justincornetta.com in Vercel → Domains (Claude can add them if Justin pastes the records and approves). Wait for "Verified".
 2. Resend → API keys → create a key with "Sending access". In Supabase → Authentication → Emails → SMTP Settings: enable custom SMTP, host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `no-reply@mail.justincornetta.com`, sender name `Neuronetics Scenarios`. (Justin pastes the key; never in chat or files.)
 3. Fresh private export of the owner workspace to `qa-artifacts/`.

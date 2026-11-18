@@ -2,13 +2,13 @@
 
 ## Status
 
-## Last session — November 18, 2026, switch to email + password sign-in (local; live rollout pending)
+## Last session — November 18, 2026, switch to email + password sign-in (LIVE; Resend SMTP pending — see CLOUD-SETUP.md)
 
 - Live state: username sign-in is live (VITE_ENABLE_CLOUD=true since Nov 18). Justin claimed his owner account as `justin_cornetta`; his Auth email is temporarily the hidden `justin_cornetta@users.neuronetics-scenarios.invalid` and a recovery-code row exists for him.
 - Justin found the recovery-code step too much for members and chose email + password, with reset emails sent through Resend from his own domain (justincornetta.com, on Vercel DNS), usernames kept as display names, and invite links still required to join.
 - Built locally: email sign-in, join form (email + username + password, no code screen), Forgot your password → Supabase reset email → "Choose a new password" screen (expired-link message too), Account panel shows username and email, owner members list shows emails. Recovery codes removed (UI, function actions, `account_recovery` table via migration `20261118160000_email_sign_in.sql`). Fixture `scripts/qa-cloud.mjs` fakes reset emails (`/fixture/reset-link?email=`).
 - Verify: 42 tests (new email-rule tests; security test checks members see only their own email), lint, build, Deno check, all three migrations applied in order in PGlite (owner row kept). Fixture browser QA: invalid email, taken username, join straight into workspace, account panel, reset request, reset link → new password (mismatch caught) → workspace, old password refused/new accepted, expired-link message.
-- Next: live rollout runbook in CLOUD-SETUP.md (needs Justin for Resend + SMTP settings, and his go-ahead).
+- Rolled out live the same evening (migration, function v3, owner Gmail restored, site pushed, live E2E passed, throwaway removed). Remaining: Justin sets up Resend on mail.justincornetta.com and pastes the API key into Supabase SMTP; until then only Supabase team addresses (Justin) receive reset emails.
 
 ## Last session — November 18, 2026, Phase 2 username accounts (backend live; site flag pending — see CLOUD-SETUP.md rollout status)
 
