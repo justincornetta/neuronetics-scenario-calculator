@@ -873,12 +873,6 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
           </tbody>
         </table>
       </div>
-      <p className="table-note">
-        {s === "gb" &&
-          "FY2025 YoY is N/M: FY2024 includes only about three weeks of Greenbrook. "}
-        Cost of revenues: $ sets costs directly (in $m or % YoY); % sets a gross
-        margin for FY2027–FY2028. Click a result to see its calculation.
-      </p>
     </section>
   );
 }

@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, segment footnote removed
+
+- Removed the footnote under the NeuroStar/Greenbrook tables (cost-toggle explanation and Greenbrook FY2025 N/M note) at Justin's request; the ⓘ help covers the cost toggle. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, table widths aligned
 
 - All year tables now use the baseline's 235px label column, toggles beside inputs (not stacked) and label toggles right after the ⓘ; Notes header shortened to “Notes”. `npm run verify` passes; local browser checked NeuroStar and Consolidated, console clean. Committed locally; not pushed or deployed pending Justin's approval.
