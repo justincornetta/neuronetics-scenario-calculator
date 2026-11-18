@@ -54,3 +54,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - Starting point and each segment forecast must allow Cost of revenues or Gross margin, defaulting Greenbrook to costs and NeuroStar to margin. Keep FY2027 and FY2028 independent. Forecast cost inputs support direct dollars or existing annual growth.
 - Switching methods preserves current results. Add gross profit/margin to the baseline with expandable numeric explanations. Q4 margin applies only to Q4; full-year margins use annual totals. Preserve old cases/backups and the read-only workbook.
+
+## November 18 setup steps
+
+- Remove the per-step “Reviewed” checkboxes and the “x of 6 reviewed” counter. Keep the six numbered steps as section links. Keep the stored `setup` flags in the model so older cases and backups still import unchanged.

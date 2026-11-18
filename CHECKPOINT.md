@@ -2,6 +2,11 @@
 
 ## Status
 
+## Last session — November 18, 2026, setup checkboxes removed
+
+- At Justin's request, removed the “Reviewed” checkboxes, the “x of 6 reviewed” counter and the edit-clears-check logic from the six setup steps. Steps remain numbered section links. The model still stores `setup` flags so old cases/backups migrate unchanged.
+- `npm run verify` passes (lint, 33 tests, build). Local preview at 127.0.0.1:4178 shows the steps without checkboxes and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 17, 2026, selectable cost assumptions
 
 - Added independent cost-of-revenues/gross-margin methods for each segment in Q4 2026 and FY2027/FY2028. Defaults remain NeuroStar margin and Greenbrook costs. Forecast cost mode accepts dollars or annual growth. Switching converts from the current result; baseline gross profit/margin and numeric calculation disclosures are now visible.

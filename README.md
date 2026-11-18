@@ -23,7 +23,7 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 
 ## Using the calculator
 
-1. Follow the six-step setup checklist. Each step links to its section; checks are saved per case and copied with duplicates. Editing a step’s inputs clears its check. Checks do not affect results or comparison.
+1. Follow the six setup steps. Each step links to its section. There are no review checkboxes; older cases and backups keep their saved check flags unused, and those flags never affect results or comparison.
 2. Complete the FY2026 starting point by editing Q4. One table shows FY2025 actuals and your FY2026 total. Expand either year to inspect the historical quarters; only Q4 2026 is editable. Full-year 2026 is fixed Q1–Q3 actuals plus your Q4 estimate. Share inputs are set separately in section 5; they are never added across quarters.
 3. Change each business's FY2027 and FY2028 assumptions. FY2028 compounds from the same case's FY2027 results.
 4. Hover or focus a result and click its label or year value. The row opens to show the actual numbers in its calculation. Click again to close it. The year tabs let you inspect the FY2025 historical reference too.

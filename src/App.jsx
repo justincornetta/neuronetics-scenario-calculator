@@ -633,8 +633,7 @@ const setupSteps = [
     "Choose a multiple and valuation date. Review valuation shares, cash and debt.",
   ],
 ];
-function SetupGuide({ c, update }) {
-  const reviewed = Object.values(c.setup).filter(Boolean).length;
+function SetupGuide() {
   return (
     <section id="setup" className="setup-guide" aria-labelledby="setup-title">
       <div className="setup-heading">
@@ -642,17 +641,14 @@ function SetupGuide({ c, update }) {
           <span className="eyebrow">BUILD YOUR CASE</span>
           <h2 id="setup-title">Six steps to your scenario</h2>
         </div>
-        <span className="setup-progress" aria-live="polite">
-          {reviewed} of 6 reviewed
-        </span>
       </div>
       <p className="setup-intro">
-        Follow the steps, then check each one when you’re happy with its
-        assumptions. Your checks are saved with this case.
+        Work through the steps in order. Click a step to jump to its
+        section.
       </p>
       <ol className="setup-steps">
         {setupSteps.map(([id, title, description], index) => (
-          <li key={id} className={c.setup[id] ? "reviewed" : ""}>
+          <li key={id}>
             <a
               href={`#${id}`}
               className="step-link"
@@ -669,15 +665,6 @@ function SetupGuide({ c, update }) {
                 <span className="step-description">{description}</span>
               </span>
             </a>
-            <label className="step-check">
-              <ModelInput
-                type="checkbox"
-                checked={c.setup[id]}
-                onChange={(e) => update(`setup.${id}`, e.target.checked)}
-                aria-label={`Mark step ${index + 1}: ${title} reviewed`}
-              />
-              Reviewed
-            </label>
           </li>
         ))}
       </ol>
@@ -2031,20 +2018,6 @@ export function App({
           } else if (getAt(next, `${prefix}.diluted`) < value)
             next = setAt(next, `${prefix}.diluted`, value);
         }
-        if (!path.startsWith("setup.")) {
-          const step = path.startsWith("valuation.")
-            ? "valuation"
-            : /\.(basic|diluted)$/.test(path)
-              ? "shares"
-              : path.startsWith("base.") || path.startsWith("costMethods.2026.")
-                ? "baseline"
-                : path.includes(".ns.")
-                  ? "ns"
-                  : path.includes(".gb.")
-                    ? "gb"
-                    : "combined";
-          next = setAt(next, `setup.${step}`, false);
-        }
         return next;
       }),
     );
@@ -2352,7 +2325,7 @@ export function App({
           {compare && (
             <Compare cases={cases} c={c} onClose={() => setCompare(false)} />
           )}
-          {!readOnly && <SetupGuide c={c} update={update} />}
+          {!readOnly && <SetupGuide />}
           <Baseline c={c} update={update} results={results} />
           <SegmentSection s="ns" {...commonProps} />
           <SegmentSection s="gb" {...commonProps} />

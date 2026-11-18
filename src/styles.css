@@ -1455,11 +1455,6 @@ footer {
   margin: 8px 0 0;
   font-size: 26px;
 }
-.setup-progress {
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
 .setup-intro,
 .setup-tip {
   font-size: 14px;
@@ -1516,27 +1511,6 @@ footer {
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink-soft);
-}
-.step-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 0 39px;
-  min-height: 32px;
-  font-size: 12px;
-  cursor: pointer;
-  width: fit-content;
-}
-.step-check input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--accent);
-  margin: 0;
-  cursor: pointer;
-}
-.reviewed .step-number {
-  background: var(--sand);
-  border-color: var(--accent);
 }
 .setup-tip {
   margin: 18px 0 0;
@@ -1728,10 +1702,6 @@ footer {
   }
   .setup-heading h2 {
     font-size: 23px;
-  }
-  .setup-progress {
-    font-size: 12px;
-    padding-top: 4px;
   }
   .setup-steps {
     grid-template-columns: 1fr;
