@@ -2004,8 +2004,14 @@ select:disabled {
   color: var(--muted);
   white-space: nowrap;
 }
-.entry-toggle {
-  margin-top: 6px;
+.entry-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.entry-cell .input-wrap {
+  flex: none;
 }
 
 .baseline-table .baseline-profit th,

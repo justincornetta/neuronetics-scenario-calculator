@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, per-row entry toggles
+
+- Replaced the single $m / % YoY toggle in the Q4 column header with a toggle beside each eligible Q4 input (positive Q4 2025 base). Choices persist per row in this browser only. `npm run verify` passes; local browser confirmed independent row states and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, readable calculations
 
 - Calculation disclosures (baseline, forecast, comparison, valuation) now use display rounding instead of 6 decimals; simple +/− calculations render as stacked lines with a bold total; wording simplified (no "× 100"). One test updated to expect the rounded 103.48m share text; model values unchanged.
