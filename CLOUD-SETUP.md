@@ -1,8 +1,17 @@
 # Invite-only cloud setup
 
-## Phase 2 username accounts — built locally November 18, 2026, NOT yet live
+## Phase 2 username accounts — November 18, 2026: backend live, site flag pending
 
-Built and tested against the local fixture only (`node scripts/qa-cloud.mjs`, or the `neuronetics-accounts-fixture` preview). The live Supabase project still runs the Nov 17 email schema and function; production still has `VITE_ENABLE_CLOUD=false`.
+**Rollout status (Nov 18, 2026)**
+- Backup: `qa-artifacts/pre-phase2-cloud-backup-2026-11-18.json` and `pre-phase2-owner-cases-2026-11-18.json` (gitignored).
+- Migration `username_accounts` applied to `vnrsnssftgatproudqiv`. Advisors: only expected notices (service-only tables have RLS with no policies; leaked-password check is a paid feature, left off; two unindexed FKs on the tiny `invites` table).
+- `scenario-api` v2 deployed as one esbuild bundle (`npx esbuild supabase/functions/scenario-api/index.ts --bundle --format=esm --platform=neutral --external:'npm:*'` → `index.js`, entrypoint `index.js`, `verify_jwt:false`). The bundle tree-shakes model.js; redeploy the same way after model or account changes.
+- Live end-to-end API test with a throwaway account passed (join, reserved/short refusals, single-use invite, sign-in, load/save/conflict/readback, owner-only actions refused, REST blocked on invites/recovery/shares, member reads only own `app_members` row, recovery rotation, password reset). Test account and invite deleted.
+- Commit `f59b744` pushed; Vercel production `dpl_8H5ThYnKbbWis1Zgwq5kFL45wkpL` READY with the flag still off (no visible change).
+- Owner claim invite created (1-day expiry, claim_user_id = owner). The link was given to Justin in chat only.
+- Pending: set Vercel `VITE_ENABLE_CLOUD=true` (production + preview) and redeploy — the Vercel connector refused the env edit, so Justin flips it in the dashboard. Then: Justin claims his username, browser check of the live sign-in page.
+
+Built and tested first against the local fixture (`node scripts/qa-cloud.mjs`, or the `neuronetics-accounts-fixture` preview).
 
 **What changed**
 - Sign-in is username + password (8–72 characters, no character rules). Usernames: 3–24 lowercase letters, numbers, underscores; case-insensitive; a few reserved. Supabase Auth still needs an email, so each username maps to hidden `<username>@users.neuronetics-scenarios.invalid` (`src/accounts.js`, shared by browser and function). It never receives mail.
