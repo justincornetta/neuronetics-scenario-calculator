@@ -837,11 +837,6 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
       <SectionTitle
         title={`${s === "ns" ? "2. NeuroStar" : "3. Greenbrook"} Expenses & Results`}
       />
-      <p className="table-note">
-        Set FY2027 and FY2028 assumptions. Enter each input in $m or as % YoY;
-        FY2028 builds on FY2027. FY2026 comes from the 2026 Baseline. All
-        figures in millions of dollars, except margins (%).
-      </p>
       <div className="table-scroll">
         <table className="model-table forecast-table">
           <YearHead first={`${segNames[s]} · $m`} notes />
