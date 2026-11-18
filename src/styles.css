@@ -2543,3 +2543,29 @@ select:disabled {
   font-weight: 600;
   color: var(--ink);
 }
+/* Numbers that explain themselves (hover for math, click for details). */
+.math-value {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 4px;
+  cursor: help;
+}
+.math-value:hover,
+.math-value:focus-visible {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+.math-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.math-modal-body .metric-help-calc {
+  font-size: 13px;
+}

@@ -178,33 +178,143 @@ function HelpTip({ help, label }) {
             style={{ position: "fixed", ...pos }}
           >
             <strong>{label}</strong>
-            <span className="metric-help-what">{help.what}</span>
-            {help.calc && (
-              <table className="metric-help-calc">
-                <tbody>
-                  {help.calc.map(([op, text, value], i) => (
-                    <tr key={i} className={op === "=" ? "total" : undefined}>
-                      <td className="op">{op}</td>
-                      <td>{text}</td>
-                      <td className="amount">{value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {helpPoints(help).length > 0 && (
-              <ul className="metric-help-points">
-                {helpPoints(help).map((p, i) => (
-                  <li key={i}>{p}</li>
-                ))}
-              </ul>
-            )}
-            {help.tip && <span className="metric-help-tip">{help.tip}</span>}
-            {help.source && <small>{help.source}</small>}
+            <HelpBody help={help} />
           </span>,
           document.body,
         )}
     </span>
+  );
+}
+function HelpBody({ help }) {
+  return (
+    <>
+      <span className="metric-help-what">{help.what}</span>
+      {help.calc && (
+        <table className="metric-help-calc">
+          <tbody>
+            {help.calc.map(([op, text, value], i) => (
+              <tr key={i} className={op === "=" ? "total" : undefined}>
+                <td className="op">{op}</td>
+                <td>{text}</td>
+                <td className="amount">{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {helpPoints(help).length > 0 && (
+        <ul className="metric-help-points">
+          {helpPoints(help).map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {help.tip && <span className="metric-help-tip">{help.tip}</span>}
+      {help.source && <small>{help.source}</small>}
+    </>
+  );
+}
+// A number that explains itself: hover or focus shows the math and source;
+// click opens the same explanation in a dialog, with an optional action.
+function MathValue({ text, label, help, action }) {
+  const [pos, setPos] = useState(null);
+  const [open, setOpen] = useState(false);
+  const btn = useRef(null);
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    window.addEventListener("scroll", close, true);
+    return () => window.removeEventListener("scroll", close, true);
+  }, [pos]);
+  const show = () => {
+    const r = btn.current.getBoundingClientRect();
+    const width = Math.min(300, window.innerWidth - 32);
+    const left = Math.max(
+      16,
+      Math.min(r.right - width, window.innerWidth - width - 16),
+    );
+    const below = window.innerHeight - r.bottom > 260;
+    setPos(
+      below
+        ? { left, width, top: r.bottom + 6 }
+        : { left, width, bottom: window.innerHeight - r.top + 6 },
+    );
+  };
+  const close = () => {
+    setOpen(false);
+    btn.current?.focus();
+  };
+  return (
+    <>
+      <button
+        ref={btn}
+        type="button"
+        className="math-value"
+        aria-label={`${label}: ${text}. Show the calculation`}
+        onMouseEnter={show}
+        onMouseLeave={() => setPos(null)}
+        onFocus={show}
+        onBlur={() => setPos(null)}
+        onClick={() => {
+          setPos(null);
+          setOpen(true);
+        }}
+      >
+        {text}
+      </button>
+      {pos &&
+        !open &&
+        createPortal(
+          <span
+            role="tooltip"
+            className="metric-help-pop"
+            style={{ position: "fixed", ...pos }}
+          >
+            <strong>{label}</strong>
+            <HelpBody help={help} />
+            <small>Click for details{action ? " or to use it" : ""}.</small>
+          </span>,
+          document.body,
+        )}
+      {open &&
+        createPortal(
+          <div className="modal-backdrop" onClick={close}>
+            <div
+              className="modal note-modal math-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="math-title"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.key === "Escape" && close()}
+            >
+              <span className="note-modal-kicker">How it’s calculated</span>
+              <h2 id="math-title">{label}</h2>
+              <div className="math-modal-body">
+                <HelpBody help={help} />
+              </div>
+              <div>
+                <button type="button" autoFocus={!action} onClick={close}>
+                  Close
+                </button>
+                {action && (
+                  <button
+                    type="button"
+                    className="primary"
+                    autoFocus
+                    onClick={() => {
+                      action.run();
+                      setOpen(false);
+                    }}
+                  >
+                    {action.label}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 // Long "includes" text reads better as short bullets, one per sentence.
@@ -2624,7 +2734,15 @@ function Peers({ c, results, update }) {
     writePeers(next);
   };
   const v = c.valuation,
-    stim = marketToday(v);
+    stim = marketToday(v),
+    stimCap = {
+      shares: v.current[v.shareBasis],
+      cash: v.current.cash,
+      debt: v.current.debt,
+      nci: v.current.nci,
+      priceDate: v.quoteDate,
+      capitalDate: v.current.date,
+    };
   const useMultiple = (metric, base, year, multiple) => {
     update("valuation.mode", "today");
     update("valuation.year", year);
@@ -2650,6 +2768,15 @@ function Peers({ c, results, update }) {
       path: `companies.${i}.years`,
       market: peerMarket(p),
       price: p.price,
+      cap: {
+        shares: p.shares,
+        cash: p.cash,
+        debt: p.debt,
+        nci: 0,
+        priceDate: p.priceDate,
+        capitalDate: p.capitalDate,
+      },
+      estimateSource: "Yahoo Finance consensus, read Nov 18, 2026",
       editable: true,
     })),
     {
@@ -2664,6 +2791,8 @@ function Peers({ c, results, update }) {
         ev: stim.ev,
       },
       price: v.quote,
+      cap: stimCap,
+      estimateSource: "Yahoo Finance consensus, read Nov 18, 2026",
       editable: true,
     },
     {
@@ -2677,9 +2806,85 @@ function Peers({ c, results, update }) {
         ev: stim.ev,
       },
       price: v.quote,
+      cap: stimCap,
+      estimateSource: `this scenario (${c.name})`,
       editable: false,
     },
   ];
+  // Plain-language math behind each multiple in the market table.
+  const multipleHelp = (g, kind, y) => {
+    const yr = g.years[y] || {},
+      label = peerYearLabel(y),
+      cap = g.cap;
+    const day = (d) =>
+      d && Number.isFinite(Date.parse(d))
+        ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })
+        : "date not set";
+    const evLines = [
+      [
+        "",
+        `Share price (${day(cap.priceDate)} close)`,
+        format(g.price, "price"),
+      ],
+      ["×", "Shares", format(cap.shares, "shares")],
+      ["=", "Market cap", format(g.market.marketCap)],
+      ["+", "Debt", format(cap.debt)],
+      ...(cap.nci ? [["+", "Minority interest", format(cap.nci)]] : []),
+      ["−", "Cash", format(cap.cash)],
+      ["=", "Enterprise value", format(g.market.ev)],
+    ];
+    const sources = `Sources: ${g.key === "stim" || g.key === "case" ? "price, cash, debt and shares from Today’s Valuation (section 6)" : `cash, debt and shares as of ${day(cap.capitalDate)}`}; ${label} figure from ${g.estimateSource}.`;
+    if (kind === "pe")
+      return {
+        what: `Share price ÷ ${label} EPS. How many years of earnings the market pays for.`,
+        calc: [
+          [
+            "",
+            `Share price (${day(cap.priceDate)} close)`,
+            format(g.price, "price"),
+          ],
+          ["÷", `${label} EPS`, format(yr.eps, "eps")],
+          ["=", "P/E", `${(g.price / yr.eps).toFixed(1)}×`],
+        ],
+        source: `Source: ${label} EPS from ${g.estimateSource}${g.key === "lfst" ? " (may be adjusted)" : ""}.`,
+      };
+    const metric = kind === "ebitda" ? "adj. EBITDA" : "revenue",
+      amount = kind === "ebitda" ? yr.ebitda : yr.revenue;
+    return {
+      what: `Enterprise value ÷ ${label} ${metric}.`,
+      calc: [
+        ...evLines,
+        ["÷", `${label} ${metric}`, format(amount)],
+        ["=", `EV / ${metric}`, `${(g.market.ev / amount).toFixed(1)}×`],
+      ],
+      source: sources,
+    };
+  };
+  const MultipleCell = ({ g, kind, year, value, use }) => (
+    <td>
+      {value === null ? (
+        "—"
+      ) : (
+        <MathValue
+          text={`${value.toFixed(1)}×`}
+          label={`${g.title} · ${kind === "pe" ? "P/E" : kind === "ebitda" ? "EV / EBITDA" : "EV / revenue"} ${peerYearLabel(year)}`}
+          help={multipleHelp(g, kind, year)}
+          action={
+            use && !readOnly
+              ? {
+                  label: `Use ${value.toFixed(1)}× in Valuation`,
+                  run: use,
+                }
+              : null
+          }
+        />
+      )}
+    </td>
+  );
   // Consensus table pairs each peer with the Neuronetics business it maps
   // to: BrainsWay → NeuroStar, LifeStance → Greenbrook.
   const segmentGroup = (s) => ({
@@ -2722,25 +2927,6 @@ function Peers({ c, results, update }) {
       );
     return val === null || val === undefined ? "—" : format(val, unit);
   };
-  const MultipleCell = ({ value, onUse, what }) =>
-    value === null ? (
-      <td>—</td>
-    ) : (
-      <td>
-        {readOnly ? (
-          `${value.toFixed(1)}×`
-        ) : (
-          <button
-            type="button"
-            className="metric-value use-multiple"
-            title={`Use ${value.toFixed(1)}× ${what} in the Valuation section`}
-            onClick={onUse}
-          >
-            {value.toFixed(1)}×
-          </button>
-        )}
-      </td>
-    );
   return (
     <section id="peers" className="model-section">
       <SectionTitle
@@ -2788,7 +2974,7 @@ function Peers({ c, results, update }) {
       </div>
       <div className="results-heading">
         <h3>How the market values them today</h3>
-        <span>Click a multiple to use it in Valuation</span>
+        <span>Hover a multiple to see the math · click for details</span>
       </div>
       <div className="table-scroll">
         <table className="model-table peers-multiples">
@@ -2828,9 +3014,11 @@ function Peers({ c, results, update }) {
                   <td>{format(g.market.marketCap)}</td>
                   <td>{format(g.market.ev)}</td>
                   <MultipleCell
+                    g={g}
+                    kind="revenue"
+                    year={2026}
                     value={ratio(g.market.ev, y6.revenue)}
-                    what="EV / FY2026E revenue"
-                    onUse={() =>
+                    use={() =>
                       useMultiple(
                         "revenue",
                         "ev",
@@ -2840,9 +3028,11 @@ function Peers({ c, results, update }) {
                     }
                   />
                   <MultipleCell
+                    g={g}
+                    kind="revenue"
+                    year={2027}
                     value={ratio(g.market.ev, y7.revenue)}
-                    what="EV / FY2027E revenue"
-                    onUse={() =>
+                    use={() =>
                       useMultiple(
                         "revenue",
                         "ev",
@@ -2851,20 +3041,25 @@ function Peers({ c, results, update }) {
                       )
                     }
                   />
-                  <td>
-                    {ratio(g.market.ev, y6.ebitda) === null
-                      ? "—"
-                      : `${ratio(g.market.ev, y6.ebitda).toFixed(1)}×`}
-                  </td>
                   <MultipleCell
-                    value={pe(y6.eps)}
-                    what="P/E on FY2026E EPS"
-                    onUse={() => useMultiple("pe", "market", 2026, pe(y6.eps))}
+                    g={g}
+                    kind="ebitda"
+                    year={2026}
+                    value={ratio(g.market.ev, y6.ebitda)}
                   />
                   <MultipleCell
+                    g={g}
+                    kind="pe"
+                    year={2026}
+                    value={pe(y6.eps)}
+                    use={() => useMultiple("pe", "market", 2026, pe(y6.eps))}
+                  />
+                  <MultipleCell
+                    g={g}
+                    kind="pe"
+                    year={2027}
                     value={pe(y7.eps)}
-                    what="P/E on FY2027E EPS"
-                    onUse={() => useMultiple("pe", "market", 2027, pe(y7.eps))}
+                    use={() => useMultiple("pe", "market", 2027, pe(y7.eps))}
                   />
                 </tr>
               );
