@@ -2786,6 +2786,11 @@ function Peers({ c, results }) {
     };
   };
   const byKey = Object.fromEntries(groups.map((g) => [g.key, g]));
+  const peerCategories = [
+    ["TMS devices", [byKey.bway, segmentGroup("ns")]],
+    ["Clinics", [byKey.lfst, segmentGroup("gb")]],
+    ["Consolidated", [byKey.stim, byKey.case]],
+  ].map(([cat, list]) => [cat, list.filter(Boolean)]);
   const orderedGroups = [
     byKey.bway,
     segmentGroup("ns"),
@@ -2878,11 +2883,6 @@ function Peers({ c, results }) {
       )}
     </td>
   );
-  const Badge = ({ kind }) => (
-    <span className={`source-badge ${kind}`}>
-      {kind === "model" ? "Your model" : "Analyst consensus"}
-    </span>
-  );
 
   const consensusGroups = orderedGroups;
   const lines = [
@@ -2958,6 +2958,9 @@ function Peers({ c, results }) {
           <thead>
             <tr>
               <th scope="col">7. Peers · today</th>
+              <th scope="col" className="source-column">
+                Source
+              </th>
               <th scope="col">Price</th>
               <th scope="col">Market cap</th>
               <th scope="col">EV</th>
@@ -2978,61 +2981,66 @@ function Peers({ c, results }) {
               </th>
             </tr>
           </thead>
-          <tbody>
-            {orderedGroups.map((g) => {
-              const y6 = g.years[2026] || {},
-                y7 = g.years[2027] || {};
-              const pe = (eps) =>
-                g.price > 0 && eps > 0 ? g.price / eps : null;
-              return (
-                <tr key={g.key} className={`source-${g.kind}`}>
-                  <th scope="row">
-                    <span className="peer-row-title">
-                      {g.title}
-                      <Badge kind={g.kind} />
-                    </span>
-                  </th>
-                  <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
-                  <td>
-                    {g.market.marketCap === null
-                      ? "—"
-                      : format(g.market.marketCap)}
-                  </td>
-                  <td>{format(g.market.ev)}</td>
-                  <MultipleCell
-                    g={g}
-                    kind="revenue"
-                    year={2026}
-                    value={ratio(g.market.ev, y6.revenue)}
-                  />
-                  <MultipleCell
-                    g={g}
-                    kind="revenue"
-                    year={2027}
-                    value={ratio(g.market.ev, y7.revenue)}
-                  />
-                  <MultipleCell
-                    g={g}
-                    kind="ebitda"
-                    year={2026}
-                    value={ratio(g.market.ev, y6.ebitda)}
-                  />
-                  <MultipleCell
-                    g={g}
-                    kind="pe"
-                    year={2026}
-                    value={pe(y6.eps)}
-                  />
-                  <MultipleCell
-                    g={g}
-                    kind="pe"
-                    year={2027}
-                    value={pe(y7.eps)}
-                  />
-                </tr>
-              );
-            })}
-          </tbody>
+          {peerCategories.map(([cat, members]) => (
+            <tbody key={cat}>
+              <tr className="peer-category">
+                <th scope="rowgroup" colSpan={10}>
+                  {cat}
+                </th>
+              </tr>
+              {members.map((g) => {
+                const y6 = g.years[2026] || {},
+                  y7 = g.years[2027] || {};
+                const pe = (eps) =>
+                  g.price > 0 && eps > 0 ? g.price / eps : null;
+                return (
+                  <tr key={g.key} className={`source-${g.kind}`}>
+                    <th scope="row">{g.title}</th>
+                    <td className="source-column">
+                      {g.kind === "model" ? "Your model" : "Analyst consensus"}
+                    </td>
+                    <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
+                    <td>
+                      {g.market.marketCap === null
+                        ? "—"
+                        : format(g.market.marketCap)}
+                    </td>
+                    <td>{format(g.market.ev)}</td>
+                    <MultipleCell
+                      g={g}
+                      kind="revenue"
+                      year={2026}
+                      value={ratio(g.market.ev, y6.revenue)}
+                    />
+                    <MultipleCell
+                      g={g}
+                      kind="revenue"
+                      year={2027}
+                      value={ratio(g.market.ev, y7.revenue)}
+                    />
+                    <MultipleCell
+                      g={g}
+                      kind="ebitda"
+                      year={2026}
+                      value={ratio(g.market.ev, y6.ebitda)}
+                    />
+                    <MultipleCell
+                      g={g}
+                      kind="pe"
+                      year={2026}
+                      value={pe(y6.eps)}
+                    />
+                    <MultipleCell
+                      g={g}
+                      kind="pe"
+                      year={2027}
+                      value={pe(y7.eps)}
+                    />
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
         </table>
       </div>
       {editing && !readOnly && (
@@ -3123,8 +3131,10 @@ function Peers({ c, results }) {
               <tr className={`peer-group source-${g.kind}`}>
                 <th scope="rowgroup" colSpan={5}>
                   <strong>{g.title}</strong>
-                  <Badge kind={g.kind} />
-                  <small>{g.sub}</small>
+                  <small>
+                    {g.kind === "model" ? "Your model" : "Analyst consensus"} ·{" "}
+                    {g.sub}
+                  </small>
                 </th>
               </tr>
               {lines.map(([k, label, unit]) => (
