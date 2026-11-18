@@ -556,6 +556,10 @@ export function formula(c, results, scope, key, y) {
   }
   const v = getAt(s, key),
     unit = ["basic", "diluted"].includes(key) ? "shares" : "money";
+  if (y === 2026 && unit === "money" && !scope && key in seed.nineMonths) {
+    const ytd = seed.nineMonths[key];
+    return `${money(ytd)} Q1–Q3 actual + ${money(v - ytd)} Q4 estimate = ${money(v)}. Set the Q4 estimate in the 2026 Baseline.`;
+  }
   return y === 2025
     ? `FY2025 annual reference: ${format(v, unit)}. From the 2025 Form 10-K (amounts converted from thousands to millions).`
     : `Editable FY${y} annual input: ${format(v, unit)}. Starts from the workbook snapshot of November 16, 2026. Changes stay in this scenario.`;

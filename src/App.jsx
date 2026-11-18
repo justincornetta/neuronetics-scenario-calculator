@@ -975,7 +975,7 @@ function TaxModeToggle({ mode, onChange }) {
     <span
       className="cost-mode-toggle"
       role="group"
-      aria-label="Enter income taxes for FY2026–FY2028 as"
+      aria-label="Enter income taxes for FY2027–FY2028 as"
     >
       {[
         ["dollars", "$", "Enter taxes as a dollar amount"],
@@ -1642,8 +1642,9 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
   const readOnly = useContext(ReadOnlyContext);
   const [modes, setMode] = useStoredModes("neuronetics-forecast-entry-modes");
   function renderInput(key, y) {
-    if (y === 2025) return null;
-    if (key === "corporate" && y > 2026) {
+    // FY2026 is set in the 2026 Baseline (Q1–Q3 actuals + Q4 estimate).
+    if (y < 2027) return null;
+    if (key === "corporate") {
       const prev = results[y - 1].corporate,
         cur = results[y].corporate;
       const canDollars = prev > 0;
@@ -1756,11 +1757,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
                       <TaxModeToggle
                         mode={c.forecast[2027].taxMode}
                         onChange={(m) => {
-                          for (const r of [
-                            "base",
-                            "forecast.2027",
-                            "forecast.2028",
-                          ])
+                          for (const r of ["forecast.2027", "forecast.2028"])
                             if (getAt(c, `${r}.taxMode`) !== m)
                               update(`${r}.taxMode`, m);
                         }}

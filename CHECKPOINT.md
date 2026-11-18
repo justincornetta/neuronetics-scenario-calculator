@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, FY2026 set only in baseline
+
+- Consolidated FY2026E interest, debt loss, other income, tax and NCI are now read-only (previously a second way to edit the baseline's full-year values); their disclosure reads Q1–Q3 actual + Q4 estimate. Tax $ / % toggle now covers FY2027–FY2028 only. FY2026 shares remain editable in EPS. Local case shows FY2026 debt loss $2.04m = $0.54m Q1–Q3 + $1.50m Q4 entered. `npm run verify` passes; browser checked. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, tax method folded into tax row
 
 - Removed the Tax method table; the Income tax row now has a $ / % label toggle (FY2026–FY2028 together) and shows rate inputs with the resulting dollars in % mode. With about $454M of federal NOLs, dollar tax near zero remains the sensible default even if the company turns profitable. `npm run verify` passes; local browser toggled % and back with results restored. Committed locally; not pushed or deployed pending Justin's approval.
