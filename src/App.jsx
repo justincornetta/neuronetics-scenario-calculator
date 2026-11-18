@@ -2680,6 +2680,29 @@ function Peers({ c, results, update }) {
       editable: false,
     },
   ];
+  // Consensus table pairs each peer with the Neuronetics business it maps
+  // to: BrainsWay → NeuroStar, LifeStance → Greenbrook.
+  const segmentGroup = (s) => ({
+    key: `seg-${s}`,
+    title: `${segNames[s]} · ${c.name}`,
+    sub: "This scenario’s segment forecast",
+    years: Object.fromEntries(
+      PEER_YEARS.map((y) => [
+        y,
+        { revenue: results[y][s].revenue, ebitda: null, eps: null },
+      ]),
+    ),
+    editable: false,
+  });
+  const byKey = Object.fromEntries(groups.map((g) => [g.key, g]));
+  const consensusGroups = [
+    byKey.bway,
+    segmentGroup("ns"),
+    byKey.lfst,
+    segmentGroup("gb"),
+    byKey.stim,
+    byKey.case,
+  ].filter(Boolean);
   const lines = [
     ["revenue", "Revenue", "money"],
     ["ebitda", "Adj. EBITDA", "money"],
@@ -2937,7 +2960,7 @@ function Peers({ c, results, update }) {
               ))}
             </tr>
           </thead>
-          {groups.map((g) => (
+          {consensusGroups.map((g) => (
             <tbody key={g.key}>
               <tr className="peer-group">
                 <th scope="rowgroup" colSpan={5}>
