@@ -571,7 +571,7 @@ function YoyNote({ change }) {
   const text = change.nm
     ? "N/M"
     : change.pts !== undefined
-      ? `${sign(change.pts)}${format(change.pts, "pct").replace("%", "")} pts`
+      ? `${sign(change.pts)}${format(change.pts, "pct").replace("%", "")} pp`
       : `${sign(change.pct)}${format(change.pct, "pct")}`;
   return <small className="yoy-note">{text} YoY</small>;
 }

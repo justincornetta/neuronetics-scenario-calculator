@@ -4,7 +4,7 @@
 
 ## Last session — November 18, 2026, baseline YoY, % entry and segment profit
 
-- Baseline now shows YoY change under each Q4 2026E value (vs Q4 2025) and FY2026E total (vs FY2025); margin in pts, sign flips/zero base N/M. Q4 header toggles entry between $m and % YoY (positive Q4 2025 bases only; values still stored as dollars; per-browser preference). Added a read-only Segment profit (loss) row per business.
+- Baseline now shows YoY change under each Q4 2026E value (vs Q4 2025) and FY2026E total (vs FY2025); margin in pp, sign flips/zero base N/M. Q4 header toggles entry between $m and % YoY (positive Q4 2025 bases only; values still stored as dollars; per-browser preference). Added a read-only Segment profit (loss) row per business.
 - `npm run verify` passes (33 tests). Local browser: YoY math spot-checked (GB Q4 revenue +13.7%, FY +16.5%), 20% growth entry produced $28.18m and was restored, segment profit GB Q4 $2.95m reconciles, console clean. Committed locally; not pushed or deployed pending Justin's approval. Follow-up: Q4 input boxes narrowed to 120px, right-aligned.
 
 ## Last session — November 18, 2026, year-header quarter expand
