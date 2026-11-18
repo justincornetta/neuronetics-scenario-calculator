@@ -416,7 +416,7 @@ test("post-offering defaults reconcile to the prospectus without the underwriter
   const r = calculate(c)[2026];
   assert.ok(r.common > 0);
   near(r.eps, r.common / s.diluted);
-  assert.match(formula(c, calculate(c), "", "diluted", 2026), /103.479311m/);
+  assert.match(formula(c, calculate(c), "", "diluted", 2026), /103\.48m/);
 });
 test("changing 2026 share counts preserves operating results and separate future and valuation inputs", () => {
   const old = newCase();

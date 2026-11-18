@@ -481,15 +481,15 @@ export function formula(c, results, scope, key, y) {
   const r = results[y],
     s = scope ? r[scope] : r,
     p = results[y - 1],
-    money = (v) => format(v, "money", 6),
-    pct = (v) => format(v, "pct", 6),
-    num = (v) => format(v, "shares", 6);
+    money = (v) => format(v, "money"),
+    pct = (v) => format(v, "pct"),
+    num = (v) => format(v, "shares");
   if (scope) {
     if (key === "gp")
       return `${money(s.revenue)} sales − ${money(s.cogs)} direct costs = ${money(s.gp)}`;
     if (key === "margin")
       return s.revenue > 0
-        ? `${money(s.gp)} gross profit ÷ ${money(s.revenue)} sales × 100 = ${pct(s.margin)}`
+        ? `${money(s.gp)} gross profit ÷ ${money(s.revenue)} sales = ${pct(s.margin)} gross margin`
         : "No gross margin: sales are zero.";
     if (key === "opex")
       return `${money(s.sga)} SG&A + ${money(s.rd)} research = ${money(s.opex)}`;
@@ -497,14 +497,14 @@ export function formula(c, results, scope, key, y) {
       return `${money(s.gp)} gross profit − ${money(s.opex)} operating expenses = ${money(s.profit)}. Unallocated G&A are deducted later.`;
     if (y === 2026 && key === "cogs") {
       const q = baselineQuarter(c, scope);
-      return `${money(seed.nineMonths[scope].cogs)} Q1–Q3 actual costs + ${money(q.cogs)} Q4 costs = ${money(s.cogs)} FY2026 cost of revenues. ${costMethod(c, 2026, scope).mode === "margin" ? `Q4 costs = ${money(q.revenue)} Q4 revenues × (1 − ${pct(q.margin ?? costMethod(c, 2026, scope).margin)} gross margin).` : "Q4 costs use your dollar input."}`;
+      return `${money(seed.nineMonths[scope].cogs)} Q1–Q3 actual costs + ${money(q.cogs)} Q4 costs = ${money(s.cogs)} FY2026 cost of revenues. ${costMethod(c, 2026, scope).mode === "margin" ? `Q4 costs = ${money(q.revenue)} Q4 revenues × (100% − ${pct(q.margin ?? costMethod(c, 2026, scope).margin)} gross margin).` : "Q4 costs use your dollar input."}`;
     }
     if (y > 2026) {
       const a = c.forecast[y][scope];
       if (key === "cogs") {
         const method = costMethod(c, y, scope);
         if (method.mode === "margin")
-          return `${money(s.revenue)} revenues × (1 − ${pct(a.margin)} gross margin) = ${money(s.cogs)} cost of revenues`;
+          return `${money(s.revenue)} revenues × (100% − ${pct(a.margin)} gross margin) = ${money(s.cogs)} cost of revenues`;
         if (method.basis === "dollars")
           return `Your ${y} cost of revenues input = ${money(s.cogs)}. Gross profit = ${money(s.revenue)} revenues − ${money(s.cogs)} costs = ${money(s.gp)}.`;
       }
@@ -523,7 +523,7 @@ export function formula(c, results, scope, key, y) {
       gp: `${money(r.revenue)} sales − ${money(r.cogs)} direct costs = ${money(r.gp)}`,
       margin:
         r.revenue > 0
-          ? `${money(r.gp)} ÷ ${money(r.revenue)} × 100 = ${pct(r.margin)}`
+          ? `${money(r.gp)} gross profit ÷ ${money(r.revenue)} sales = ${pct(r.margin)} gross margin`
           : "No gross margin: sales are zero.",
       "ns.opex": `${money(r.ns.sga)} SG&A + ${money(r.ns.rd)} research = ${money(r.ns.opex)}`,
       "gb.opex": `${money(r.gb.sga)} SG&A + ${money(r.gb.rd)} research = ${money(r.gb.opex)}`,
@@ -536,14 +536,14 @@ export function formula(c, results, scope, key, y) {
         r.common < 0
           ? `Common earnings are negative. Use ${num(r.basic)} basic shares; exclude additional shares that would make the loss per share look smaller.`
           : `Use the larger of ${num(r.basic)} basic and ${num(r.diluted)} total diluted shares = ${num(r.effectiveDiluted)}.`,
-      basicEPS: `${money(r.common)} common earnings ÷ ${num(r.basic)} basic shares = ${format(r.basicEPS, "eps", 6)}`,
-      eps: `${money(r.common)} common earnings ÷ ${num(r.effectiveDiluted)} effective diluted shares = ${format(r.eps, "eps", 6)}`,
+      basicEPS: `${money(r.common)} common earnings ÷ ${num(r.basic)} basic shares = ${format(r.basicEPS, "eps")}`,
+      eps: `${money(r.common)} common earnings ÷ ${num(r.effectiveDiluted)} effective diluted shares = ${format(r.eps, "eps")}`,
     };
     if (y === 2026 && ["basic", "diluted"].includes(key)) {
       const ref =
         key === "basic"
-          ? "77.728311m existing shares + 18.750000m new shares = 96.478311m"
-          : "96.478311m basic + 0.186000m options + 4.456000m service RSUs + 0.409000m performance RSUs + 1.950000m warrants = 103.479311m";
+          ? "77.73m existing shares + 18.75m new shares = 96.48m"
+          : "96.48m basic + 0.19m options + 4.46m service RSUs + 0.41m performance RSUs + 1.95m warrants = 103.48m";
       return `Current FY2026 input: ${num(r[key])}. Post-offering reference: ${ref}. Excludes the underwriters’ option and ungranted plan reserves. This is a point-in-time scenario input, not an annual weighted average. The diluted reference adds awards without exercise proceeds or a treasury-stock calculation.`;
     }
     if (map[key]) return map[key];
@@ -555,8 +555,8 @@ export function formula(c, results, scope, key, y) {
   const v = getAt(s, key),
     unit = ["basic", "diluted"].includes(key) ? "shares" : "money";
   return y === 2025
-    ? `FY2025 annual reference: ${format(v, unit, 6)}. From the 2025 Form 10-K (amounts converted from thousands to millions).`
-    : `Editable FY${y} annual input: ${format(v, unit, 6)}. Starts from the workbook snapshot of November 16, 2026. Changes stay in this scenario.`;
+    ? `FY2025 annual reference: ${format(v, unit)}. From the 2025 Form 10-K (amounts converted from thousands to millions).`
+    : `Editable FY${y} annual input: ${format(v, unit)}. Starts from the workbook snapshot of November 16, 2026. Changes stay in this scenario.`;
 }
 export function referenceGrowth(scope, driver, y, results) {
   const key = {

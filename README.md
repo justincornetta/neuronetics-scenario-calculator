@@ -33,7 +33,7 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 8. Use “Share read-only” to create a fixed snapshot of the selected case. Anyone with that link can view it, expand calculations and export a copy; they cannot edit your saved scenario. Future edits stay private. Use “Shared links” to revoke access.
 9. The owner can use “Invitations” to generate private access links for other people. Copy and send a link yourself; the app sends no email. Each invited account gets a separate private workspace.
 
-Dollar amounts and shares use millions, except EPS and price. Inputs and results display rounded values; calculations preserve full precision. Expand formulas for more digits. Editing an input replaces its full stored value with the entered number.
+Dollar amounts and shares use millions, except EPS and price. Inputs, results and calculation disclosures display rounded values; calculations preserve full precision internally. Editing an input replaces its full stored value with the entered number.
 
 ## Sources and financial conventions
 

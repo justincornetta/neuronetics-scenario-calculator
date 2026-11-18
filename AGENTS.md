@@ -74,3 +74,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Each segment in the baseline ends with a read-only, expandable Segment profit (loss) row (gross profit − SG&A − R&D, before unallocated G&A).
 
 - (Nov 18) Baseline Q4 input boxes are compact (120px, right-aligned) rather than filling the column.
+
+## November 18 readable calculations
+
+- Calculation disclosures use the same rounding as the table (money 2 decimals, % 1, EPS 3, price 2, shares 2), not 6-decimal precision. Simple add/subtract calculations render as stacked lines (− / = column, labels, right-aligned amounts, bold total); multiplication/division formulas stay as short sentences. Avoid "× 100" style notation.

@@ -622,7 +622,7 @@ main {
 .total-row td {
   font-weight: 600;
 }
-.calculation-row td {
+.calculation-row > td {
   padding: 18px 20px !important;
   text-align: left;
   background: var(--surface);
@@ -1343,7 +1343,7 @@ footer {
   .model-table .calc-affordance {
     opacity: 1;
   }
-  .calculation-row td {
+  .calculation-row > td {
     max-width: 650px;
   }
   .calculation-row .formula {
@@ -2017,4 +2017,68 @@ select:disabled {
 .baseline-table td.editable-column .number-field {
   width: 120px;
   margin-left: auto;
+}
+
+.formula-stack {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.formula-stack table {
+  border-collapse: collapse;
+  width: auto;
+  min-width: 260px;
+}
+.formula-stack td {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+}
+.formula-stack td.op {
+  width: 18px;
+  color: var(--muted);
+}
+.formula-stack td:nth-child(2)::first-letter {
+  text-transform: uppercase;
+}
+.formula-stack td.amount {
+  padding-left: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.formula-stack tr.total td {
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink);
+}
+.formula-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.model-table .formula-stack td,
+.baseline-table .formula-stack td {
+  padding: 2px 12px 2px 0;
+  min-width: 0;
+  width: auto;
+  position: static;
+  box-shadow: none;
+}
+.model-table .formula-stack td.op,
+.baseline-table .formula-stack td.op {
+  width: 14px;
+  padding-right: 8px;
+}
+.model-table .formula-stack td.amount,
+.baseline-table .formula-stack td.amount {
+  padding-left: 24px;
+  padding-right: 0;
+}
+.model-table .formula-stack tr.total td,
+.baseline-table .formula-stack tr.total td {
+  padding-top: 5px;
 }

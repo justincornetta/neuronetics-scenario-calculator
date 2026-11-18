@@ -359,9 +359,10 @@ function MetricRow({
                 </button>
               ))}
             </div>
-            <p className="formula">
-              {formula(c, results, scope, key, current)}
-            </p>
+            <Formula
+              text={formula(c, results, scope, key, current)}
+              resultLabel={label}
+            />
             <SourceNote year={current} metric={key} />
           </td>
         </tr>
@@ -555,6 +556,62 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
         or focus a result, then click to explore its calculation.
       </p>
     </section>
+  );
+}
+// Lays out simple "a + b − c = d" calculations as stacked lines; anything
+// else (multiplication, division, parentheses) stays a sentence.
+function Formula({ text, resultLabel }) {
+  const eq = text.indexOf(" = ");
+  const lhs = eq > 0 ? text.slice(0, eq) : "";
+  const simple =
+    lhs && /^−?\$/.test(lhs) && !/[×÷()]/.test(lhs) && / [+−] −?\$/.test(lhs);
+  if (!simple) return <p className="formula">{text}</p>;
+  const rest = text.slice(eq + 3);
+  const stop = rest.search(/\.(\s|$)/);
+  const rhs = stop >= 0 ? rest.slice(0, stop) : rest;
+  const note = stop >= 0 ? rest.slice(stop + 1).trim() : "";
+  const split = (t) => {
+    const m = t.match(/^(−?\$?[\d,.]+[m%]?)\s*(.*)$/);
+    return m ? [m[1], m[2]] : ["", t];
+  };
+  const parts = lhs.split(/ ([+−]) (?=−?\$)/);
+  const lines = [{ op: "", term: parts[0] }];
+  for (let i = 1; i < parts.length; i += 2)
+    lines.push({ op: parts[i], term: parts[i + 1] });
+  const [total, totalLabel] = split(rhs.replace(/,.*$/, ""));
+  const qualifier = rhs.includes(",")
+    ? rhs.slice(rhs.indexOf(",") + 1).trim()
+    : "";
+  return (
+    <div className="formula-stack">
+      <table>
+        <tbody>
+          {lines.map(({ op, term }, i) => {
+            const [amount, label] = split(term);
+            return (
+              <tr key={i}>
+                <td className="op">{op}</td>
+                <td>{label}</td>
+                <td className="amount">{amount}</td>
+              </tr>
+            );
+          })}
+          <tr className="total">
+            <td className="op">=</td>
+            <td>{totalLabel || resultLabel || "Result"}</td>
+            <td className="amount">{total}</td>
+          </tr>
+        </tbody>
+      </table>
+      {(qualifier || note) && (
+        <p className="formula-note">
+          {[qualifier && qualifier[0].toUpperCase() + qualifier.slice(1), note]
+            .filter(Boolean)
+            .join(". ")
+            .replace(/\.?$/, ".")}
+        </p>
+      )}
+    </div>
   );
 }
 const ENTRY_KEY = "neuronetics-baseline-entry";
@@ -983,20 +1040,20 @@ function Baseline({ c, update, results }) {
                       );
                     const explainText = (p) => {
                       const r = segment(p.raw[s]),
-                        money = (v) => format(v, "money", 6);
+                        money = (v) => format(v, "money");
                       if (key === "profit")
                         return `${money(r.gp)} gross profit − ${money(r.sga)} SG&A − ${money(r.rd)} R&D = ${money(r.profit)} segment profit (loss), before unallocated corporate G&A.`;
                       if (key === "gp")
                         return `${money(r.revenue)} revenues − ${money(r.cogs)} cost of revenues = ${money(r.gp)} gross profit.`;
                       if (key === "margin")
                         return r.revenue > 0
-                          ? `${money(r.gp)} gross profit ÷ ${money(r.revenue)} revenues × 100 = ${format(r.margin, "pct", 6)}.`
+                          ? `${money(r.gp)} gross profit ÷ ${money(r.revenue)} revenues = ${format(r.margin, "pct")} gross margin.`
                           : "Gross margin is not meaningful when revenues are zero.";
                       if (p.id === "2026")
-                        return `${money(seed.nineMonths[s].cogs)} Q1–Q3 actual costs + ${money(q4.cogs)} Q4 costs = ${money(r.cogs)} full-year costs.`;
+                        return `${money(seed.nineMonths[s].cogs)} Q1–Q3 actual costs + ${money(q4.cogs)} Q4 estimate = ${money(r.cogs)} full-year cost of revenues.`;
                       if (p.id === "q4" && method === "margin")
-                        return `${money(r.revenue)} Q4 revenues × (1 − ${format(r.margin, "pct", 6)} gross margin) = ${money(r.cogs)} Q4 costs.`;
-                      return `${money(r.cogs)} cost of revenues: ${p.id === "q4" ? "your Q4 dollar input" : "historical reference"}. Gross profit = ${money(r.revenue)} revenues − ${money(r.cogs)} costs = ${money(r.gp)}.`;
+                        return `${money(r.revenue)} Q4 revenues × (100% − ${format(r.margin, "pct")} gross margin) = ${money(r.cogs)} Q4 cost of revenues.`;
+                      return `${money(r.revenue)} revenues − ${money(r.cogs)} cost of revenues = ${money(r.gp)} gross profit. Cost of revenues is ${p.id === "q4" ? "your Q4 estimate" : "the reported figure"}.`;
                     };
                     return (
                       <React.Fragment key={g.path}>
@@ -1131,7 +1188,10 @@ function Baseline({ c, update, results }) {
                               <strong>
                                 {group.name} · {g.label} · {selected.label}
                               </strong>
-                              <p>{explainText(selected)}</p>
+                              <Formula
+                                text={explainText(selected)}
+                                resultLabel={g.label}
+                              />
                             </td>
                           </tr>
                         )}
@@ -1369,9 +1429,9 @@ function Shares({ c, results, update, expanded, setExpanded }) {
         <div>
           <p>
             <strong>FY2026 post-offering defaults:</strong>{" "}
-            {format(POST_OFFERING.basic, "shares", 6)} basic and{" "}
-            {format(POST_OFFERING.diluted, "shares", 6)} fully diluted,
-            excluding the underwriters’ option. These are editable point-in-time
+            {format(POST_OFFERING.basic, "shares")} basic and{" "}
+            {format(POST_OFFERING.diluted, "shares")} fully diluted, excluding
+            the underwriters’ option. These are editable point-in-time
             assumptions for scenario EPS, not annual weighted-average shares.
             Use annual averages when modeling reported EPS. FY2027–FY2028 keep
             your separate share assumptions.
@@ -1486,14 +1546,14 @@ function valuationFormula(c, v) {
   const calc = valueCase(c, v),
     r = calculate(c)[v.year],
     cap = v.mode === "today" ? v.current : v.target,
-    m = (n) => format(n, "money", 6);
+    m = (n) => format(n, "money");
   if (calc.reason) return calc.reason;
   const base =
     v.metric === "pe"
-      ? `${format(r.eps, "eps", 6)} diluted EPS × ${v.multiple} = ${format(calc.price, "price", 6)} per share`
+      ? `${format(r.eps, "eps")} diluted EPS × ${v.multiple} = ${format(calc.price, "price")} per share`
       : v.metric === "market"
-        ? `${m(r.common)} shareholder profit × ${v.multiple} = ${m(calc.equity)} equity value; ÷ ${format(calc.shares, "shares", 6)} shares = ${format(calc.price, "price", 6)} per share`
-        : `${m(r.op)} operating profit × ${v.multiple} = ${m(calc.ev)} enterprise value. + ${m(cap.cash)} cash − ${m(cap.debt)} debt − ${m(cap.nci)} minority equity − ${m(cap.preferred)} preferred claims = ${m(calc.equity)} common equity. ÷ ${format(calc.shares, "shares", 6)} shares = ${format(calc.price, "price", 6)} per share.`;
+        ? `${m(r.common)} shareholder profit × ${v.multiple} = ${m(calc.equity)} equity value; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")} per share`
+        : `${m(r.op)} operating profit × ${v.multiple} = ${m(calc.ev)} enterprise value. + ${m(cap.cash)} cash − ${m(cap.debt)} debt − ${m(cap.nci)} minority equity − ${m(cap.preferred)} preferred claims = ${m(calc.equity)} common equity. ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")} per share.`;
   return base;
 }
 function Valuation({ c, update }) {
@@ -1637,10 +1697,10 @@ function Valuation({ c, update }) {
           <p className="formula">{calc.reason || equation}</p>
           {v.mode === "future" && (
             <p>
-              {format(calc.price, "price", 6)} future target ÷ (1 +{" "}
+              {format(calc.price, "price")} future target ÷ (1 +{" "}
               {format(v.discount, "pct")})^
-              {Number.isFinite(calc.years) ? calc.years.toFixed(6) : "N/M"}{" "}
-              years = {format(calc.present, "price", 6)} present value.
+              {Number.isFinite(calc.years) ? calc.years.toFixed(2) : "N/M"}{" "}
+              years = {format(calc.present, "price")} present value.
             </p>
           )}
           <p className="source-note">
@@ -1904,9 +1964,9 @@ function Compare({ cases, c, onClose }) {
                         );
                       })}
                       <p>
-                        Change: {format(getAt(B[year], k), u, 6)} − (
-                        {format(getAt(A[year], k), u, 6)}) ={" "}
-                        {format(getAt(B[year], k) - getAt(A[year], k), u, 6)}.
+                        Change: {format(getAt(B[year], k), u)} − (
+                        {format(getAt(A[year], k), u)}) ={" "}
+                        {format(getAt(B[year], k) - getAt(A[year], k), u)}.
                       </p>
                       <p>
                         FY2025 reference:{" "}
@@ -1967,7 +2027,7 @@ function Compare({ cases, c, onClose }) {
                       {valuationFormula(item, settings)}{" "}
                       {settings.mode === "future" &&
                         !val.reason &&
-                        `${format(val.price, "price", 6)} ÷ (1 + ${format(settings.discount, "pct")})^${val.years.toFixed(6)} years = ${format(val.present, "price", 6)} present value.`}
+                        `${format(val.price, "price")} ÷ (1 + ${format(settings.discount, "pct")})^${val.years.toFixed(2)} years = ${format(val.present, "price")} present value.`}
                     </p>
                   ))}
                   <p>FY2025: N/M because earnings were negative.</p>
@@ -2020,7 +2080,7 @@ function Compare({ cases, c, onClose }) {
             "eps",
             6,
           )}
-          . Together: {format(B[year].eps - A[year].eps, "eps", 6)}.
+          . Together: {format(B[year].eps - A[year].eps, "eps")}.
         </p>
         <p className="table-note">
           Share value: {format(av.present, "price")} →{" "}

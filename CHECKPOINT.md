@@ -2,6 +2,11 @@
 
 ## Status
 
+## Last session — November 18, 2026, readable calculations
+
+- Calculation disclosures (baseline, forecast, comparison, valuation) now use display rounding instead of 6 decimals; simple +/− calculations render as stacked lines with a bold total; wording simplified (no "× 100"). One test updated to expect the rounded 103.48m share text; model values unchanged.
+- `npm run verify` passes (33 tests). Local browser: baseline segment profit and consolidated 2027 gross profit disclosures checked, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, baseline YoY, % entry and segment profit
 
 - Baseline now shows YoY change under each Q4 2026E value (vs Q4 2025) and FY2026E total (vs FY2025); margin in pp, sign flips/zero base N/M. Q4 header toggles entry between $m and % YoY (positive Q4 2025 bases only; values still stored as dollars; per-browser preference). Added a read-only Segment profit (loss) row per business.
