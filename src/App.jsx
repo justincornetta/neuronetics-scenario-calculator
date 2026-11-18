@@ -1,10 +1,12 @@
 import React, {
+  useId,
   useEffect,
   useRef,
   useState,
   createContext,
   useContext,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   CaretDown,
   CaretRight,
@@ -46,6 +48,7 @@ import {
   segment,
 } from "./model.js";
 import quarterly from "./quarterly.json";
+import { helpFor } from "./metricHelp.js";
 const ReadOnlyContext = createContext(false);
 function ModelInput(props) {
   const readOnly = useContext(ReadOnlyContext);
@@ -113,6 +116,70 @@ function initial() {
     };
   }
   return { cases: [newCase()], warning: "" };
+}
+function HelpTip({ help, label }) {
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  const id = useId();
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [pos]);
+  if (!help) return null;
+  const open = () => {
+    const r = btn.current.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 32);
+    const left = Math.max(16, Math.min(r.left, window.innerWidth - width - 16));
+    const below = window.innerHeight - r.bottom > 220;
+    setPos(
+      below
+        ? { left, width, top: r.bottom + 6 }
+        : { left, width, bottom: window.innerHeight - r.top + 6 },
+    );
+  };
+  return (
+    <span
+      className="metric-help"
+      onMouseEnter={open}
+      onMouseLeave={() => setPos(null)}
+    >
+      <button
+        ref={btn}
+        type="button"
+        className="metric-help-button"
+        aria-label={`What is ${label}?`}
+        aria-describedby={pos ? id : undefined}
+        aria-expanded={!!pos}
+        onClick={() => !pos && open()}
+        onFocus={open}
+        onBlur={() => setPos(null)}
+        onKeyDown={(e) => e.key === "Escape" && setPos(null)}
+      >
+        <Info size={14} />
+      </button>
+      {pos &&
+        createPortal(
+          <span
+            role="tooltip"
+            id={id}
+            className="metric-help-pop"
+            style={{ position: "fixed", ...pos }}
+          >
+            <strong>{label}</strong>
+            <span>{help.what}</span>
+            {help.includes && <span>{help.includes}</span>}
+            {help.source && <small>{help.source}</small>}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
 }
 function NumberInput({
   value,
@@ -297,21 +364,24 @@ function MetricRow({
         className={`metric-row ${["profit", "op", "common", "eps", "net", "gp", "opex"].includes(key) ? "total-row" : ""} ${isOpen ? "expanded-row" : ""}`}
       >
         <th scope="row">
-          <button
-            className="metric-name"
-            onClick={() => toggle(current ?? 2028)}
-            aria-expanded={isOpen}
-            aria-controls={`calc-${id}`}
-          >
-            <span>
-              <strong>{label}</strong>
-              <small>{description}</small>
-            </span>
-            <span className="calc-affordance">
-              {isOpen ? <CaretDown /> : <CaretRight />}
-              <span>{isOpen ? "Hide" : "Explain"}</span>
-            </span>
-          </button>
+          <div className="metric-label-wrap">
+            <button
+              className="metric-name"
+              onClick={() => toggle(current ?? 2028)}
+              aria-expanded={isOpen}
+              aria-controls={`calc-${id}`}
+            >
+              <span>
+                <strong>{label}</strong>
+                <small>{description}</small>
+              </span>
+              <span className="calc-affordance">
+                {isOpen ? <CaretDown /> : <CaretRight />}
+                <span>{isOpen ? "Hide" : "Explain"}</span>
+              </span>
+            </button>
+            <HelpTip help={helpFor(scope, key)} label={label} />
+          </div>
         </th>
         {YEARS.map((y) => (
           <td key={y} className={y === 2025 ? "history" : ""}>
@@ -1080,6 +1150,10 @@ function Baseline({ c, update, results }) {
                               ) : (
                                 g.label
                               )}
+                              <HelpTip
+                                help={helpFor(s, key || g.path)}
+                                label={g.label}
+                              />
                               {key === "cogs" && !readOnly && (
                                 <CostModeToggle
                                   segmentName={group.name}
@@ -2522,14 +2596,6 @@ export function App({
               {label}
             </a>
           ))}
-          <div className="nav-note">
-            <span className="eyebrow">YOUR MODEL</span>
-            <p>
-              {readOnly ? "Explore the assumptions." : "Change the inputs."}
-              <br />
-              Follow the results.
-            </p>
-          </div>
         </nav>
         <main id="main">
           {compare && (

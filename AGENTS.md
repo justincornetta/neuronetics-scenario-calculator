@@ -78,3 +78,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 18 readable calculations
 
 - Calculation disclosures use the same rounding as the table (money 2 decimals, % 1, EPS 3, price 2, shares 2), not 6-decimal precision. Simple add/subtract calculations render as stacked lines (− / = column, labels, right-aligned amounts, bold total); multiplication/division formulas stay as short sentences. Avoid "× 100" style notation.
+
+## November 18 metric help and sidebar
+
+- Every metric label (baseline and forecast/earnings tables) has an ⓘ help popover on hover, focus or click: what it is, what it includes, and the filing source. Text lives in `src/metricHelp.js`, written in plain language and grounded in the 2025 10-K segment and tax notes and the September 2026 10-Q (business overview, notes 20–21). Keep definitions company-specific; do not invent composition the filings don't state.
+- The Reconciliation adjustment is explained as a spare model line (normally zero because segment costs plus Unallocated G&A already equal reported operating expenses).
+- Removed the sidebar “Your model / Change the inputs. Follow the results.” note.

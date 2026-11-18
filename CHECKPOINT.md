@@ -2,6 +2,11 @@
 
 ## Status
 
+## Last session — November 18, 2026, metric help popovers
+
+- Added ⓘ help popovers to every metric label in the baseline and forecast/earnings tables (`src/metricHelp.js`, sourced to the 2025 10-K and Sept 2026 10-Q). Popovers render in a portal so sticky table columns don't cover them; they close on scroll, blur, mouse-out or Escape. Removed the sidebar “Your model” note. A CSS clean-up briefly broke the dev stylesheet; restored from HEAD and reapplied only the intended changes.
+- `npm run verify` passes (33 tests). Local browser: baseline Reconciliation adjustment and earnings-table NCI popovers display fully; console clean after reload. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, per-row entry toggles
 
 - Replaced the single $m / % YoY toggle in the Q4 column header with a toggle beside each eligible Q4 input (positive Q4 2025 base). Choices persist per row in this browser only. `npm run verify` passes; local browser confirmed independent row states and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
