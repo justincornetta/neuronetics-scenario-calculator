@@ -17,7 +17,7 @@ test("database denies anonymous access, cross-account reads, direct writes and i
       ),
     );
     await db.exec(
-      `insert into auth.users values ('${alice}'),('${bob}');insert into public.app_members(user_id,email) values ('${alice}','alice@example.test'),('${bob}','bob@example.test');insert into public.scenario_workspaces(owner_id,document) values ('${alice}','{"cases":[{"name":"Alice private"}]}'),('${bob}','{"cases":[{"name":"Bob private"}]}');`,
+      `insert into auth.users values ('${alice}'),('${bob}');insert into public.app_members(user_id,username) values ('${alice}','alice'),('${bob}','bob');insert into public.scenario_workspaces(owner_id,document) values ('${alice}','{"cases":[{"name":"Alice private"}]}'),('${bob}','{"cases":[{"name":"Bob private"}]}');`,
     );
     await db.exec("set role anon");
     for (const table of [
@@ -25,6 +25,8 @@ test("database denies anonymous access, cross-account reads, direct writes and i
       "scenario_workspaces",
       "scenario_shares",
       "app_settings",
+      "account_recovery",
+      "invites",
     ])
       await assert.rejects(
         db.query(`select * from public.${table}`),
@@ -72,6 +74,25 @@ test("database denies anonymous access, cross-account reads, direct writes and i
     );
     await assert.rejects(
       db.query("select * from public.scenario_shares"),
+      /permission denied/,
+    );
+    // Recovery codes, lockout counters and invite codes are service-only,
+    // even for the account they belong to.
+    await db.exec(
+      `reset role;insert into public.account_recovery(user_id,code_hash) values ('${alice}','x');insert into public.invites(code_hash,created_by,expires_at) values ('y','${alice}',now()+interval '7 days');set role authenticated;select set_config('request.jwt.claim.sub','${alice}',false);`,
+    );
+    for (const table of ["account_recovery", "invites"]) {
+      await assert.rejects(
+        db.query(`select * from public.${table}`),
+        /permission denied/,
+      );
+      await assert.rejects(
+        db.query(`delete from public.${table}`),
+        /permission denied/,
+      );
+    }
+    await assert.rejects(
+      db.query(`update public.app_members set username='mallory'`),
       /permission denied/,
     );
     await db.exec(

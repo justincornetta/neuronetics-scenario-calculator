@@ -2,7 +2,8 @@
 -- scenario-api, which validates membership, ownership, payload and revision.
 create table public.app_members (
   user_id uuid primary key references auth.users(id),
-  email text not null unique,
+  email text unique,
+  username text unique check (username ~ '^[a-z0-9_]{3,24}$'),
   role text not null default 'member' check (role in ('owner','member')),
   active boolean not null default true,
   created_at timestamptz not null default now()
@@ -45,4 +46,33 @@ create table public.app_settings (key text primary key, value jsonb not null);
 alter table public.app_settings enable row level security;
 revoke all on public.app_settings from anon, authenticated;
 
-grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings to service_role;
+-- Recovery codes and lockout counters are service-only: never readable by clients.
+create table public.account_recovery (
+  user_id uuid primary key references public.app_members(user_id),
+  code_hash text not null,
+  created_at timestamptz not null default now(),
+  failed_attempts integer not null default 0 check (failed_attempts >= 0),
+  locked_until timestamptz
+);
+alter table public.account_recovery enable row level security;
+revoke all on public.account_recovery from anon, authenticated;
+
+-- Single-use invite codes, stored only as SHA-256 hashes. claim_user_id lets an
+-- existing (email-based) account choose a username without losing its data.
+create table public.invites (
+  id uuid primary key default gen_random_uuid(),
+  code_hash text not null unique,
+  created_by uuid references public.app_members(user_id),
+  claim_user_id uuid references public.app_members(user_id),
+  label text check (char_length(label) <= 60),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  used_by uuid references public.app_members(user_id),
+  revoked boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index invites_created_by on public.invites(created_by);
+alter table public.invites enable row level security;
+revoke all on public.invites from anon, authenticated;
+
+grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.account_recovery, public.invites to service_role;

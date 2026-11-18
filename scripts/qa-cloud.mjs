@@ -1,31 +1,164 @@
 // Local-only UI fixture. Never deployed; real backend checks are required before release.
-import http from 'node:http';
-import { createServer } from 'vite';
-import { newCase } from '../src/model.js';
-const user={id:'11111111-1111-4111-8111-111111111111',email:'owner@example.test',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
-const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
-const jwt=`${enc({alg:'HS256',typ:'JWT'})}.${enc({sub:user.id,email:user.email,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),iss:'http://127.0.0.1:4180/auth/v1'})}.fixture`;
-let workspace={document:{version:1,cases:[newCase('QA base case')]},revision:1,updated_at:new Date().toISOString(),role:'owner'},shares=[];
-const server=http.createServer(async(req,res)=>{
- res.setHeader('Access-Control-Allow-Origin','http://127.0.0.1:4181');res.setHeader('Access-Control-Allow-Headers','authorization,apikey,content-type,x-client-info,x-supabase-api-version');res.setHeader('Access-Control-Allow-Methods','POST,GET,PUT,OPTIONS');res.setHeader('Content-Type','application/json');
- if(req.method==='OPTIONS'){res.end();return;}
- let body='';for await(const chunk of req)body+=chunk;let b=body?JSON.parse(body):{};let data={};
- if(req.url.startsWith('/auth/v1/token')||req.url==='/auth/v1/verify')data={access_token:jwt,refresh_token:'fixture-refresh',expires_in:3600,token_type:'bearer',user};
- else if(req.url.startsWith('/auth/v1/user'))data=user;
- else if(req.url.startsWith('/auth/v1/logout'))data={};
- else if(req.url==='/functions/v1/scenario-api'){
-  if(b.action==='load')data=workspace;
-  else if(b.action==='save'){workspace={...workspace,document:b.document,revision:workspace.revision+1};data={revision:workspace.revision};}
-  else if(b.action==='share'){const item={id:crypto.randomUUID(),token:'a'.repeat(64),snapshot:structuredClone(workspace.document.cases.find(c=>c.id===b.caseId)),createdAt:new Date().toISOString(),revoked:false};shares.push(item);data=item;}
-  else if(b.action==='shares')data={shares:shares.map(s=>({...s,name:s.snapshot.name}))};
-  else if(b.action==='shared'){const s=shares.find(s=>s.token===b.token&&!s.revoked);if(s)data={snapshot:s.snapshot,createdAt:s.createdAt,modelVersion:1};else{res.statusCode=404;data={error:'This share link is unavailable or has been revoked.'};}}
-  else if(b.action==='revoke'){shares=shares.map(s=>s.id===b.id?{...s,revoked:true}:s);data={ok:true};}
-  else if(b.action==='invite')data={tokenHash:'local-fixture-invitation',type:'invite'};
-  else if(b.action==='members')data={members:[{user_id:user.id,email:user.email,role:'owner',active:true}]};
-  else {res.statusCode=400;data={error:'Fixture action not supported'};}
- }else {res.statusCode=404;}
- res.end(JSON.stringify(data));
+// Fake Supabase Auth + scenario-api on 4180, app on 4181. State resets on restart.
+//   Owner:   username "owner", password "fixture-pass", recovery code AAAAA-AAAAA-AAAAA-AAAAA
+//   Invite:  http://127.0.0.1:4181/?join=bbbb…(64 × b)
+import http from "node:http";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+import { newCase } from "../src/model.js";
+import {
+  ACCOUNT_EMAIL_DOMAIN,
+  INVITE_DAYS,
+  newRecoveryCode,
+  normalizeRecoveryCode,
+  normalizeUsername,
+  passwordProblem,
+  usernameProblem,
+} from "../src/accounts.js";
+
+const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
+const accounts = new Map(); // user id -> account
+const invites = [];
+function addAccount(username, password, role = "member", recovery = newRecoveryCode()) {
+  const id = crypto.randomUUID();
+  accounts.set(id, {
+    id,
+    username,
+    password,
+    role,
+    active: true,
+    recovery: normalizeRecoveryCode(recovery),
+    failed: 0,
+    lockedUntil: 0,
+    created_at: new Date().toISOString(),
+    workspace: { document: { version: 1, cases: [newCase("QA base case")] }, revision: 1, updated_at: new Date().toISOString() },
+  });
+  return id;
+}
+const ownerId = addAccount("owner", "fixture-pass", "owner", "AAAAA-AAAAA-AAAAA-AAAAA");
+invites.push({ id: crypto.randomUUID(), code: "b".repeat(64), label: "QA invite", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), usedAt: null, usedBy: null, revoked: false, createdBy: ownerId });
+
+const userOf = (a) => ({ id: a.id, email: `${a.username}@${ACCOUNT_EMAIL_DOMAIN}`, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} });
+function session(a) {
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = `${enc({ alg: "HS256", typ: "JWT" })}.${enc({ sub: a.id, email: userOf(a).email, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now, iss: "http://127.0.0.1:4180/auth/v1" })}.fixture`;
+  return { access_token: jwt, refresh_token: `refresh-${a.id}`, expires_in: 3600, expires_at: now + 3600, token_type: "bearer", user: userOf(a) };
+}
+function caller(req) {
+  const token = req.headers.authorization?.replace(/^Bearer /i, "");
+  if (!token || token.split(".").length !== 3) return null;
+  try {
+    return accounts.get(JSON.parse(Buffer.from(token.split(".")[1], "base64url")).sub) || null;
+  } catch {
+    return null;
+  }
+}
+const byName = (u) => [...accounts.values()].find((a) => a.username === normalizeUsername(u));
+
+function api(b, me) {
+  if (b.action === "join") {
+    const inv = invites.find((i) => i.code === b.code);
+    if (!inv || inv.revoked || inv.usedAt || new Date(inv.expiresAt) <= new Date()) return [404, { error: "This invite link has expired, been used or been cancelled. Ask for a new one." }];
+    const problem = usernameProblem(b.username) || passwordProblem(b.password);
+    if (problem) return [400, { error: problem }];
+    if (byName(b.username)) return [409, { error: "That username is taken. Try another.", field: "username" }];
+    const code = newRecoveryCode();
+    const id = addAccount(normalizeUsername(b.username), b.password, "member", code);
+    Object.assign(inv, { usedAt: new Date().toISOString(), usedBy: accounts.get(id).username });
+    return [200, { username: accounts.get(id).username, recoveryCode: code }];
+  }
+  if (b.action === "recover") {
+    const problem = passwordProblem(b.password);
+    if (problem) return [400, { error: problem }];
+    const a = byName(b.username);
+    const code = normalizeRecoveryCode(b.code);
+    const noMatch = [400, { error: "That username and recovery code don’t match. Check both and try again." }];
+    if (!a || !a.active || !code) return noMatch;
+    if (a.lockedUntil > Date.now()) return [429, { error: `Too many attempts. Try again in ${Math.ceil((a.lockedUntil - Date.now()) / 60000)} minutes.` }];
+    if (code !== a.recovery) {
+      a.failed += 1;
+      if (a.failed >= 5) {
+        a.failed = 0;
+        a.lockedUntil = Date.now() + 15 * 60000;
+        return [429, { error: "Too many attempts. Try again in 15 minutes." }];
+      }
+      return noMatch;
+    }
+    const next = newRecoveryCode();
+    Object.assign(a, { password: b.password, recovery: normalizeRecoveryCode(next), failed: 0, lockedUntil: 0 });
+    return [200, { username: a.username, recoveryCode: next }];
+  }
+  if (!me) return [401, { error: "Please sign in." }];
+  if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
+  if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username }];
+  if (b.action === "save") {
+    if (b.revision !== me.workspace.revision) return [409, { error: "Another tab or device saved a newer version. Download your current edits before reloading the saved copy.", conflict: true }];
+    me.workspace = { document: b.document, revision: b.revision + 1, updated_at: new Date().toISOString() };
+    return [200, { revision: me.workspace.revision, updated_at: me.workspace.updated_at }];
+  }
+  if (b.action === "newRecoveryCode") {
+    const code = newRecoveryCode();
+    me.recovery = normalizeRecoveryCode(code);
+    return [200, { recoveryCode: code }];
+  }
+  if (me.role !== "owner") return [403, { error: "Only the owner can manage invites." }];
+  if (b.action === "members") return [200, { members: [...accounts.values()].map((a) => ({ user_id: a.id, username: a.username, role: a.role, active: a.active, created_at: a.created_at })) }];
+  if (b.action === "invites") return [200, { invites: invites.filter((i) => i.createdBy === me.id).map(({ code: _code, createdBy: _by, ...i }) => i).reverse() }];
+  if (b.action === "invite") {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, "0")).join("");
+    const inv = { id: crypto.randomUUID(), code, label: String(b.label || "").trim().slice(0, 60) || null, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), usedAt: null, usedBy: null, revoked: false, createdBy: me.id };
+    invites.push(inv);
+    return [200, { id: inv.id, code, expiresAt: inv.expiresAt }];
+  }
+  if (b.action === "revokeInvite") {
+    const inv = invites.find((i) => i.id === b.id && !i.usedAt);
+    if (inv) inv.revoked = true;
+    return [200, { ok: true }];
+  }
+  if (b.action === "access") {
+    const a = accounts.get(b.userId);
+    if (a && a.role === "member") a.active = b.active;
+    return [200, { ok: true }];
+  }
+  return [400, { error: "Fixture action not supported" }];
+}
+
+const server = http.createServer(async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", req.headers.origin === "http://localhost:4181" ? req.headers.origin : "http://127.0.0.1:4181");
+  res.setHeader("Access-Control-Allow-Headers", "authorization,apikey,content-type,x-client-info,x-supabase-api-version");
+  res.setHeader("Access-Control-Allow-Methods", "POST,GET,PUT,OPTIONS");
+  res.setHeader("Content-Type", "application/json");
+  if (req.method === "OPTIONS") return res.end();
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const b = body ? JSON.parse(body) : {};
+  let status = 200,
+    data = {};
+  if (req.url.startsWith("/auth/v1/token?grant_type=password")) {
+    const a = byName(String(b.email || "").split("@")[0]);
+    if (a && a.password === b.password) data = session(a);
+    else [status, data] = [400, { error: "invalid_grant", error_description: "Invalid login credentials", code: "invalid_credentials" }];
+  } else if (req.url.startsWith("/auth/v1/token?grant_type=refresh_token")) {
+    const a = accounts.get(String(b.refresh_token || "").replace(/^refresh-/, ""));
+    if (a) data = session(a);
+    else [status, data] = [400, { error: "invalid_grant" }];
+  } else if (req.url.startsWith("/auth/v1/user")) {
+    const me = caller(req);
+    if (!me) [status, data] = [401, { error: "unauthorized" }];
+    else {
+      if (req.method === "PUT" && b.password) me.password = b.password;
+      data = userOf(me);
+    }
+  } else if (req.url.startsWith("/auth/v1/logout")) data = {};
+  else if (req.url === "/functions/v1/scenario-api") [status, data] = api(b, caller(req));
+  else status = 404;
+  res.statusCode = status;
+  res.end(JSON.stringify(data));
 });
-server.listen(4180,'127.0.0.1');
-process.env.VITE_ENABLE_CLOUD='true';process.env.VITE_SUPABASE_URL='http://127.0.0.1:4180';process.env.VITE_SUPABASE_PUBLISHABLE_KEY='fixture-publishable-key';
-const vite=await createServer({server:{host:'127.0.0.1',port:4181,strictPort:true}});await vite.listen();console.log('Cloud UI fixture: http://127.0.0.1:4181 (not live cloud)');
+server.listen(4180, "127.0.0.1");
+process.env.VITE_ENABLE_CLOUD = "true";
+process.env.VITE_SUPABASE_URL = "http://127.0.0.1:4180";
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "fixture-publishable-key";
+const vite = await createServer({ root: fileURLToPath(new URL("..", import.meta.url)), server: { host: "127.0.0.1", port: 4181, strictPort: true } });
+await vite.listen();
+console.log("Cloud UI fixture: http://127.0.0.1:4181 (not live cloud)");

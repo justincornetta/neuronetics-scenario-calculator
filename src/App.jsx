@@ -71,7 +71,7 @@ function ModelSelect(props) {
     />
   );
 }
-const STORAGE = "neuronetics-scenarios-v1";
+export const STORAGE = "neuronetics-scenarios-v1";
 const segNames = { ns: "NeuroStar", gb: "Greenbrook" };
 const yearLabel = (y) => `FY${y}${y > 2025 ? "E" : ""}`;
 const shortLabel = {
@@ -3704,8 +3704,6 @@ export function App({
   onCasesChange,
   cloudStatus,
   accountBar,
-  onShare,
-  cloudBusy = false,
   readOnly = false,
 }) {
   const [loaded] = useState(() =>
@@ -3923,11 +3921,6 @@ export function App({
               >
                 <ArrowsLeftRight size={17} /> Compare
               </button>
-              {onShare && (
-                <button disabled={cloudBusy} onClick={() => onShare(c)}>
-                  Share read-only
-                </button>
-              )}
             </>
           )}
         </div>

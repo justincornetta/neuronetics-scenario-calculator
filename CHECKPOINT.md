@@ -2,6 +2,12 @@
 
 ## Status
 
+## Last session — November 18, 2026, Phase 2 username accounts (local only)
+
+- Built username + password sign-in, invite-only joining with single-use 7-day links, one-time recovery codes with lockout, Account panel (change password, new code, sign out), owner Invites panel, and the move-browser-cases prompt. Share links and bootstrap removed. New `src/accounts.js`, migration `20261118120000_username_accounts.sql`, rewritten `scenario-api` and `src/CloudApp.jsx`, stateful fixture `scripts/qa-cloud.mjs`.
+- Verify: 42 tests (new accounts tests; security test covers recovery/invite tables), build, 4 Sites tests, Deno type check, migration applied over the Nov 17 schema in PGlite. Browser QA on the fixture: join (invalid/reserved username messages), recovery code screen, move cases + reload persistence, change password (wrong/right current), forgot password (wrong code, loose-typed right code, new code issued), owner invites/members. Default build has no sign-in code.
+- Not live: Supabase migration, function deploy, owner claim link and VITE_ENABLE_CLOUD=true await Justin's go-ahead (runbook in CLOUD-SETUP.md).
+
 ## Last session — November 18, 2026, published Phase 1 and UI refinements
 
 - With Justin's approval, pushed the 42 local commits (through `698a70b`) to GitHub main. Vercel production deployment `dpl_GpQwjaE7TzmYxhTu16trKEF2iTbW` is READY and aliased to https://neuronetics-scenario-calculator.vercel.app.

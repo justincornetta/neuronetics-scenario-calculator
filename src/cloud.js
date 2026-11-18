@@ -28,6 +28,8 @@ export async function cloudCall(action, body = {}) {
   if (!response.ok) {
     const error = Error(data.error || "Could not reach your cloud workspace.");
     error.conflict = !!data.conflict;
+    error.field = data.field || "";
+    error.status = response.status;
     throw error;
   }
   return data;

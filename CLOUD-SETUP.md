@@ -1,5 +1,26 @@
 # Invite-only cloud setup
 
+## Phase 2 username accounts — built locally November 18, 2026, NOT yet live
+
+Built and tested against the local fixture only (`node scripts/qa-cloud.mjs`, or the `neuronetics-accounts-fixture` preview). The live Supabase project still runs the Nov 17 email schema and function; production still has `VITE_ENABLE_CLOUD=false`.
+
+**What changed**
+- Sign-in is username + password (8–72 characters, no character rules). Usernames: 3–24 lowercase letters, numbers, underscores; case-insensitive; a few reserved. Supabase Auth still needs an email, so each username maps to hidden `<username>@users.neuronetics-scenarios.invalid` (`src/accounts.js`, shared by browser and function). It never receives mail.
+- Joining: the owner creates a single-use invite link (`/?join=<64 hex>`, 7-day expiry, optional private label) in the Invites panel and sends it themselves. The invite is claimed before the account is created; failures release it. Codes are stored only as SHA-256 hashes.
+- Recovery code: 20 Crockford base32 characters (`XXXXX-XXXXX-XXXXX-XXXXX`, 100 bits) shown once after joining, after a reset, or from Account → Make a new recovery code. Typing is forgiving (case, spaces, O/0, I/L/1). Reset with username + code + new password; the code is replaced on every use. 5 wrong codes lock that account's recovery for 15 minutes. Errors never reveal whether a username exists.
+- Account panel: change password (checks the current password first), new recovery code, sign out. Owner Invites panel: create/copy/cancel invites, see who joined, remove/restore member access.
+- First sign-in on a browser that holds browser-only cases offers to move them into the account (downloads a backup of the account's cases first; the browser copy is left untouched; asked once per account per browser).
+- Removed: read-only share links (UI and `share`/`shares`/`shared`/`revoke` actions; the migration revokes existing links) and the one-time `bootstrap` action. Phase 3 publishing replaces sharing.
+- Database (`supabase/migrations/20261118120000_username_accounts.sql`): `app_members.username` (unique, checked), email now optional; service-only `account_recovery` and `invites` tables (RLS on, no client grants). Tested: migration applies over the Nov 17 schema and keeps the owner row; anon/authenticated cannot read or write recovery or invite rows, or change usernames.
+
+**Live rollout (each step needs Justin's go-ahead; use personal Supabase `link_id` on every call)**
+1. Download a fresh private export of the owner's cloud workspace and browser cases (gitignored `qa-artifacts/`).
+2. Apply the migration to project `vnrsnssftgatproudqiv`; run security/performance advisors.
+3. Deploy `scenario-api` with `src/accounts.js`, `src/model.js`, `src/seed.json` and `src/seedNotes.js` (`model.js` imports) at their relative paths; `verify_jwt:false` (the function checks the session itself for every action except `join`/`recover`).
+4. Owner claim link: generate a 64-hex code locally; insert `invites(code_hash=sha256(code), created_by=<owner id>, claim_user_id=<owner id>, label='Owner setup', expires_at=now()+interval '1 day')` via SQL. Send Justin `https://neuronetics-scenario-calculator.vercel.app/?join=<code>`. He chooses his username and password himself; his existing user ID and cloud workspace are kept, and his Gmail address is removed from the account.
+5. Set Vercel `VITE_ENABLE_CLOUD=true` (production + preview), redeploy, then verify live: claim, sign-in, move browser cases, autosave/reload on a second session, recovery reset, invite + join with a disposable account, removed-member denial, cross-account isolation. Cancel or remove the test account afterwards.
+6. Auth settings stay: public sign-up off, anonymous off, minimum password 8. Email confirmations are irrelevant (accounts are created by the function with `email_confirm: true`).
+
 ## Deployment and migration status — November 17, 2026
 
 Before re-enabling cloud mode, redeploy scenario-api with the current src/model.js and retest migration/save/readback. The browser-only cost-method update adds validated costMethods preferences and additional segment drivers; the parked hosted function still has the earlier validator. Existing private cloud data was not modified.

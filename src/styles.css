@@ -1857,6 +1857,91 @@ footer {
 .cloud-alert button {
   margin: 4px 8px 4px 0;
 }
+/* Phase 2 accounts: username sign-in, recovery codes, invites. */
+.field-hint,
+.field-error {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.field-error {
+  color: var(--danger);
+}
+.account-links {
+  margin: 0 0 6px;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  font: inherit;
+}
+.recovery-code {
+  display: block;
+  margin: 18px 0 14px;
+  padding: 16px 12px;
+  text-align: center;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 21px;
+  letter-spacing: 0.06em;
+  background: var(--soft);
+  border: 1px dashed var(--accent);
+  border-radius: 6px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.account-card .check-row,
+.account-panel .check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 18px;
+  font-size: 15px;
+}
+.check-row input {
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+}
+.recovery-block .primary {
+  width: 100%;
+}
+.account-panel h3 {
+  font-size: 16px;
+  margin: 26px 0 8px;
+}
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 36px;
+  align-items: start;
+}
+.account-grid h3:first-child {
+  margin-top: 4px;
+}
+.account-panel .account-grid form {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  align-items: stretch;
+}
+.account-grid .recovery-block .primary {
+  width: auto;
+}
+.move-prompt .recovery-actions {
+  margin: 12px 0 0;
+}
 input:disabled,
 select:disabled {
   opacity: 1;

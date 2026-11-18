@@ -134,3 +134,10 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - EBITDA is a Valuation metric (EV-based) and a grid row. Peers show EV / EBITDA using the same plain definition (BrainsWay includes depreciation of leased systems; it reports under IFRS). The market table has a FY2026E / FY2027E switch so it stays narrow. The ⓘ on "How the market values them today" lists how each company's adjusted EBITDA differs.
 - (Nov 18) Every table sits in `TableScroll`. Tables that fit freeze their header against the page (under the summary bar). Tables wider than the screen (e.g. expanded quarters) become their own scroll pane capped to the screen height, with the header, first column and baseline group rows frozen inside it and always-visible scrollbars (replaced the earlier sticky proxy scrollbar).
 - (Nov 18) Calculation explanations (baseline and forecast tables) stick to the left of the visible area, so they stay readable when a wide table is scrolled sideways.
+
+## November 18 Phase 2: username accounts
+
+- Sign-in is username + password (8+ characters, no email) with a one-time recovery code shown after joining, after every reset, and on request. Invite-only: the owner creates single-use 7-day invite links in an Invites panel and sends them personally. Visitors without an account see only sign-in (no try-it mode).
+- Read-only share links are removed now; Phase 3 publishing replaces them (Justin chose "replace them now").
+- On first sign-in, offer to move this browser's cases into the account (backup of the account's cases downloads first; browser copy untouched). Justin's stale Nov 17 cloud Base case is replaced this way.
+- Live rollout (migration, function deploy, owner claim link, VITE_ENABLE_CLOUD=true) needs Justin's go-ahead; runbook in CLOUD-SETUP.md.
