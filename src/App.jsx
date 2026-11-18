@@ -31,6 +31,10 @@ import {
   newCase,
   calculate,
   valueCase,
+  valuePick,
+  marketToday,
+  impliedMultiple,
+  VALUATION_METRICS,
   getAt,
   setAt,
   segmentRows,
@@ -1818,197 +1822,405 @@ function Shares({ c, results, update, expanded, setExpanded }) {
     </section>
   );
 }
-function CapitalTable({ cap, update, prefix }) {
-  const labels = [
-    ["cash", "Cash available to equity holders"],
-    ["debt", "Debt principal"],
-    ["nci", "Minority owners’ equity claim"],
-    ["preferred", "Preferred equity claims"],
-    ["basic", "Basic shares outstanding"],
-    ["fullyDiluted", "Fully diluted valuation shares"],
-  ];
+function Seg({ value, options, onChange, label }) {
+  const readOnly = useContext(ReadOnlyContext);
   return (
-    <>
-      <div className="date-field">
-        <label>
-          Capital structure date
-          <ModelInput
-            type="date"
-            aria-label={`${prefix} capital date`}
-            value={cap.date}
-            onChange={(e) => update(`${prefix}.date`, e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="table-scroll">
-        <table className="model-table">
-          <thead>
-            <tr>
-              <th>Capital structure</th>
-              <th>FY2025 reference</th>
-              <th>Valuation assumption</th>
-            </tr>
-          </thead>
-          <tbody>
-            {labels.map(([k, l]) => (
-              <tr key={k}>
-                <th>{l}</th>
-                <td className="history">
-                  {format(
-                    seed.capital2025[k],
-                    ["basic", "fullyDiluted"].includes(k) ? "shares" : "money",
-                  )}
-                </td>
-                <td>
-                  <NumberInput
-                    label={`${prefix} ${l}`}
-                    unit={
-                      ["basic", "fullyDiluted"].includes(k) ? "shares" : "money"
-                    }
-                    min={
-                      k === "fullyDiluted"
-                        ? cap.basic
-                        : k === "basic"
-                          ? 0.000001
-                          : 0
-                    }
-                    value={cap[k]}
-                    onChange={(v) => update(`${prefix}.${k}`, v)}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <label className="wide-field">
-        Basis / source note
-        <textarea
-          value={cap.basis}
-          maxLength={1000}
-          onChange={(e) => update(`${prefix}.basis`, e.target.value)}
-        />
-      </label>
-    </>
+    <span
+      className="cost-mode-toggle seg-toggle"
+      role="group"
+      aria-label={label}
+    >
+      {options.map(([v, text, title]) => (
+        <button
+          key={v}
+          type="button"
+          title={title || text}
+          aria-pressed={value === v}
+          disabled={readOnly}
+          onClick={() => value !== v && onChange(v)}
+        >
+          {text}
+        </button>
+      ))}
+    </span>
   );
 }
-function valuationFormula(c, v) {
-  const calc = valueCase(c, v),
-    r = calculate(c)[v.year],
-    cap = v.mode === "today" ? v.current : v.target,
-    m = (n) => format(n, "money");
-  if (calc.reason) return calc.reason;
-  const base =
-    v.metric === "pe"
-      ? `${format(r.eps, "eps")} diluted EPS × ${v.multiple} = ${format(calc.price, "price")} per share`
-      : v.metric === "market"
-        ? `${m(r.common)} shareholder profit × ${v.multiple} = ${m(calc.equity)} equity value; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")} per share`
-        : `${m(r.op)} operating profit × ${v.multiple} = ${m(calc.ev)} enterprise value. + ${m(cap.cash)} cash − ${m(cap.debt)} debt − ${m(cap.nci)} minority equity − ${m(cap.preferred)} preferred claims = ${m(calc.equity)} common equity. ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")} per share.`;
-  return base;
+const METRIC_OPTIONS = Object.entries(VALUATION_METRICS);
+const signedPct = (n) => `${n > 0.05 ? "+" : ""}${format(n, "pct")}`;
+const baseLabel = (pick) =>
+  pick.metric === "pe" ? "Price" : pick.base === "ev" ? "EV" : "Market cap";
+const fwdYears = [2026, 2027, 2028];
+// Step-by-step lines from a metric to a price (and value today).
+function valuationSteps(r, pick, calc, cap, extra = {}) {
+  const metric = VALUATION_METRICS[pick.metric],
+    unit = pick.metric === "pe" ? "eps" : "money";
+  const lines = [
+    {
+      label: `${metric.label} · ${yearLabel(pick.year)}`,
+      value: format(calc.amount, unit),
+    },
+    { op: "×", label: "Multiple", value: `${pick.multiple}×` },
+  ];
+  if (calc.reason) return { lines, reason: calc.reason };
+  if (pick.metric === "pe")
+    lines.push({
+      op: "=",
+      label: "Price per share",
+      value: format(calc.price, "price"),
+      total: true,
+    });
+  else {
+    lines.push({
+      op: "=",
+      label: pick.base === "ev" ? "Enterprise value" : "Market cap",
+      value: format(pick.base === "ev" ? calc.ev : calc.equity),
+      total: true,
+    });
+    if (pick.base === "ev")
+      lines.push(
+        { op: "−", label: "Debt", value: format(cap.debt) },
+        { op: "−", label: "Minority interest", value: format(cap.nci) },
+        ...(cap.preferred
+          ? [{ op: "−", label: "Preferred", value: format(cap.preferred) }]
+          : []),
+        { op: "+", label: "Cash", value: format(cap.cash) },
+        {
+          op: "=",
+          label: "Equity value",
+          value: format(calc.equity),
+          total: true,
+        },
+      );
+    lines.push(
+      { op: "÷", label: "Shares", value: format(calc.shares, "shares") },
+      {
+        op: "=",
+        label: extra.future ? "Price at target date" : "Price per share",
+        value: format(calc.price, "price"),
+        total: true,
+      },
+    );
+  }
+  if (extra.future)
+    lines.push(
+      {
+        op: "÷",
+        label: `(1 + ${format(extra.rate, "pct")})^${extra.years.toFixed(2)} years`,
+        value: format(
+          Math.pow(1 + extra.rate / 100, extra.years),
+          "multiple",
+          3,
+        ).replace("$", ""),
+      },
+      {
+        op: "=",
+        label: "Value today",
+        value: format(extra.present, "price"),
+        total: true,
+      },
+    );
+  return { lines };
 }
-function Valuation({ c, update }) {
+function StepTable({ lines }) {
+  return (
+    <table className="steps-table">
+      <tbody>
+        {lines.map((l, i) => (
+          <tr key={i} className={l.total ? "total" : undefined}>
+            <td className="op">{l.op}</td>
+            <td>{l.label}</td>
+            <td className="amount">{l.value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+function PickControls({ pick, years, prefix, update, results, v }) {
+  const r = results[pick.year],
+    implied = impliedMultiple(r, pick, v);
+  return (
+    <div className="pick-controls">
+      <label>
+        Year
+        <ModelSelect
+          value={pick.year}
+          onChange={(e) => update(`${prefix}year`, Number(e.target.value))}
+        >
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {yearLabel(y)}
+            </option>
+          ))}
+        </ModelSelect>
+      </label>
+      <label>
+        Metric
+        <ModelSelect
+          value={pick.metric}
+          onChange={(e) => {
+            update(`${prefix}metric`, e.target.value);
+            update(`${prefix}base`, VALUATION_METRICS[e.target.value].base);
+          }}
+        >
+          {METRIC_OPTIONS.map(([k, m]) => (
+            <option key={k} value={k}>
+              {m.label}
+            </option>
+          ))}
+        </ModelSelect>
+      </label>
+      {pick.metric !== "pe" && (
+        <div className="pick-base">
+          <span>Value as</span>
+          <Seg
+            label="Apply the multiple to"
+            value={pick.base}
+            onChange={(b) => update(`${prefix}base`, b)}
+            options={[
+              ["ev", "EV", "Enterprise value: market cap + debt − cash"],
+              ["market", "Market cap", "Market cap: share price × shares"],
+            ]}
+          />
+        </div>
+      )}
+      <label>
+        Multiple
+        <NumberInput
+          label={`${baseLabel(pick)} / ${VALUATION_METRICS[pick.metric].label} multiple`}
+          value={pick.multiple}
+          min={0.000001}
+          unit="multiple"
+          onChange={(n) => update(`${prefix}multiple`, n)}
+        />
+        <small className="yoy-note">
+          {implied === null
+            ? "Enter today’s price to see the current multiple"
+            : `Today: ${format(implied, "multiple", 1).replace("$", "")}× ${yearLabel(pick.year)}`}
+        </small>
+      </label>
+    </div>
+  );
+}
+function Valuation({ c, update, results }) {
+  const readOnly = useContext(ReadOnlyContext);
   const v = c.valuation,
-    calc = valueCase(c),
-    cap = v.mode === "today" ? v.current : v.target;
-  const [open, setOpen] = useState(false);
-  const equation = valuationFormula(c, v);
+    cap = v.current,
+    m = marketToday(v);
+  const fwdPick = {
+    year: v.year,
+    metric: v.metric,
+    base: v.base,
+    multiple: v.multiple,
+  };
+  const fwd = valuePick(results[v.year], fwdPick, cap, v.shareBasis);
+  const disc = valueCase(c, { ...v, mode: "future" });
+  const vsToday = (p) =>
+    v.quote > 0 && p !== null && p !== undefined
+      ? `${signedPct((p / v.quote - 1) * 100)} vs today’s $${v.quote.toFixed(2)}`
+      : "";
+  const fwdSteps = valuationSteps(results[v.year], fwdPick, fwd, cap);
+  const discSteps = valuationSteps(
+    results[v.future.year],
+    v.future,
+    disc,
+    v.target,
+    {
+      future: true,
+      rate: v.discount,
+      years: disc.years,
+      present: disc.present,
+    },
+  );
+  const shareLabel =
+    v.shareBasis === "basic" ? "Basic shares" : "Fully diluted shares";
+  const UseInSummary = ({ mode }) => (
+    <label className="use-summary">
+      <ModelInput
+        type="radio"
+        name="valuation-headline"
+        checked={v.mode === mode}
+        onChange={() => update("valuation.mode", mode)}
+      />
+      Show in summary bar
+    </label>
+  );
   return (
     <section id="valuation" className="model-section">
       <SectionTitle
         title="6. Valuation"
-        subtitle="Apply a multiple to your forecast earnings to calculate an implied share price target."
+        subtitle="Estimate a share price with a forward multiple, or a future target discounted to today."
       />
-      <div className="valuation-controls">
-        <label>
-          Forecast year
-          <ModelSelect
-            value={v.year}
-            onChange={(e) => update("valuation.year", Number(e.target.value))}
-          >
-            <option value={2027}>FY2027E</option>
-            <option value={2028}>FY2028E</option>
-          </ModelSelect>
-        </label>
-        <label>
-          Valuation method
-          <ModelSelect
-            value={v.metric}
-            onChange={(e) => update("valuation.metric", e.target.value)}
-          >
-            <option value="pe">Price / earnings (P/E)</option>
-            <option value="ev">Enterprise value / operating profit</option>
-            <option value="market">Market value / shareholder profit</option>
-          </ModelSelect>
-        </label>
-        <label>
-          Multiple
-          <NumberInput
-            label="Valuation multiple"
-            value={v.multiple}
-            min={0.000001}
-            unit="multiple"
-            onChange={(n) => update("valuation.multiple", n)}
+      <div className="valuation-panel market-today">
+        <div className="panel-heading">
+          <h3>
+            Market today
+            <HelpTip
+              label="Market today"
+              help={{
+                what: "Today’s market value from the share price you enter. Enterprise value (EV) adds debt and minority interest and subtracts cash, so it values the whole business, not just the shares.",
+                includes: cap.basis,
+              }}
+            />
+          </h3>
+          <Seg
+            label="Share count"
+            value={v.shareBasis}
+            onChange={(b) => update("valuation.shareBasis", b)}
+            options={[
+              ["basic", "Basic", "Shares outstanding"],
+              [
+                "fullyDiluted",
+                "Fully diluted",
+                "Shares outstanding plus options, RSUs and warrants",
+              ],
+            ]}
           />
-        </label>
+        </div>
+        <table className="steps-table market-table">
+          <tbody>
+            <tr>
+              <td className="op"></td>
+              <td>
+                Share price
+                <span className="field-date">
+                  close on{" "}
+                  <ModelInput
+                    type="date"
+                    aria-label="Share price date"
+                    value={v.quoteDate}
+                    onChange={(e) =>
+                      update("valuation.quoteDate", e.target.value)
+                    }
+                  />
+                </span>
+              </td>
+              <td className="amount">
+                <NumberInput
+                  label="Share price"
+                  optional
+                  unit="price"
+                  min={0.000001}
+                  value={v.quote}
+                  onChange={(n) => update("valuation.quote", n)}
+                />
+              </td>
+            </tr>
+            <tr>
+              <td className="op">×</td>
+              <td>{shareLabel}</td>
+              <td className="amount">
+                <NumberInput
+                  label={shareLabel}
+                  unit="shares"
+                  min={v.shareBasis === "fullyDiluted" ? cap.basic : 0.000001}
+                  value={cap[v.shareBasis]}
+                  onChange={(n) =>
+                    update(`valuation.current.${v.shareBasis}`, n)
+                  }
+                />
+              </td>
+            </tr>
+            <tr className="total">
+              <td className="op">=</td>
+              <td>Market cap</td>
+              <td className="amount">{format(m.marketCap)}</td>
+            </tr>
+            {[
+              ["+", "debt", "Debt (principal)"],
+              ["+", "nci", "Minority interest"],
+              ["−", "cash", "Cash"],
+            ].map(([op, k, l]) => (
+              <tr key={k}>
+                <td className="op">{op}</td>
+                <td>{l}</td>
+                <td className="amount">
+                  <NumberInput
+                    label={l}
+                    min={0}
+                    value={cap[k]}
+                    onChange={(n) => update(`valuation.current.${k}`, n)}
+                  />
+                </td>
+              </tr>
+            ))}
+            <tr className="total">
+              <td className="op">=</td>
+              <td>Enterprise value</td>
+              <td className="amount">{format(m.ev)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="table-note">
+          Cash, debt and shares are a pro forma estimate after the November 2026
+          offering (underwriters’ option not exercised). Hover the ⓘ for the
+          build-up. Enter the latest closing price above.
+        </p>
       </div>
-      <p className="table-note">
-        {v.metric === "pe"
-          ? "P/E multiplies diluted earnings per share directly. No cash/debt bridge or second share division is applied."
-          : v.metric === "ev"
-            ? "Enterprise value is the value of the operating business. Add cash and subtract debt and other owners’ claims to reach common equity."
-            : "Multiply profit for common shareholders to estimate market value, then divide by the chosen valuation share count."}
-      </p>
-      <div className="mode-options">
-        <label>
-          <ModelInput
-            type="radio"
-            name="valuation-mode"
-            checked={v.mode === "today"}
-            onChange={() => update("valuation.mode", "today")}
-          />
-          <span>
-            <strong>Forward-multiple value today</strong>
-            <small>
-              Apply a multiple to future earnings without discounting.
-            </small>
-          </span>
-        </label>
-        <label>
-          <ModelInput
-            type="radio"
-            name="valuation-mode"
-            checked={v.mode === "future"}
-            onChange={() => update("valuation.mode", "future")}
-          />
-          <span>
-            <strong>Future target, discounted to today</strong>
-            <small>Estimate a target-date value, then discount it back.</small>
-          </span>
-        </label>
-      </div>
-      <div className="date-controls">
-        <label>
-          Valuation date
-          <ModelInput
-            type="date"
-            value={v.asOf}
-            onChange={(e) => update("valuation.asOf", e.target.value)}
-          />
-        </label>
-        {v.mode === "future" && (
-          <>
-            <label>
-              Target date
-              <ModelInput
-                type="date"
-                value={v.targetDate}
-                onChange={(e) => update("valuation.targetDate", e.target.value)}
+      <div className="valuation-cards">
+        <div className="valuation-panel">
+          <div className="panel-heading">
+            <h3>
+              Forward multiple · value today
+              <HelpTip
+                label="Forward multiple"
+                help={{
+                  what: "Apply a multiple to a forecast year’s revenue, operating profit, net income or EPS, and read the result as a share price today. No discounting.",
+                  includes:
+                    "Revenue and operating profit usually use enterprise value (EV / metric); net income and EPS use market cap (P/E). From EV, subtract debt and minority interest and add cash to reach the value of the shares.",
+                }}
               />
-            </label>
+            </h3>
+            {!readOnly && <UseInSummary mode="today" />}
+          </div>
+          <PickControls
+            pick={fwdPick}
+            years={fwdYears}
+            prefix="valuation."
+            update={update}
+            results={results}
+            v={v}
+          />
+          {fwd.mismatch && <p className="pick-warning">{fwd.mismatch}</p>}
+          <StepTable lines={fwdSteps.lines} />
+          {fwdSteps.reason ? (
+            <p className="pick-warning">{fwdSteps.reason}</p>
+          ) : (
+            <div className="valuation-result">
+              <span>Implied price</span>
+              <strong>{format(fwd.price, "price")}</strong>
+              <small>{vsToday(fwd.price)}</small>
+            </div>
+          )}
+        </div>
+        <div className="valuation-panel">
+          <div className="panel-heading">
+            <h3>
+              Future target · discounted to today
+              <HelpTip
+                label="Discounted target"
+                help={{
+                  what: "Estimate what the share price could be at the end of a future year, then discount it back to today at the yearly return you require for the risk.",
+                  includes:
+                    "Value today = future price ÷ (1 + required return)^years. Higher risk means a higher required return and a lower value today; 15–25% is common for small, loss-making companies.",
+                }}
+              />
+            </h3>
+            {!readOnly && <UseInSummary mode="future" />}
+          </div>
+          <PickControls
+            pick={v.future}
+            years={[2027, 2028]}
+            prefix="valuation.future."
+            update={update}
+            results={results}
+            v={v}
+          />
+          <div className="pick-controls">
             <label>
-              Annual discount rate
+              Required return
               <NumberInput
-                label="Discount rate"
+                label="Required annual return"
                 unit="pct"
                 min={0}
                 max={100}
@@ -2016,133 +2228,137 @@ function Valuation({ c, update }) {
                 onChange={(n) => update("valuation.discount", n)}
               />
             </label>
-          </>
-        )}
-      </div>
-      <button
-        className="price-result"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-      >
-        <span>
-          <span className="eyebrow">
-            {v.mode === "future"
-              ? "PRESENT VALUE OF FUTURE TARGET"
-              : "IMPLIED SHARE PRICE"}{" "}
-            · {yearLabel(v.year)}
-          </span>
-          <small>Click to {open ? "hide" : "see"} the calculation</small>
-        </span>
-        <strong>{format(calc.present, "price")}</strong>
-        <CaretDown className={open ? "rotated" : ""} />
-      </button>
-      {calc.reason && (
-        <p className="input-error" role="status">
-          {calc.reason}
-        </p>
-      )}
-      {open && (
-        <div className="calculation-panel">
-          <h3>From your forecast to a share value</h3>
-          <p className="formula">{calc.reason || equation}</p>
-          {v.mode === "future" && (
-            <p>
-              {format(calc.price, "price")} future target ÷ (1 +{" "}
-              {format(v.discount, "pct")})^
-              {Number.isFinite(calc.years) ? calc.years.toFixed(2) : "N/M"}{" "}
-              years = {format(calc.present, "price")} present value.
-            </p>
+            <label>
+              Valuation date
+              <ModelInput
+                type="date"
+                aria-label="Valuation date"
+                value={v.asOf}
+                onChange={(e) => update("valuation.asOf", e.target.value)}
+              />
+            </label>
+            <label>
+              Cash at target
+              <NumberInput
+                label="Cash at target date"
+                min={0}
+                value={v.target.cash}
+                onChange={(n) => update("valuation.target.cash", n)}
+              />
+            </label>
+            <label>
+              Debt at target
+              <NumberInput
+                label="Debt at target date"
+                min={0}
+                value={v.target.debt}
+                onChange={(n) => update("valuation.target.debt", n)}
+              />
+            </label>
+          </div>
+          {disc.mismatch && <p className="pick-warning">{disc.mismatch}</p>}
+          <StepTable lines={discSteps.lines} />
+          {disc.reason ? (
+            <p className="pick-warning">{disc.reason}</p>
+          ) : (
+            <div className="valuation-result">
+              <span>Value today</span>
+              <strong>{format(disc.present, "price")}</strong>
+              <small>{vsToday(disc.present)}</small>
+            </div>
           )}
-          <p className="source-note">
-            Uses full-precision earnings. The displayed EPS is rounded. A
-            multiple of {v.multiple} means valuing the selected earnings at{" "}
-            {v.multiple} times their annual amount.
+          <p className="table-note">
+            Target-date cash and debt start at today’s figures; there is no
+            cash-flow forecast yet.
           </p>
         </div>
-      )}
-      <div className="history-valuation">
-        <span>FY2025 reference</span>
-        <strong>N/M</strong>
-        <p>
-          FY2025 operating profit and common earnings were negative, so these
-          positive earnings multiples do not produce a meaningful historical
-          implied price.
-        </p>
       </div>
-      <details className="capital-details">
-        <summary>
-          Valuation share counts and cash / debt <CaretDown />
-        </summary>
-        <p className="table-note">
-          These are point-in-time shares, separate from annual EPS averages.{" "}
-          {v.metric === "pe"
-            ? "They do not affect the selected P/E calculation."
-            : "They affect the selected equity-value calculation."}{" "}
-          The current baseline predates the November offering. Closing and
-          subsequent debt repayment were not confirmed in the reviewed filing;
-          update these assumptions before using a current capital structure.
-        </p>
-        {v.metric !== "pe" && (
-          <label className="wide-field">
-            Divide equity value by
-            <ModelSelect
-              value={v.shareBasis}
-              onChange={(e) => update("valuation.shareBasis", e.target.value)}
-            >
-              <option value="fullyDiluted">
-                Fully diluted valuation shares
-              </option>
-              <option value="basic">Basic shares outstanding</option>
-            </ModelSelect>
-          </label>
-        )}
-        <CapitalTable
-          cap={cap}
-          update={update}
-          prefix={`valuation.${v.mode === "today" ? "current" : "target"}`}
-        />
-        <p className="source-note">
-          FY2025 cash/debt/NCI: annual filing. Fully diluted reference adds
-          outstanding awards to basic shares without exercise proceeds. The NCI
-          book value is a proxy for an equity claim, not a verified market
-          valuation. Restricted cash is excluded. Lease liabilities are excluded
-          consistently with unadjusted operating profit.
-        </p>
-      </details>
-      <div className="reference-quote">
-        <label>
-          Reference market price (optional)
-          <NumberInput
-            label="Reference market price"
-            optional
-            unit="price"
-            min={0.000001}
-            value={v.quote}
-            onChange={(n) => update("valuation.quote", n)}
-          />
-        </label>
-        <label>
-          Quote date
-          <ModelInput
-            type="date"
-            value={v.quoteDate}
-            onChange={(e) => update("valuation.quoteDate", e.target.value)}
-          />
-        </label>
-        <div>
-          <span className="eyebrow">UPSIDE / DOWNSIDE</span>
-          <strong>
-            {v.quote && v.quoteDate ? format(calc.upside, "pct") : "—"}
-          </strong>
-          <small>
-            {v.quote && !v.quoteDate
-              ? "Add the quote date to compare."
-              : "Implied value ÷ reference price − 1"}
-          </small>
-        </div>
+      <div className="results-heading">
+        <h3>Implied price by framework</h3>
+        <span>
+          Forward multiples · not discounted · {shareLabel.toLowerCase()}
+        </span>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table valuation-grid">
+          <thead>
+            <tr>
+              <th scope="col">Framework</th>
+              <th scope="col">Multiple</th>
+              {fwdYears.map((y) => (
+                <th scope="col" key={y}>
+                  {yearLabel(y)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {METRIC_OPTIONS.map(([k, metric]) => {
+              const pick = {
+                metric: k,
+                base: metric.base,
+                multiple: v.grid[k],
+              };
+              return (
+                <tr key={k}>
+                  <th scope="row">
+                    {k === "pe"
+                      ? "P/E on EPS"
+                      : `${metric.base === "ev" ? "EV" : "Market cap"} / ${metric.label.toLowerCase()}`}
+                  </th>
+                  <td>
+                    <NumberInput
+                      label={`${metric.label} grid multiple`}
+                      unit="multiple"
+                      min={0.000001}
+                      value={v.grid[k]}
+                      onChange={(n) => update(`valuation.grid.${k}`, n)}
+                    />
+                  </td>
+                  {fwdYears.map((y) => {
+                    const out = valuePick(
+                      results[y],
+                      { ...pick, year: y },
+                      cap,
+                      v.shareBasis,
+                    );
+                    return (
+                      <td key={y}>
+                        {format(out.price, "price")}
+                        {out.price !== null && v.quote > 0 && (
+                          <small className="yoy-note">
+                            {signedPct((out.price / v.quote - 1) * 100)} vs
+                            today
+                          </small>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );
+}
+function valuationFormula(c, v, year) {
+  const calc = valueCase(c, v, year);
+  if (calc.reason) return calc.reason;
+  const p = calc.pick,
+    metric = VALUATION_METRICS[p.metric],
+    mm = (n) => format(n, "money"),
+    head = `${p.metric === "pe" ? format(calc.amount, "eps") : mm(calc.amount)} ${metric.label.toLowerCase()} × ${p.multiple}`;
+  const body =
+    p.metric === "pe"
+      ? `${head} = ${format(calc.price, "price")} per share.`
+      : p.base === "ev"
+        ? `${head} = ${mm(calc.ev)} EV; − ${mm(calc.netClaims)} net debt and other claims = ${mm(calc.equity)} equity; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")}.`
+        : `${head} = ${mm(calc.equity)} market cap; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")}.`;
+  return v.mode === "future"
+    ? `${body} ÷ (1 + ${format(v.discount, "pct")})^${calc.years.toFixed(2)} years = ${format(calc.present, "price")} today.`
+    : body;
 }
 function Compare({ cases, c, onClose }) {
   const [aId, setA] = useState(cases.find((x) => x.id !== c.id)?.id || c.id),
@@ -2155,10 +2371,11 @@ function Compare({ cases, c, onClose }) {
     b = cases.find((x) => x.id === bId) || c,
     A = calculate(a),
     B = calculate(b),
-    va = { ...a.valuation, year },
-    vb = { ...(match ? a.valuation : b.valuation), year },
-    av = valueCase(a, va),
-    bv = valueCase(b, vb),
+    va = a.valuation,
+    vb = match ? a.valuation : b.valuation,
+    yearFor = (v) => (v.mode === "future" && year < 2027 ? 2027 : year),
+    av = valueCase(a, va, yearFor(va)),
+    bv = valueCase(b, vb, yearFor(vb)),
     diffs = differences(a, b),
     bridge = contributions(a, b, year);
   const rows = [
@@ -2351,8 +2568,8 @@ function Compare({ cases, c, onClose }) {
               </th>
               <td className="history">N/M</td>
               {[2027, 2028].map((y) => {
-                const x = valueCase(a, { ...va, year: y }).present,
-                  z = valueCase(b, { ...vb, year: y }).present;
+                const x = valueCase(a, va, y).present,
+                  z = valueCase(b, vb, y).present;
                 return (
                   <React.Fragment key={y}>
                     <td>{format(x, "price")}</td>
@@ -2371,13 +2588,10 @@ function Compare({ cases, c, onClose }) {
                   {[
                     [a, va, av],
                     [b, vb, bv],
-                  ].map(([item, settings, val], i) => (
+                  ].map(([item, settings], i) => (
                     <p key={i}>
                       <strong>{item.name}: </strong>
-                      {valuationFormula(item, settings)}{" "}
-                      {settings.mode === "future" &&
-                        !val.reason &&
-                        `${format(val.price, "price")} ÷ (1 + ${format(settings.discount, "pct")})^${val.years.toFixed(2)} years = ${format(val.present, "price")} present value.`}
+                      {valuationFormula(item, settings, yearFor(settings))}
                     </p>
                   ))}
                   <p>FY2025: N/M because earnings were negative.</p>
@@ -2530,7 +2744,15 @@ export function App({
   const upload = useRef(null);
   const c = cases.find((x) => x.id === active) || cases[0],
     results = calculate(c),
-    valuation = valueCase(c, { ...c.valuation, year: summaryYear });
+    headlineYear =
+      c.valuation.mode === "future"
+        ? summaryYear < 2027
+          ? null
+          : summaryYear
+        : summaryYear < 2026
+          ? null
+          : summaryYear,
+    valuation = headlineYear ? valueCase(c, c.valuation, headlineYear) : null;
   useEffect(() => {
     if (warning || readOnly) return;
     if (onCasesChange) {
@@ -2768,12 +2990,14 @@ export function App({
         <a href="#valuation" className="summary-metric">
           <span>Implied share price</span>
           <strong>
-            {summaryYear < 2027 ? "N/M" : format(valuation.present, "price")}
+            {valuation ? format(valuation.present, "price") : "N/M"}
           </strong>
           <small>
-            {summaryYear < 2027
-              ? "Select 2027 or 2028 to value"
-              : `${c.valuation.multiple}× · ${c.valuation.metric === "pe" ? "P/E" : c.valuation.metric === "ev" ? "operating profit" : "common earnings"}`}
+            {!valuation
+              ? c.valuation.mode === "future"
+                ? "Select 2027 or 2028 to value"
+                : "Select 2026–2028 to value"
+              : `${valuation.pick.multiple}× ${VALUATION_METRICS[valuation.pick.metric].label.toLowerCase()}${c.valuation.mode === "future" ? " · discounted" : ""}`}
           </small>
         </a>
       </div>

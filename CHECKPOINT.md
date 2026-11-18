@@ -2,6 +2,12 @@
 
 ## Status
 
+## Last session — November 18, 2026, valuation redesign
+
+- Rebuilt section 6: Market today (manual price/date, share-basis toggle, market cap → EV bridge with editable debt, NCI, cash), forward-multiple and discounted-target cards with step tables, today's implied multiple, mismatch warnings and a summary-bar selector, plus an implied-price grid by framework and year. Model: VALUATION_METRICS, marketToday, valuePick, impliedMultiple, valueCase(c, settings, year), upgradeValuation migration and validation; seed capital is the pro forma post-offering estimate (cash $33.7M = $22.1M + $27.7M net proceeds − $16.1M Perceptive prepayment and fees; debt $50.0M). Compare and summary bar use the new logic.
+- Found and fixed during QA: saved cases with a blank share price failed validation after the new default; blank price is now allowed and old cases get the Nov 10 close. Owner's case loads with its 40× operating-profit choice and 12% discount preserved.
+- `npm run verify` passes (36 tests, new revenue/EV and migration tests). Browser checked all three parts; console clean after reload. Old valuation CSS classes are now unused (harmless). Automatic price lookup and a cash-flow forecast are open follow-ups. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, EPS note removed
 
 - Removed the post-offering share note box below the EPS table; derivation remains in the FY2026 share calculation disclosure and help text. Committed locally; not pushed or deployed pending Justin's approval.

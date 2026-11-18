@@ -146,31 +146,44 @@
     "metric": "pe",
     "multiple": 20,
     "mode": "today",
-    "asOf": "2026-11-16",
+    "asOf": "2026-11-30",
     "targetDate": "2028-12-31",
-    "discount": 12,
+    "discount": 20,
     "shareBasis": "fullyDiluted",
-    "quote": null,
-    "quoteDate": "",
+    "quote": 2.01,
+    "quoteDate": "2026-11-10",
     "current": {
-      "date": "2026-09-30",
-      "cash": 22.106,
-      "debt": 65,
+      "date": "2026-11-30",
+      "cash": 33.706,
+      "debt": 50,
       "nci": 3.695,
       "preferred": 0,
-      "basic": 77.728311,
-      "fullyDiluted": 84.729311,
-      "basis": "Reported Sep 30 cash/debt; Oct 28 issued shares. Fully diluted = issued + warrants + options + RSUs, before exercise proceeds. November offering is not included; update this dated baseline before treating it as today\u2019s capital structure."
+      "basic": 96.478311,
+      "fullyDiluted": 103.479311,
+      "basis": "Pro forma estimate after the November 2026 offering, assuming it closed and the $15.0M Perceptive prepayment was made by Nov 30, 2026 (Amendment No. 6). Cash: $22.1M at Sep 30 + $27.7M net offering proceeds − $16.1M prepayment and fees ($15.0M principal, $0.6M early-prepayment fee, $0.5M amendment fee) = $33.7M; excludes accrued interest, lender costs and Q4 operating cash flow. Debt: $65.0M − $15.0M = $50.0M principal. Shares: 77.73M + 18.75M offered = 96.48M basic; fully diluted adds options, RSUs and warrants (103.48M). Underwriters’ option not exercised. Sources: Q3 2026 10-Q; final 424B5 (Nov 12, 2026); Perceptive Amendment No. 6 (8-K, Nov 10, 2026)."
     },
     "target": {
       "date": "2028-12-31",
-      "cash": 22.106,
-      "debt": 65,
+      "cash": 33.706,
+      "debt": 50,
       "nci": 3.695,
       "preferred": 0,
-      "basic": 77.728311,
-      "fullyDiluted": 84.729311,
-      "basis": "Editable target-date assumption; starts from the reported snapshot, not a balance-sheet forecast."
+      "basic": 96.478311,
+      "fullyDiluted": 103.479311,
+      "basis": "Cash and debt at the target date. Starts at today’s pro forma figures; there is no cash-flow forecast yet, so adjust if you expect cash or debt to change."
+    },
+    "base": "market",
+    "future": {
+      "year": 2028,
+      "metric": "pe",
+      "base": "market",
+      "multiple": 20
+    },
+    "grid": {
+      "revenue": 2,
+      "ev": 15,
+      "market": 20,
+      "pe": 20
     }
   },
   "capital2025": {

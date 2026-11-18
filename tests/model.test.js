@@ -6,6 +6,8 @@ import {
   calculate,
   seed,
   valueCase,
+  marketToday,
+  impliedMultiple,
   clone,
   contributions,
   parseBackup,
@@ -221,6 +223,7 @@ test("P/E does not apply cash bridge or divide shares twice", () => {
 test("EV uses cash, principal debt, NCI and preferred bridge then valuation shares", () => {
   const c = newCase();
   c.valuation.metric = "ev";
+  c.valuation.base = "ev";
   c.valuation.multiple = 20;
   c.valuation.current = {
     ...c.valuation.current,
@@ -249,20 +252,27 @@ test("negative earnings and negative implied common equity are not meaningful", 
   assert.equal(valueCase(c).price, null);
   c.valuation.year = 2028;
   c.valuation.metric = "ev";
+  c.valuation.base = "ev";
   c.valuation.current.debt = 1e4;
   assert.equal(valueCase(c).price, null);
 });
 test("discounting uses dated elapsed years, and future capital inputs", () => {
   const c = newCase();
   c.valuation.mode = "future";
-  c.valuation.metric = "market";
+  c.valuation.future = {
+    year: 2028,
+    metric: "market",
+    base: "market",
+    multiple: 20,
+  };
+  c.valuation.discount = 12;
   c.valuation.asOf = "2026-12-31";
-  c.valuation.targetDate = "2028-12-31";
   c.valuation.target.fullyDiluted = 120;
   const v = valueCase(c);
+  near(v.years, 2, 1e-2);
   near(v.price, (calculate(c)[2028].common * 20) / 120);
   near(v.present, v.price / 1.12 ** v.years);
-  c.valuation.targetDate = "2025-12-31";
+  c.valuation.asOf = "2029-01-31";
   assert.equal(valueCase(c).present, null);
 });
 test("comparison profit bridge reconciles exactly after multiple coupled changes", () => {
@@ -457,4 +467,61 @@ test("metric notes round-trip through backups and old backups gain empty notes",
   assert.throws(() =>
     parseBackup(JSON.stringify({ version: 1, cases: [bad] })),
   );
+});
+
+test("revenue multiples use the EV bridge and today's market value", () => {
+  const c = newCase(),
+    v = c.valuation;
+  v.metric = "revenue";
+  v.base = "ev";
+  v.multiple = 2;
+  v.year = 2027;
+  const r = calculate(c)[2027],
+    cap = v.current,
+    out = valueCase(c);
+  near(out.ev, r.revenue * 2);
+  near(
+    out.equity,
+    r.revenue * 2 - (cap.debt + cap.nci + cap.preferred - cap.cash),
+  );
+  near(out.price, out.equity / cap.fullyDiluted);
+  const m = marketToday(v);
+  near(m.marketCap, v.quote * cap.fullyDiluted);
+  near(m.ev, m.marketCap + cap.debt + cap.nci - cap.cash);
+  near(
+    impliedMultiple(r, { metric: "revenue", base: "ev" }, v),
+    m.ev / r.revenue,
+  );
+});
+test("old valuation settings upgrade to post-offering capital without losing choices", () => {
+  const c = newCase();
+  c.valuation = {
+    ...c.valuation,
+    metric: "ev",
+    multiple: 12,
+    current: {
+      ...c.valuation.current,
+      date: "2026-09-30",
+      cash: 22.106,
+      debt: 65,
+      basic: 77.728311,
+      fullyDiluted: 84.729311,
+    },
+  };
+  c.valuation.quote = null;
+  c.valuation.quoteDate = "";
+  delete c.valuation.base;
+  delete c.valuation.future;
+  delete c.valuation.grid;
+  const [up] = parseBackup(JSON.stringify({ version: 1, cases: [c] }));
+  assert.equal(up.valuation.base, "ev");
+  assert.equal(up.valuation.multiple, 12);
+  assert.equal(up.valuation.future.metric, "ev");
+  assert.equal(up.valuation.current.debt, 50);
+  assert.equal(up.valuation.quote, 2.01);
+  near(up.valuation.current.cash, 33.706);
+  const edited = newCase();
+  edited.valuation.current.cash = 40;
+  const [kept] = parseBackup(JSON.stringify({ version: 1, cases: [edited] }));
+  assert.equal(kept.valuation.current.cash, 40);
 });

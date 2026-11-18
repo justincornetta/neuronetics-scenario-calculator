@@ -250,58 +250,159 @@ export function calculate(c) {
   }
   return out;
 }
-export function valueCase(c, settings = c.valuation) {
-  const r = calculate(c)[settings.year],
-    v = settings,
-    cap = v.mode === "today" ? v.current : v.target;
-  const shares = cap[v.shareBasis],
-    earnings = v.metric === "ev" ? r.op : v.metric === "pe" ? r.eps : r.common;
-  let reason = "",
-    ev = null,
-    equity = null,
-    price = null;
-  if (!(earnings > 0))
-    reason =
-      "A positive earnings multiple is not meaningful when the selected earnings are zero or negative.";
-  else if (!(v.multiple > 0)) reason = "Enter a multiple greater than zero.";
-  else if (v.metric !== "pe" && !(shares > 0))
-    reason = "Enter a valuation share count greater than zero.";
-  else if (v.metric === "pe") price = r.eps * v.multiple;
-  else {
-    if (v.metric === "ev") {
-      ev = r.op * v.multiple;
-      equity = ev + cap.cash - cap.debt - cap.nci - cap.preferred;
-    } else equity = r.common * v.multiple;
-    price = equity / shares;
+// Valuation metrics. Keys keep their original names for saved cases:
+// "ev" = operating profit, "market" = net income to common, "pe" = EPS.
+export const VALUATION_METRICS = {
+  revenue: { label: "Revenue", base: "ev", get: (r) => r.revenue },
+  ev: { label: "Operating profit", base: "ev", get: (r) => r.op },
+  market: { label: "Net income", base: "market", get: (r) => r.common },
+  pe: { label: "EPS", base: "market", get: (r) => r.eps },
+};
+// Today's market value from the entered share price.
+export function marketToday(v) {
+  const cap = v.current,
+    shares = cap[v.shareBasis];
+  const marketCap = v.quote > 0 ? v.quote * shares : null;
+  const netClaims = cap.debt + cap.nci + cap.preferred - cap.cash;
+  return {
+    shares,
+    marketCap,
+    netClaims,
+    ev: marketCap === null ? null : marketCap + netClaims,
+  };
+}
+// One framework: metric × multiple → EV or market cap → price per share.
+export function valuePick(r, pick, cap, shareBasis) {
+  const shares = cap[shareBasis],
+    metric = VALUATION_METRICS[pick.metric],
+    amount = metric.get(r),
+    netClaims = cap.debt + cap.nci + cap.preferred - cap.cash;
+  const out = {
+    amount,
+    shares,
+    netClaims,
+    ev: null,
+    equity: null,
+    price: null,
+    reason: "",
+    mismatch:
+      pick.metric !== "pe" && pick.base !== metric.base
+        ? metric.base === "ev"
+          ? "Revenue and operating profit belong to lenders and shareholders, so they usually pair with enterprise value."
+          : "Net income belongs to shareholders only, so it usually pairs with market cap."
+        : "",
+  };
+  if (!(amount > 0)) {
+    out.reason = `${metric.label} is zero or negative, so a positive multiple is not meaningful.`;
+    return out;
   }
-  if (price !== null && price < 0) {
-    reason =
-      "The implied company value does not cover debt and other claims; there is no positive common-equity value under these assumptions.";
-    price = null;
+  if (!(pick.multiple > 0)) {
+    out.reason = "Enter a multiple greater than zero.";
+    return out;
   }
-  const years =
-    (Date.parse(v.targetDate) - Date.parse(v.asOf)) / (365.25 * 86400000);
-  let present = price;
-  if (v.mode === "future") {
-    if (!(years > 0) || !Number.isFinite(years)) {
-      reason = "Choose a target date after the valuation date.";
+  if (pick.metric === "pe") {
+    out.price = amount * pick.multiple;
+    out.equity = out.price * shares;
+    out.ev = out.equity + netClaims;
+  } else if (pick.base === "ev") {
+    out.ev = amount * pick.multiple;
+    out.equity = out.ev - netClaims;
+    out.price = out.equity / shares;
+  } else {
+    out.equity = amount * pick.multiple;
+    out.ev = out.equity + netClaims;
+    out.price = out.equity / shares;
+  }
+  if (!(shares > 0)) {
+    out.reason = "Enter a share count greater than zero.";
+    out.price = null;
+  } else if (out.price < 0) {
+    out.reason =
+      "The implied company value does not cover debt and other claims, so there is no positive value per share.";
+    out.price = null;
+  }
+  return out;
+}
+// The multiple today's share price implies for a pick.
+export function impliedMultiple(r, pick, v) {
+  const m = marketToday(v),
+    amount = VALUATION_METRICS[pick.metric].get(r);
+  if (!(amount > 0) || !(v.quote > 0)) return null;
+  if (pick.metric === "pe") return v.quote / amount;
+  return (pick.base === "ev" ? m.ev : m.marketCap) / amount;
+}
+export const yearsBetween = (from, to) =>
+  (Date.parse(to) - Date.parse(from)) / (365.25 * 86400000);
+// Headline value for a case: the forward card (mode "today") or the
+// discounted card (mode "future"). `year` overrides the active card's year.
+export function valueCase(c, settings = c.valuation, year) {
+  const v = settings,
+    future = v.mode === "future",
+    pick = future
+      ? { ...v.future, ...(year ? { year } : {}) }
+      : {
+          year: year ?? v.year,
+          metric: v.metric,
+          base: v.base,
+          multiple: v.multiple,
+        },
+    r = calculate(c)[pick.year],
+    calc = valuePick(r, pick, future ? v.target : v.current, v.shareBasis);
+  const years = future ? yearsBetween(v.asOf, `${pick.year}-12-31`) : 0;
+  let present = calc.price,
+    reason = calc.reason;
+  if (future) {
+    if (!(years > 0)) {
+      reason = "The target year must end after the valuation date.";
       present = null;
-    } else
-      present =
-        price === null ? null : price / Math.pow(1 + v.discount / 100, years);
+    } else if (present !== null)
+      present = present / Math.pow(1 + v.discount / 100, years);
   }
   return {
-    price,
-    present,
-    ev,
-    equity,
-    shares,
-    earnings,
-    years,
+    ...calc,
+    pick,
     reason,
+    years,
+    present,
     upside:
       v.quote > 0 && present !== null ? (present / v.quote - 1) * 100 : null,
   };
+}
+// Fill fields added to valuation over time without changing saved choices.
+// An untouched pre-offering capital snapshot is replaced with the
+// post-offering estimate; edited figures are kept.
+export function upgradeValuation(c) {
+  if (!c || typeof c !== "object" || !c.valuation) return c;
+  const v = { ...c.valuation },
+    s = seed.valuation;
+  v.base ??= VALUATION_METRICS[v.metric]?.base || "market";
+  v.future ??= {
+    year: v.year === 2026 ? 2028 : v.year,
+    metric: v.metric,
+    base: v.base,
+    multiple: v.multiple,
+  };
+  v.grid ??= clone(s.grid);
+  if (v.quote === null && !v.quoteDate) {
+    v.quote = s.quote;
+    v.quoteDate = s.quoteDate;
+  }
+  const oldSnapshot = (cap) =>
+    cap &&
+    cap.date === "2026-09-30" &&
+    cap.cash === 22.106 &&
+    cap.debt === 65 &&
+    cap.basic === 77.728311;
+  if (oldSnapshot(v.current)) v.current = clone(s.current);
+  if (
+    v.target &&
+    v.target.date === "2028-12-31" &&
+    v.target.cash === 22.106 &&
+    v.target.debt === 65 &&
+    v.target.basic === 77.728311
+  )
+    v.target = clone(s.target);
+  return { ...c, valuation: v };
 }
 export function getAt(o, path) {
   return path.split(".").reduce((v, k) => v?.[k], o);
@@ -635,7 +736,7 @@ export function validateCase(c) {
           throw Error(`Invalid note ${k}`);
       return;
     }
-    if (t === null) {
+    if (t === null || path === ".valuation.quote") {
       if (x !== null && !(typeof x === "number" && Number.isFinite(x) && x > 0))
         throw Error("Invalid optional quote");
       return;
@@ -699,8 +800,14 @@ export function validateCase(c) {
   }
   const v = c.valuation;
   if (
-    ![2027, 2028].includes(v.year) ||
-    !["pe", "ev", "market"].includes(v.metric) ||
+    ![2026, 2027, 2028].includes(v.year) ||
+    !Object.hasOwn(VALUATION_METRICS, v.metric) ||
+    !["ev", "market"].includes(v.base) ||
+    ![2027, 2028].includes(v.future.year) ||
+    !Object.hasOwn(VALUATION_METRICS, v.future.metric) ||
+    !["ev", "market"].includes(v.future.base) ||
+    !(v.future.multiple > 0) ||
+    Object.values(v.grid).some((x) => !(x > 0)) ||
     !["today", "future"].includes(v.mode) ||
     !["basic", "fullyDiluted"].includes(v.shareBasis) ||
     v.multiple <= 0 ||
@@ -760,7 +867,7 @@ export function parseBackup(text) {
       ? { ...c, notes: clone(seedNotes) }
       : c,
   );
-  d.cases = d.cases.map(upgradeCostMethods);
+  d.cases = d.cases.map(upgradeCostMethods).map(upgradeValuation);
   d.cases.forEach(validateCase);
   if (new Set(d.cases.map((c) => c.id)).size !== d.cases.length)
     throw Error("Duplicate case IDs.");
