@@ -2,6 +2,11 @@
 
 ## Status
 
+## Last session — November 18, 2026, inline baseline cost toggle
+
+- At Justin's request, replaced the two Q4 2026 cost-method dropdowns and their note above the baseline table with a $ / % toggle on each segment's Cost of revenues row. Switching converts from the current result, so earnings are unchanged; % is disabled when Q4 revenue is zero but costs are positive. Forecast-year controls unchanged.
+- `npm run verify` passes (33 tests). Local browser: toggled Greenbrook to % and back with summary results unchanged, margin row becomes editable, mobile 375px fits, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, setup checkboxes removed
 
 - At Justin's request, removed the “Reviewed” checkboxes, the “x of 6 reviewed” counter and the edit-clears-check logic from the six setup steps. Steps remain numbered section links. The model still stores `setup` flags so old cases/backups migrate unchanged.

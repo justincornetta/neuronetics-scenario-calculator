@@ -58,3 +58,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 18 setup steps
 
 - Remove the per-step “Reviewed” checkboxes and the “x of 6 reviewed” counter. Keep the six numbered steps as section links. Keep the stored `setup` flags in the model so older cases and backups still import unchanged.
+
+## November 18 baseline cost toggle
+
+- In the 2026 Baseline, remove the per-segment cost-method dropdowns and their explanatory note above the table. Use a compact $ / % toggle on each segment's Cost of revenues row instead ($ = enter Q4 cost of revenues, % = enter Q4 gross margin on the Gross margin row). FY2027/FY2028 forecast cost controls are unchanged.

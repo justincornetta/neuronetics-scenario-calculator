@@ -557,6 +557,36 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
     </section>
   );
 }
+function CostModeToggle({ segmentName, mode, marginDisabled, onChange }) {
+  return (
+    <span
+      className="cost-mode-toggle"
+      role="group"
+      aria-label={`${segmentName} Q4 cost input`}
+    >
+      {[
+        ["costs", "$", "Enter Q4 cost of revenues in dollars"],
+        ["margin", "%", "Enter Q4 gross margin percentage"],
+      ].map(([value, text, title]) => (
+        <button
+          key={value}
+          type="button"
+          title={
+            value === "margin" && marginDisabled
+              ? "Enter positive Q4 revenues to use gross margin"
+              : title
+          }
+          aria-label={title}
+          aria-pressed={mode === value}
+          disabled={value === "margin" && marginDisabled}
+          onClick={() => mode !== value && onChange(value)}
+        >
+          {text}
+        </button>
+      ))}
+    </span>
+  );
+}
 function CostControls({ c, y, s, results, update }) {
   const method = costMethod(c, y, s);
   const r = y === 2026 ? baselineQuarter(c, s) : results[y][s];
@@ -725,24 +755,6 @@ function Baseline({ c, update, results }) {
               : "Fill in your Q4 2026 results to calculate the FY2026 baseline."}{" "}
             We add your Q4 estimates to reported Q1–Q3 actuals. All figures
             below are in millions of dollars, except gross margin (%).
-          </p>
-          <div className="baseline-cost-controls">
-            {["gb", "ns"].map((s) => (
-              <CostControls
-                key={s}
-                c={c}
-                y={2026}
-                s={s}
-                results={results}
-                update={update}
-              />
-            ))}
-          </div>
-          <p className="table-note">
-            Cost of revenues: enter Q4 costs directly. Gross margin: enter the
-            percentage of Q4 revenues left after costs. Gross profit = revenues
-            − cost of revenues. Full-year margin uses full-year totals, not an
-            average of quarterly percentages.
           </p>
           <div
             className="quarter-controls"
@@ -922,18 +934,32 @@ function Baseline({ c, update, results }) {
                           }
                         >
                           <th scope="row">
-                            {derived ? (
-                              <button
-                                className="baseline-result"
-                                aria-expanded={!!selected}
-                                onClick={() => toggle("q4")}
-                              >
-                                {g.label}
-                                <CaretDown size={13} />
-                              </button>
-                            ) : (
-                              g.label
-                            )}
+                            <span className="row-label">
+                              {derived ? (
+                                <button
+                                  className="baseline-result"
+                                  aria-expanded={!!selected}
+                                  onClick={() => toggle("q4")}
+                                >
+                                  {g.label}
+                                  <CaretDown size={13} />
+                                </button>
+                              ) : (
+                                g.label
+                              )}
+                              {key === "cogs" && !readOnly && (
+                                <CostModeToggle
+                                  segmentName={group.name}
+                                  mode={method}
+                                  marginDisabled={
+                                    q4.revenue <= 0 && q4.cogs > 0
+                                  }
+                                  onChange={(m) =>
+                                    update(`costMethods.2026.${s}.mode`, m)
+                                  }
+                                />
+                              )}
+                            </span>
                           </th>
                           {periods.map((p) => (
                             <td
