@@ -2117,9 +2117,9 @@ function Valuation({ c, update, results }) {
       <div className="valuation-panel market-today">
         <div className="panel-heading">
           <h3>
-            Market today
+            Today’s Valuation
             <HelpTip
-              label="Market today"
+              label="Today’s Valuation"
               help={{
                 what: "Today’s market value from the share price you enter. Enterprise value (EV) adds debt and minority interest and subtracts cash, so it values the whole business, not just the shares.",
                 includes: cap.basis,
@@ -2599,7 +2599,7 @@ function Peers({ c, results, update }) {
     {
       key: "stim",
       title: "Neuronetics (STIM) · consensus",
-      sub: "Analyst consensus; price and capital from Market today",
+      sub: "Analyst consensus; price and capital from Today’s Valuation",
       years: data.neuronetics.years,
       path: "neuronetics.years",
       market: {
@@ -2908,8 +2908,8 @@ function Peers({ c, results, update }) {
       </div>
       <p className="table-note">
         EV = market cap + debt − cash (leases excluded). P/E uses consensus EPS,
-        which may be adjusted; loss years show —. Neuronetics rows use this
-        case’s Market today price, cash, debt and shares.
+        which may be adjusted; loss years show —. Neuronetics rows use the
+        price, cash, debt and shares from Today’s Valuation in section 6.
       </p>
     </section>
   );

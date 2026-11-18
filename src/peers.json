@@ -60,7 +60,7 @@
       "2028": { "revenue": null, "ebitda": null, "eps": null }
     },
     "sources": [
-      "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 5 analysts; EPS 1 analyst). Price, cash, debt and shares come from this case’s Market today block."
+      "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 5 analysts; EPS 1 analyst). Price, cash, debt and shares come from this case’s Today’s Valuation block."
     ]
   }
 }
