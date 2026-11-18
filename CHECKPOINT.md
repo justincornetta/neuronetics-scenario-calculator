@@ -2,9 +2,15 @@
 
 ## Status
 
+Current state (November 18, 2026):
+- **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
+- **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
+- **Pending:** Justin sets up Resend on `mail.justincornetta.com` and pastes its API key into Supabase SMTP (steps in CLOUD-SETUP.md). Until then reset emails reach only Supabase team addresses (Justin).
+- **Next:** Phase 3 community publishing (community table, Publish, read-only view).
+
 ## Last session — November 18, 2026, switch to email + password sign-in (LIVE; Resend SMTP pending — see CLOUD-SETUP.md)
 
-- Live state: username sign-in is live (VITE_ENABLE_CLOUD=true since Nov 18). Justin claimed his owner account as `justin_cornetta`; his Auth email is temporarily the hidden `justin_cornetta@users.neuronetics-scenarios.invalid` and a recovery-code row exists for him.
+- Starting state: username sign-in was live (VITE_ENABLE_CLOUD=true since Nov 18). Justin had claimed his owner account as `justin_cornetta` with a hidden username email; the rollout restored his Gmail as the sign-in email.
 - Justin found the recovery-code step too much for members and chose email + password, with reset emails sent through Resend from his own domain (justincornetta.com, on Vercel DNS), usernames kept as display names, and invite links still required to join.
 - Built locally: email sign-in, join form (email + username + password, no code screen), Forgot your password → Supabase reset email → "Choose a new password" screen (expired-link message too), Account panel shows username and email, owner members list shows emails. Recovery codes removed (UI, function actions, `account_recovery` table via migration `20261118160000_email_sign_in.sql`). Fixture `scripts/qa-cloud.mjs` fakes reset emails (`/fixture/reset-link?email=`).
 - Verify: 42 tests (new email-rule tests; security test checks members see only their own email), lint, build, Deno check, all three migrations applied in order in PGlite (owner row kept). Fixture browser QA: invalid email, taken username, join straight into workspace, account panel, reset request, reset link → new password (mismatch caught) → workspace, old password refused/new accepted, expired-link message.
