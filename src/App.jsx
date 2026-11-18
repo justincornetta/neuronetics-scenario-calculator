@@ -2764,120 +2764,6 @@ function Peers({ c, results, update }) {
         )}
       </div>
       <div className="results-heading">
-        <h3>Analyst consensus</h3>
-        <span>$m except EPS · FY2025 actual</span>
-      </div>
-      <div className="table-scroll">
-        <table className="model-table peers-table">
-          <thead>
-            <tr>
-              <th scope="col">7. Peers · $m</th>
-              {PEER_YEARS.map((y) => (
-                <th scope="col" key={y}>
-                  {peerYearLabel(y)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          {groups.map((g) => (
-            <tbody key={g.key}>
-              <tr className="peer-group">
-                <th scope="rowgroup" colSpan={5}>
-                  <strong>{g.title}</strong>
-                  <small>{g.sub}</small>
-                </th>
-              </tr>
-              {lines.map(([k, label, unit]) => (
-                <tr key={k}>
-                  <th scope="row">{label}</th>
-                  {PEER_YEARS.map((y) => (
-                    <td key={y}>
-                      {cell(g, y, k, unit)}
-                      {k !== "ebitda" && !(editing && g.editable) && (
-                        <YoyNote
-                          change={yoyChange(
-                            g.years[y]?.[k],
-                            g.years[y - 1]?.[k],
-                            k,
-                          )}
-                        />
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
-      </div>
-      {editing && !readOnly && (
-        <div className="table-scroll">
-          <table className="model-table peers-capital">
-            <thead>
-              <tr>
-                <th scope="col">Market inputs</th>
-                <th scope="col">Price</th>
-                <th scope="col">Price date</th>
-                <th scope="col">Shares (m)</th>
-                <th scope="col">Cash</th>
-                <th scope="col">Debt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.companies.map((p, i) => (
-                <tr key={p.id}>
-                  <th scope="row">{p.name}</th>
-                  <td>
-                    <NumberInput
-                      label={`${p.name} price`}
-                      unit="price"
-                      min={0}
-                      value={p.price}
-                      onChange={(n) => set(`companies.${i}.price`, n)}
-                    />
-                  </td>
-                  <td>
-                    <ModelInput
-                      type="date"
-                      aria-label={`${p.name} price date`}
-                      value={p.priceDate}
-                      onChange={(e) =>
-                        set(`companies.${i}.priceDate`, e.target.value)
-                      }
-                    />
-                  </td>
-                  <td>
-                    <NumberInput
-                      label={`${p.name} shares`}
-                      unit="shares"
-                      min={0}
-                      value={p.shares}
-                      onChange={(n) => set(`companies.${i}.shares`, n)}
-                    />
-                  </td>
-                  <td>
-                    <NumberInput
-                      label={`${p.name} cash`}
-                      min={0}
-                      value={p.cash}
-                      onChange={(n) => set(`companies.${i}.cash`, n)}
-                    />
-                  </td>
-                  <td>
-                    <NumberInput
-                      label={`${p.name} debt`}
-                      min={0}
-                      value={p.debt}
-                      onChange={(n) => set(`companies.${i}.debt`, n)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div className="results-heading">
         <h3>How the market values them today</h3>
         <span>Click a multiple to use it in Valuation</span>
       </div>
@@ -2968,6 +2854,120 @@ function Peers({ c, results, update }) {
         which may be adjusted; loss years show —. Neuronetics rows use the
         price, cash, debt and shares from Today’s Valuation in section 6.
       </p>
+      {editing && !readOnly && (
+        <div className="table-scroll">
+          <table className="model-table peers-capital">
+            <thead>
+              <tr>
+                <th scope="col">Market inputs</th>
+                <th scope="col">Price</th>
+                <th scope="col">Price date</th>
+                <th scope="col">Shares (m)</th>
+                <th scope="col">Cash</th>
+                <th scope="col">Debt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.companies.map((p, i) => (
+                <tr key={p.id}>
+                  <th scope="row">{p.name}</th>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} price`}
+                      unit="price"
+                      min={0}
+                      value={p.price}
+                      onChange={(n) => set(`companies.${i}.price`, n)}
+                    />
+                  </td>
+                  <td>
+                    <ModelInput
+                      type="date"
+                      aria-label={`${p.name} price date`}
+                      value={p.priceDate}
+                      onChange={(e) =>
+                        set(`companies.${i}.priceDate`, e.target.value)
+                      }
+                    />
+                  </td>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} shares`}
+                      unit="shares"
+                      min={0}
+                      value={p.shares}
+                      onChange={(n) => set(`companies.${i}.shares`, n)}
+                    />
+                  </td>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} cash`}
+                      min={0}
+                      value={p.cash}
+                      onChange={(n) => set(`companies.${i}.cash`, n)}
+                    />
+                  </td>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} debt`}
+                      min={0}
+                      value={p.debt}
+                      onChange={(n) => set(`companies.${i}.debt`, n)}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="results-heading">
+        <h3>Analyst consensus</h3>
+        <span>$m except EPS · FY2025 actual</span>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table peers-table">
+          <thead>
+            <tr>
+              <th scope="col">7. Peers · $m</th>
+              {PEER_YEARS.map((y) => (
+                <th scope="col" key={y}>
+                  {peerYearLabel(y)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {groups.map((g) => (
+            <tbody key={g.key}>
+              <tr className="peer-group">
+                <th scope="rowgroup" colSpan={5}>
+                  <strong>{g.title}</strong>
+                  <small>{g.sub}</small>
+                </th>
+              </tr>
+              {lines.map(([k, label, unit]) => (
+                <tr key={k}>
+                  <th scope="row">{label}</th>
+                  {PEER_YEARS.map((y) => (
+                    <td key={y}>
+                      {cell(g, y, k, unit)}
+                      {k !== "ebitda" && !(editing && g.editable) && (
+                        <YoyNote
+                          change={yoyChange(
+                            g.years[y]?.[k],
+                            g.years[y - 1]?.[k],
+                            k,
+                          )}
+                        />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
     </section>
   );
 }
