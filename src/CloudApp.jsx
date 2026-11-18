@@ -399,12 +399,30 @@ function PanelShell({ title, onClose, children, headingRef }) {
   );
 }
 
-function AccountPanel({ username, email, onClose, headingRef, canSignOut }) {
+function AccountPanel({
+  username,
+  email: sessionEmail,
+  onClose,
+  headingRef,
+  canSignOut,
+}) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [email, setEmail] = useState(sessionEmail);
+  // A session issued before the account's email changed still carries the old
+  // address, so ask the server for the current one.
+  useEffect(() => {
+    let live = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (live && data.user?.email) setEmail(data.user.email);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   async function changePassword(e) {
     e.preventDefault();
     const issue = checkPasswords(password, confirm);
