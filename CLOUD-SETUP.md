@@ -14,7 +14,9 @@
 
 Replaces username sign-in and recovery codes (see AGENTS.md, Nov 18 email sign-in). Code: `src/accounts.js` (email rules), `scenario-api` `join` takes `{code, email, username, password}`; `recover`/`newRecoveryCode` removed; `members` includes email (owner only). Migration `20261118160000_email_sign_in.sql` drops `account_recovery`. Browser: `src/cloud.js` reads `#type=recovery` / `#error=` before the Supabase client consumes the address; `CloudApp.jsx` shows ForgotPassword and NewPassword screens.
 
-**Rollout steps (3–9 done Nov 18; 1–2 remain, Justin's)**
+- Resend (Nov 18, ~23:10 UTC): domain `mail.justincornetta.com` added (us-east-1, open/click tracking off) and **verified**; its DKIM TXT, SPF TXT, MX (priority 10) and return-path CNAME were added in Vercel DNS for justincornetta.com, with comments. A misspelled `mail.justinccornetta.com` also exists in Resend (unverifiable; remove it).
+
+**Rollout steps (1 and 3–9 done Nov 18; step 2 — API key + Supabase SMTP — remains, Justin's)**
 1. Resend (free plan): create an account, add domain `mail.justincornetta.com`, and add the DNS records Resend lists to justincornetta.com in Vercel → Domains (Claude can add them if Justin pastes the records and approves). Wait for "Verified".
 2. Resend → API keys → create a key with "Sending access". In Supabase → Authentication → Emails → SMTP Settings: enable custom SMTP, host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `no-reply@mail.justincornetta.com`, sender name `Neuronetics Scenarios`. (Justin pastes the key; never in chat or files.)
 3. Fresh private export of the owner workspace to `qa-artifacts/`.
