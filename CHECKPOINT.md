@@ -2,6 +2,11 @@
 
 ## Status
 
+## Last session — November 18, 2026, forecast tables in baseline format
+
+- Rebuilt NeuroStar/Greenbrook sections as single tables with inline inputs, $m / % YoY toggles, a label $ / % cost-method toggle (FY2027–FY2028 together), YoY under every value and a Notes column. Consolidated and EPS tables gained YoY, Notes and compact inputs; Unallocated G&A growth moved into the earnings table with a $m / % YoY toggle. Removed the per-year cost-method dropdown component and its CSS (a first CSS clean-up attempt broke braces; stylesheet rebuilt from HEAD plus this turn's additions).
+- `npm run verify` passes (34 tests). Local browser: toggling NeuroStar revenue to $m and costs to $ and back left results unchanged (EPS $0.032); consolidated and Greenbrook tables render; console clean. Valuation and capital tables unchanged apart from compact inputs. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, baseline notes and +/− expanders
 
 - Added a Notes column to the baseline (auto-growing text box per metric; saved in the case's new `notes` field, validated as id → string ≤2000 chars; included in backups; ignored by Compare). Old backups gain the field on import.

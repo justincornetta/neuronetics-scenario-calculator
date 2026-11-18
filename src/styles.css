@@ -1537,26 +1537,6 @@ footer {
   font-weight: 600;
   background: #e8ded126;
 }
-.cost-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-  min-width: 145px;
-}
-.cost-controls label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 12px;
-}
-.cost-controls select {
-  width: 100%;
-  max-width: 100%;
-  font-size: 12px;
-  min-height: 38px;
-  padding: 6px;
-}
 .segment-assumptions {
   min-width: 860px;
 }
@@ -1570,9 +1550,6 @@ footer {
 .segment-assumptions thead th:nth-child(4),
 .segment-assumptions thead th:nth-child(5) {
   width: 20.5%;
-}
-.segment-assumptions .cost-controls span {
-  white-space: normal;
 }
 .baseline-table .baseline-result {
   display: inline-flex;
@@ -2201,4 +2178,31 @@ select:disabled {
   font-weight: 400;
   color: var(--ink-soft);
   white-space: pre-wrap;
+}
+
+/* Forecast tables share the baseline's compact layout. */
+.model-table td .number-field {
+  width: 120px;
+  margin-left: auto;
+}
+.model-table td .entry-cell .input-wrap {
+  flex: none;
+}
+.model-table .notes-column {
+  min-width: 200px;
+  width: 220px;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+.model-table td {
+  vertical-align: top;
+}
+.model-table:not(.baseline-table) td .entry-cell {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.model-table:not(.baseline-table) td {
+  min-width: 132px;
 }

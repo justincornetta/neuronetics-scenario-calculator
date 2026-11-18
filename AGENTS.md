@@ -95,3 +95,10 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - The 2026 Baseline has a Notes column on the right: one optional free-text box per metric for rationale (guidance, management commentary, benchmarks). Notes save with each case (`notes` object, keys `baseline-<path>`), travel in backups and copy with duplicates; they never affect results or comparison.
 - New cases, and existing cases with no non-blank notes, are pre-filled from `src/seedNotes.js`: FY2026 guidance and Q3 2026 call commentary (Nov 4, 2026) taken from the Notion Research Log and STIM Model Research pages. Implied Q4 figures are guidance less reported Q1–Q3. Keep seeded notes sourced and dated; label inferences.
 - The baseline header is a single row. Excel-style +/− outline boxes sit beside FY2025 (expands Q1–Q4 2025) and Q4 2026E (expands Q1–Q3 2026); the separate year row was removed.
+
+## November 18 forecast tables match the baseline
+
+- NeuroStar and Greenbrook each use one table (Revenues, Cost of revenues, Gross profit, Gross margin, SG&A, R&D, Total operating expenses, Segment profit) for FY2025, FY2026E, FY2027E, FY2028E plus Notes, replacing the separate assumptions and results tables and the “How to estimate costs” dropdowns.
+- Cost method: a $ / % toggle on the Cost of revenues label sets costs vs gross margin for FY2027 and FY2028 together (supersedes the per-year method dropdowns; the model still stores each year). In cost mode each year has its own $m / % YoY toggle (cost basis).
+- Revenue, SG&A, R&D and Unallocated G&A forecast inputs each have a $m / % YoY toggle (per-browser preference; stored driver stays the growth %). Every forecast, consolidated and EPS value shows YoY (pp for margins); FY2025 vs FY2024 where comparable, N/M where Greenbrook timing distorts it.
+- Consolidated earnings and EPS tables have a Notes column (`notes` keys `forecast-<scope>-<metric>`). Unallocated G&A growth moved into the earnings table; the small assumptions table now holds only the tax method. Inputs are compact (120px, right-aligned); in forecast tables the $m / % YoY toggle sits above the input.

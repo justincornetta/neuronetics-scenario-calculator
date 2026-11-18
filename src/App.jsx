@@ -36,8 +36,6 @@ import {
   consolidatedRows,
   shareRows,
   formula,
-  referenceGrowth,
-  growth,
   differences,
   contributions,
   parseBackup,
@@ -337,7 +335,61 @@ function NumberInput({
     </div>
   );
 }
-function YearHead({ first = "Metric", sub = true, shares = false }) {
+// FY2024 reference for FY2025 YoY. Greenbrook was owned only from
+// Dec 9, 2024, so any FY2024 figure that includes it is not comparable.
+function priorValue(scope, key) {
+  if (scope === "gb") return { nm: true };
+  if (scope === "ns") return segment(seed.prior.ns)[key];
+  if (key === "corporate") return seed.prior.corporate;
+  if (
+    [
+      "revenue",
+      "cogs",
+      "gp",
+      "margin",
+      "ns.opex",
+      "gb.opex",
+      "opex",
+      "op",
+    ].includes(key)
+  )
+    return { nm: true };
+  return undefined;
+}
+function forecastYoy(scope, key, unit, y, results) {
+  const at = (yr) => getAt(scope ? results[yr][scope] : results[yr], key);
+  const prev = y === 2025 ? priorValue(scope, key) : at(y - 1);
+  if (prev && typeof prev === "object") return prev;
+  return yoyChange(at(y), prev, unit === "pct" ? "margin" : key);
+}
+// Per-browser $m / % YoY entry preference for forecast inputs.
+function useStoredModes(storageKey) {
+  const [modes, setModes] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      return saved && typeof saved === "object" ? saved : {};
+    } catch {
+      return {};
+    }
+  });
+  const set = (id, v) =>
+    setModes((prev) => {
+      const next = { ...prev, [id]: v };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        /* preference is optional */
+      }
+      return next;
+    });
+  return [modes, set];
+}
+function YearHead({
+  first = "Metric",
+  sub = true,
+  shares = false,
+  notes = false,
+}) {
   const readOnly = useContext(ReadOnlyContext);
   return (
     <thead>
@@ -363,6 +415,12 @@ function YearHead({ first = "Metric", sub = true, shares = false }) {
             )}
           </th>
         ))}
+        {notes && (
+          <th scope="col" className="notes-column">
+            Notes
+            <small>Rationale, guidance, benchmarks</small>
+          </th>
+        )}
       </tr>
     </thead>
   );
@@ -415,6 +473,8 @@ function MetricRow({
   expanded,
   setExpanded,
   renderInput,
+  labelExtra,
+  update,
 }) {
   const [key, label, description, unit] = row,
     id = `${scope || "company"}-${key.replace(".", "-")}`,
@@ -462,29 +522,47 @@ function MetricRow({
               {isOpen ? <CaretDown /> : <CaretRight />}
               <span>{isOpen ? "Hide" : "Explain"}</span>
             </button>
+            {labelExtra}
           </div>
         </th>
-        {YEARS.map((y) => (
-          <td key={y} className={y === 2025 ? "history" : ""}>
-            {renderInput?.(key, y) ?? (
-              <button
-                className="metric-value"
-                aria-label={`Explain ${scope ? segNames[scope] + " " : ""}${label} ${y}`}
-                aria-expanded={isOpen && current === y}
-                onClick={() => toggle(y)}
-              >
-                {format(
-                  getAt(scope ? results[y][scope] : results[y], key),
-                  unit,
-                )}
-              </button>
-            )}
+        {YEARS.map((y) => {
+          const custom = renderInput?.(key, y);
+          const node =
+            custom && custom.node !== undefined ? custom.node : custom;
+          return (
+            <td key={y} className={y === 2025 ? "history" : ""}>
+              {node ?? (
+                <button
+                  className="metric-value"
+                  aria-label={`Explain ${scope ? segNames[scope] + " " : ""}${label} ${y}`}
+                  aria-expanded={isOpen && current === y}
+                  onClick={() => toggle(y)}
+                >
+                  {format(
+                    getAt(scope ? results[y][scope] : results[y], key),
+                    unit,
+                  )}
+                </button>
+              )}
+              {!custom?.hideYoy && (
+                <YoyNote change={forecastYoy(scope, key, unit, y, results)} />
+              )}
+            </td>
+          );
+        })}
+        {update && (
+          <td className="notes-column">
+            <NoteInput
+              label={`${scope ? segNames[scope] + " " : ""}${label}`}
+              value={c.notes?.[`forecast-${id}`]}
+              onChange={(v) => update(`notes.forecast-${id}`, v)}
+            />
           </td>
-        ))}
+        )}
       </tr>
       {isOpen && (
         <tr id={`calc-${id}`} className="calculation-row">
-          <td colSpan={5}>
+          <td colSpan={update ? 6 : 5}>
             <div className="calculation-heading">
               <span>
                 <Calculator size={17} /> How {label.toLowerCase()} is calculated
@@ -534,174 +612,158 @@ function SectionTitle({ number, title, subtitle, children }) {
   );
 }
 function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
-  const drivers = [
-    [
-      "revenueGrowth",
-      "Revenue growth",
-      "How much sales change from the previous year.",
-    ],
-    [
-      "sgaGrowth",
-      "SG&A growth",
-      "Direct selling, general and administrative costs.",
-    ],
-    ["rdGrowth", "R&D growth", "Direct research and development spending."],
-  ];
+  const readOnly = useContext(ReadOnlyContext);
+  const [modes, setMode] = useStoredModes("neuronetics-forecast-entry-modes");
+  const drivers = {
+    revenue: "revenueGrowth",
+    sga: "sgaGrowth",
+    rd: "rdGrowth",
+  };
+  const mode2027 = costMethod(c, 2027, s).mode;
+  const marginBlocked = [2027, 2028].some(
+    (y) => results[y][s].revenue <= 0 && results[y][s].cogs > 0,
+  );
+  const setCostMode = (m) => {
+    for (const y of [2027, 2028])
+      if (costMethod(c, y, s).mode !== m)
+        update(`costMethods.${y}.${s}.mode`, m);
+  };
+  // Inputs for FY2027/FY2028; FY2025 is reported and FY2026 comes from the
+  // baseline, so those years show calculated values only.
+  function renderInput(key, y) {
+    if (y < 2027) return null;
+    const a = c.forecast[y][s],
+      prev = results[y - 1][s][key],
+      cur = results[y][s][key],
+      label = `${segNames[s]} ${segmentRows.find((r) => r[0] === key)[1]} ${y}`;
+    const wrap = (toggle, input, extra) => ({
+      node: (
+        <div className="entry-cell">
+          {!readOnly && toggle}
+          {input}
+        </div>
+      ),
+      hideYoy: !!extra,
+      extra,
+    });
+    if (drivers[key]) {
+      const canDollars = prev > 0;
+      const growthMode = !canDollars || modes[`${s}.${key}.${y}`] !== "dollars";
+      const toggle = canDollars && (
+        <EntryToggle
+          name={label}
+          entry={growthMode ? "growth" : "dollars"}
+          setEntry={(v) => setMode(`${s}.${key}.${y}`, v)}
+        />
+      );
+      const out = wrap(
+        toggle,
+        growthMode ? (
+          <NumberInput
+            key="growth"
+            label={`${label} % change from ${y - 1}`}
+            value={a[drivers[key]]}
+            unit="pct"
+            min={-100}
+            onChange={(v) => update(`forecast.${y}.${s}.${drivers[key]}`, v)}
+          />
+        ) : (
+          <NumberInput
+            key="dollars"
+            label={label}
+            value={cur}
+            min={0}
+            onChange={(v) =>
+              update(`forecast.${y}.${s}.${drivers[key]}`, (v / prev - 1) * 100)
+            }
+          />
+        ),
+        growthMode,
+      );
+      if (growthMode)
+        out.node = (
+          <>
+            {out.node}
+            <small className="yoy-note">= {format(cur)}</small>
+          </>
+        );
+      return out;
+    }
+    const method = costMethod(c, y, s);
+    if (key === "margin" && method.mode === "margin")
+      return {
+        node: (
+          <div className="entry-cell">
+            <NumberInput
+              label={label}
+              value={a.margin}
+              unit="pct"
+              max={100}
+              onChange={(v) => update(`forecast.${y}.${s}.margin`, v)}
+            />
+          </div>
+        ),
+      };
+    if (key === "cogs" && method.mode === "costs") {
+      const growthMode = method.basis === "growth";
+      const canGrow = prev > 0;
+      const out = wrap(
+        canGrow && (
+          <EntryToggle
+            name={label}
+            entry={growthMode ? "growth" : "dollars"}
+            setEntry={(v) =>
+              update(
+                `costMethods.${y}.${s}.basis`,
+                v === "growth" ? "growth" : "dollars",
+              )
+            }
+          />
+        ),
+        growthMode ? (
+          <NumberInput
+            key="growth"
+            label={`${label} % change from ${y - 1}`}
+            value={a.costGrowth}
+            unit="pct"
+            min={-100}
+            onChange={(v) => update(`forecast.${y}.${s}.costGrowth`, v)}
+          />
+        ) : (
+          <NumberInput
+            key="dollars"
+            label={label}
+            value={a.cogs}
+            min={0}
+            onChange={(v) => update(`forecast.${y}.${s}.cogs`, v)}
+          />
+        ),
+        growthMode,
+      );
+      if (growthMode)
+        out.node = (
+          <>
+            {out.node}
+            <small className="yoy-note">= {format(cur)}</small>
+          </>
+        );
+      return out;
+    }
+    return null;
+  }
   return (
     <section id={s} className="model-section">
       <SectionTitle
         title={`${s === "ns" ? "2. NeuroStar" : "3. Greenbrook"} Expenses & Results`}
       />
+      <p className="table-note">
+        Set FY2027 and FY2028 assumptions. Enter each input in $m or as % YoY;
+        FY2028 builds on FY2027. FY2026 comes from the 2026 Baseline. All
+        figures in millions of dollars, except margins (%).
+      </p>
       <div className="table-scroll">
-        <table className="model-table assumptions segment-assumptions">
-          <YearHead first="Assumptions" />
-          <tbody>
-            <tr>
-              <th scope="row">
-                <MetricLabel
-                  text="How to estimate costs"
-                  help={{
-                    what: "Choose, for each forecast year, whether to set cost of revenues directly (in $m or as annual growth) or through a gross margin %.",
-                    includes:
-                      "Switching methods keeps the current result, so earnings don’t jump.",
-                  }}
-                />
-              </th>
-              {YEARS.map((y) => (
-                <td key={y} className={y === 2025 ? "history" : ""}>
-                  {y < 2027 ? (
-                    y === 2025 ? (
-                      "Reported"
-                    ) : (
-                      "Set in baseline"
-                    )
-                  ) : (
-                    <CostControls
-                      c={c}
-                      y={y}
-                      s={s}
-                      results={results}
-                      update={update}
-                    />
-                  )}
-                </td>
-              ))}
-            </tr>
-            {["cogs", "margin"].map((key) => (
-              <tr key={key}>
-                <th scope="row">
-                  <MetricLabel
-                    text={key === "cogs" ? "Cost of revenues" : "Gross margin"}
-                    help={withTip(
-                      helpFor(s, key),
-                      key === "cogs"
-                        ? "In this model: enter costs in $m or as annual growth; otherwise they are calculated from the gross margin."
-                        : "In this model: enter a margin %; otherwise it is calculated from cost of revenues.",
-                    )}
-                  />
-                </th>
-                {YEARS.map((y) => {
-                  const method = costMethod(c, y, s),
-                    a = c.forecast[y]?.[s];
-                  const editable =
-                    y > 2026 &&
-                    (key === "margin"
-                      ? method.mode === "margin"
-                      : method.mode === "costs");
-                  const useGrowth = key === "cogs" && method.basis === "growth";
-                  const driver = useGrowth ? "costGrowth" : key;
-                  return (
-                    <td key={y} className={y === 2025 ? "history" : ""}>
-                      {editable ? (
-                        <>
-                          <NumberInput
-                            label={`${segNames[s]} ${driver === "costGrowth" ? "Cost of revenues growth" : key === "cogs" ? "Cost of revenues" : "Gross margin"} ${y}`}
-                            value={a[driver]}
-                            unit={
-                              key === "margin" || useGrowth ? "pct" : "money"
-                            }
-                            min={
-                              key === "margin"
-                                ? undefined
-                                : useGrowth
-                                  ? -100
-                                  : 0
-                            }
-                            max={key === "margin" ? 100 : undefined}
-                            onChange={(v) =>
-                              update(`forecast.${y}.${s}.${driver}`, v)
-                            }
-                          />
-                          {useGrowth && (
-                            <small>
-                              {format(results[y][s].cogs)} calculated costs
-                            </small>
-                          )}
-                        </>
-                      ) : (
-                        format(
-                          results[y][s][key],
-                          key === "margin" ? "pct" : "money",
-                        )
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-            {drivers.map(([key, label, desc]) => (
-              <tr key={key}>
-                <th scope="row">
-                  <MetricLabel
-                    text={label}
-                    help={withTip(
-                      helpFor(
-                        s,
-                        {
-                          revenueGrowth: "revenue",
-                          sgaGrowth: "sga",
-                          rdGrowth: "rd",
-                        }[key],
-                      ),
-                      `In this model: enter the % change from the previous year. ${desc}`,
-                    )}
-                  />
-                </th>
-                {YEARS.map((y) => (
-                  <td key={y} className={y === 2025 ? "history" : ""}>
-                    {y < 2027 ? (
-                      format(referenceGrowth(s, key, y, results), "pct")
-                    ) : (
-                      <NumberInput
-                        label={`${segNames[s]} ${label} ${y}`}
-                        value={c.forecast[y][s][key]}
-                        unit="pct"
-                        min={key === "margin" ? 0 : -100}
-                        max={key === "margin" ? 100 : undefined}
-                        onChange={(v) => update(`forecast.${y}.${s}.${key}`, v)}
-                      />
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {s === "gb" && (
-        <p className="table-note">
-          FY2025 growth includes the first full year of Greenbrook ownership;
-          FY2024 includes only the post-acquisition period. It is not an organic
-          growth comparison.
-        </p>
-      )}
-      <div className="results-heading">
-        <h3>{segNames[s]} results</h3>
-        <span>Before unallocated G&A · $m</span>
-      </div>
-      <div className="table-scroll">
-        <table className="model-table">
-          <YearHead first="Annual results" sub={false} />
+        <table className="model-table forecast-table">
+          <YearHead first={`${segNames[s]} · $m`} notes />
           <tbody>
             {segmentRows.map((row) => (
               <MetricRow
@@ -712,15 +774,29 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
                 results={results}
                 expanded={expanded}
                 setExpanded={setExpanded}
+                renderInput={renderInput}
+                update={update}
+                labelExtra={
+                  row[0] === "cogs" &&
+                  !readOnly && (
+                    <CostModeToggle
+                      segmentName={`${segNames[s]} FY2027–FY2028`}
+                      mode={mode2027}
+                      marginDisabled={marginBlocked}
+                      onChange={setCostMode}
+                    />
+                  )
+                }
               />
             ))}
           </tbody>
         </table>
       </div>
       <p className="table-note">
-        Growth assumptions use the previous year; dollar cost inputs stay fixed
-        until you edit them. Gross profit = revenues − cost of revenues. Hover
-        or focus a result, then click to explore its calculation.
+        {s === "gb" &&
+          "FY2025 YoY is N/M: FY2024 includes only about three weeks of Greenbrook. "}
+        Cost of revenues: $ sets costs directly (in $m or % YoY); % sets a gross
+        margin for FY2027–FY2028. Click a result to see its calculation.
       </p>
     </section>
   );
@@ -799,16 +875,16 @@ function YoyNote({ change }) {
       : `${sign(change.pct)}${format(change.pct, "pct")}`;
   return <small className="yoy-note">{text} YoY</small>;
 }
-function EntryToggle({ entry, setEntry, name }) {
+function EntryToggle({ entry, setEntry, name, from = "the prior year" }) {
   return (
     <span
       className="cost-mode-toggle entry-toggle"
       role="group"
-      aria-label={`Enter Q4 2026 ${name} as`}
+      aria-label={`Enter ${name} as`}
     >
       {[
-        ["dollars", "$m", `Enter Q4 2026 ${name} in millions of dollars`],
-        ["growth", "% YoY", `Enter Q4 2026 ${name} as % change from Q4 2025`],
+        ["dollars", "$m", `Enter ${name} in millions of dollars`],
+        ["growth", "% YoY", `Enter ${name} as % change from ${from}`],
       ].map(([value, text, title]) => (
         <button
           key={value}
@@ -829,7 +905,7 @@ function CostModeToggle({ segmentName, mode, marginDisabled, onChange }) {
     <span
       className="cost-mode-toggle"
       role="group"
-      aria-label={`${segmentName} Q4 cost input`}
+      aria-label={`${segmentName} cost input`}
     >
       {[
         ["costs", "$", "Enter Q4 cost of revenues in dollars"],
@@ -852,50 +928,6 @@ function CostModeToggle({ segmentName, mode, marginDisabled, onChange }) {
         </button>
       ))}
     </span>
-  );
-}
-function CostControls({ c, y, s, results, update }) {
-  const method = costMethod(c, y, s);
-  const r = y === 2026 ? baselineQuarter(c, s) : results[y][s];
-  const cannotMargin = r.revenue <= 0 && r.cogs > 0;
-  return (
-    <div className="cost-controls">
-      <label>
-        <span>
-          {y === 2026 ? `${segNames[s]} · Q4 2026` : `FY${y} cost method`}
-        </span>
-        <ModelSelect
-          aria-label={`${segNames[s]} cost method ${y}`}
-          value={method.mode}
-          onChange={(e) => update(`costMethods.${y}.${s}.mode`, e.target.value)}
-        >
-          <option value="costs">Cost of revenues</option>
-          <option value="margin" disabled={cannotMargin}>
-            Gross margin
-          </option>
-        </ModelSelect>
-      </label>
-      {y > 2026 && method.mode === "costs" && (
-        <label>
-          <span>Enter costs as</span>
-          <ModelSelect
-            aria-label={`${segNames[s]} cost entry ${y}`}
-            value={method.basis}
-            onChange={(e) =>
-              update(`costMethods.${y}.${s}.basis`, e.target.value)
-            }
-          >
-            <option value="dollars">Dollar amount ($m)</option>
-            <option value="growth" disabled={results[y - 1][s].cogs <= 0}>
-              Annual growth (%)
-            </option>
-          </ModelSelect>
-        </label>
-      )}
-      {cannotMargin && (
-        <small>Enter positive revenue to use gross margin.</small>
-      )}
-    </div>
   );
 }
 const setupSteps = [
@@ -1349,7 +1381,8 @@ function Baseline({ c, update, results }) {
                                 <div className="entry-cell">
                                   {canGrow && (
                                     <EntryToggle
-                                      name={`${group.name} ${g.label}`}
+                                      name={`Q4 2026 ${group.name} ${g.label}`}
+                                      from="Q4 2025"
                                       entry={growthEntry ? "growth" : "dollars"}
                                       setEntry={(v) => setEntry(g.path, v)}
                                     />
@@ -1512,8 +1545,56 @@ function Baseline({ c, update, results }) {
   );
 }
 function Consolidated({ c, results, update, expanded, setExpanded }) {
+  const readOnly = useContext(ReadOnlyContext);
+  const [modes, setMode] = useStoredModes("neuronetics-forecast-entry-modes");
   function renderInput(key, y) {
     if (y === 2025) return null;
+    if (key === "corporate" && y > 2026) {
+      const prev = results[y - 1].corporate,
+        cur = results[y].corporate;
+      const canDollars = prev > 0;
+      const growthMode = !canDollars || modes[`corporate.${y}`] !== "dollars";
+      return {
+        node: (
+          <>
+            <div className="entry-cell">
+              {!readOnly && canDollars && (
+                <EntryToggle
+                  name={`Unallocated G&A ${y}`}
+                  entry={growthMode ? "growth" : "dollars"}
+                  setEntry={(v) => setMode(`corporate.${y}`, v)}
+                />
+              )}
+              {growthMode ? (
+                <NumberInput
+                  key="growth"
+                  value={c.forecast[y].corporateGrowth}
+                  min={-100}
+                  label={`Unallocated G&A ${y} % change from ${y - 1}`}
+                  unit="pct"
+                  onChange={(v) => update(`forecast.${y}.corporateGrowth`, v)}
+                />
+              ) : (
+                <NumberInput
+                  key="dollars"
+                  value={cur}
+                  min={0}
+                  label={`Unallocated G&A ${y}`}
+                  onChange={(v) =>
+                    update(
+                      `forecast.${y}.corporateGrowth`,
+                      (v / prev - 1) * 100,
+                    )
+                  }
+                />
+              )}
+            </div>
+            {growthMode && <small className="yoy-note">= {format(cur)}</small>}
+          </>
+        ),
+        hideYoy: growthMode,
+      };
+    }
     const root = y === 2026 ? "base" : `forecast.${y}`;
     if (
       ["interest", "debtLoss", "other", "tax", "nci", "adjustment"].includes(
@@ -1537,44 +1618,8 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
       <SectionTitle title="4. Consolidated Expenses & Results" />
       <div className="table-scroll">
         <table className="model-table assumptions">
-          <YearHead first="Consolidated assumptions" />
+          <YearHead first="Tax method" />
           <tbody>
-            <tr>
-              <th>
-                <MetricLabel
-                  text="Unallocated G&A growth"
-                  help={withTip(
-                    helpFor("", "corporate"),
-                    "In this model: enter the % change in Unallocated G&A from the prior year.",
-                  )}
-                />
-              </th>
-              {YEARS.map((y) => (
-                <td key={y}>
-                  {y < 2027 ? (
-                    format(
-                      growth(
-                        results[y].corporate,
-                        y === 2025
-                          ? seed.prior.corporate
-                          : results[y - 1].corporate,
-                      ),
-                      "pct",
-                    )
-                  ) : (
-                    <NumberInput
-                      value={c.forecast[y].corporateGrowth}
-                      min={-100}
-                      label={`Unallocated G&A growth ${y}`}
-                      unit="pct"
-                      onChange={(v) =>
-                        update(`forecast.${y}.corporateGrowth`, v)
-                      }
-                    />
-                  )}
-                </td>
-              ))}
-            </tr>
             <tr>
               <th>
                 <MetricLabel
@@ -1628,7 +1673,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
       </div>
       <div className="table-scroll">
         <table className="model-table">
-          <YearHead first="Earnings calculation" />
+          <YearHead first="Earnings calculation" notes />
           <tbody>
             {consolidatedRows
               .filter(
@@ -1643,6 +1688,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
                   expanded={expanded}
                   setExpanded={setExpanded}
                   renderInput={renderInput}
+                  update={update}
                 />
               ))}
           </tbody>
@@ -1663,7 +1709,7 @@ function Shares({ c, results, update, expanded, setExpanded }) {
       <SectionTitle title="5. Earnings per share" />
       <div className="table-scroll">
         <table className="model-table">
-          <YearHead first="Shares in millions · EPS in dollars" shares />
+          <YearHead first="Shares in millions · EPS in dollars" shares notes />
           <tbody>
             {shareRows.map((row) => (
               <MetricRow
@@ -1673,6 +1719,7 @@ function Shares({ c, results, update, expanded, setExpanded }) {
                 results={results}
                 expanded={expanded}
                 setExpanded={setExpanded}
+                update={update}
                 renderInput={(key, y) => {
                   if (y === 2025 || !["basic", "diluted"].includes(key))
                     return null;
