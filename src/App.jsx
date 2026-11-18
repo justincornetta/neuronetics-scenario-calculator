@@ -174,6 +174,7 @@ function HelpTip({ help, label }) {
             <strong>{label}</strong>
             <span>{help.what}</span>
             {help.includes && <span>{help.includes}</span>}
+            {help.tip && <span className="metric-help-tip">{help.tip}</span>}
             {help.source && <small>{help.source}</small>}
           </span>,
           document.body,
@@ -181,6 +182,28 @@ function HelpTip({ help, label }) {
     </span>
   );
 }
+function withTip(help, tip) {
+  if (!help) return tip ? { what: tip } : null;
+  return tip ? { ...help, tip } : help;
+}
+function MetricLabel({ text, help }) {
+  return (
+    <span className="metric-label">
+      <strong>{text}</strong>
+      <HelpTip help={help} label={text} />
+    </span>
+  );
+}
+const INPUT_TIPS = new Set([
+  "adjustment",
+  "interest",
+  "debtLoss",
+  "other",
+  "tax",
+  "nci",
+  "basic",
+  "diluted",
+]);
 function NumberInput({
   value,
   onChange,
@@ -371,16 +394,26 @@ function MetricRow({
               aria-expanded={isOpen}
               aria-controls={`calc-${id}`}
             >
-              <span>
-                <strong>{label}</strong>
-                <small>{description}</small>
-              </span>
-              <span className="calc-affordance">
-                {isOpen ? <CaretDown /> : <CaretRight />}
-                <span>{isOpen ? "Hide" : "Explain"}</span>
-              </span>
+              <strong>{label}</strong>
             </button>
-            <HelpTip help={helpFor(scope, key)} label={label} />
+            <HelpTip
+              help={withTip(
+                helpFor(scope, key),
+                INPUT_TIPS.has(key) || !helpFor(scope, key)
+                  ? description
+                  : null,
+              )}
+              label={label}
+            />
+            <button
+              className="calc-affordance"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => toggle(current ?? 2028)}
+            >
+              {isOpen ? <CaretDown /> : <CaretRight />}
+              <span>{isOpen ? "Hide" : "Explain"}</span>
+            </button>
           </div>
         </th>
         {YEARS.map((y) => (
@@ -477,11 +510,14 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
           <tbody>
             <tr>
               <th scope="row">
-                <strong>How to estimate costs</strong>
-                <small>
-                  Choose a method for each forecast year. Switching keeps the
-                  current result.
-                </small>
+                <MetricLabel
+                  text="How to estimate costs"
+                  help={{
+                    what: "Choose, for each forecast year, whether to set cost of revenues directly (in $m or as annual growth) or through a gross margin %.",
+                    includes:
+                      "Switching methods keeps the current result, so earnings don’t jump.",
+                  }}
+                />
               </th>
               {YEARS.map((y) => (
                 <td key={y} className={y === 2025 ? "history" : ""}>
@@ -506,14 +542,15 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
             {["cogs", "margin"].map((key) => (
               <tr key={key}>
                 <th scope="row">
-                  <strong>
-                    {key === "cogs" ? "Cost of revenues" : "Gross margin"}
-                  </strong>
-                  <small>
-                    {key === "cogs"
-                      ? "Enter costs in millions or as annual growth. Otherwise calculated from margin."
-                      : "The percentage of revenues left after costs. Otherwise calculated from cost of revenues."}
-                  </small>
+                  <MetricLabel
+                    text={key === "cogs" ? "Cost of revenues" : "Gross margin"}
+                    help={withTip(
+                      helpFor(s, key),
+                      key === "cogs"
+                        ? "In this model: enter costs in $m or as annual growth; otherwise they are calculated from the gross margin."
+                        : "In this model: enter a margin %; otherwise it is calculated from cost of revenues.",
+                    )}
+                  />
                 </th>
                 {YEARS.map((y) => {
                   const method = costMethod(c, y, s),
@@ -567,8 +604,20 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
             {drivers.map(([key, label, desc]) => (
               <tr key={key}>
                 <th scope="row">
-                  <strong>{label}</strong>
-                  <small>{desc}</small>
+                  <MetricLabel
+                    text={label}
+                    help={withTip(
+                      helpFor(
+                        s,
+                        {
+                          revenueGrowth: "revenue",
+                          sgaGrowth: "sga",
+                          rdGrowth: "rd",
+                        }[key],
+                      ),
+                      `In this model: enter the % change from the previous year. ${desc}`,
+                    )}
+                  />
                 </th>
                 {YEARS.map((y) => (
                   <td key={y} className={y === 2025 ? "history" : ""}>
@@ -1360,8 +1409,13 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
           <tbody>
             <tr>
               <th>
-                Unallocated G&A growth
-                <small>Unallocated G&A changes from the prior year.</small>
+                <MetricLabel
+                  text="Unallocated G&A growth"
+                  help={withTip(
+                    helpFor("", "corporate"),
+                    "In this model: enter the % change in Unallocated G&A from the prior year.",
+                  )}
+                />
               </th>
               {YEARS.map((y) => (
                 <td key={y}>
@@ -1391,10 +1445,13 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
             </tr>
             <tr>
               <th>
-                How to enter taxes
-                <small>
-                  Dollar amount, or a rate on positive annual pretax profit.
-                </small>
+                <MetricLabel
+                  text="How to enter taxes"
+                  help={withTip(
+                    helpFor("", "tax"),
+                    "In this model: enter taxes as a dollar amount, or as a rate on positive annual pretax profit (no tax benefit in loss years).",
+                  )}
+                />
               </th>
               {YEARS.map((y) => {
                 const p = y === 2026 ? "base" : `forecast.${y}`;

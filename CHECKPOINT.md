@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, helper text folded into ⓘ
+
+- Removed helper text under metric labels (MetricRow, segment drivers/cost rows, consolidated assumptions); descriptions now appear in the ⓘ popover, with “In this model:” guidance for inputs. ⓘ placed directly after the label; Explain affordance moved to its own right-aligned (non-tabbable, aria-hidden) button. `npm run verify` passes; local browser checked consolidated section and popover; console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, metric help popovers
 
 - Added ⓘ help popovers to every metric label in the baseline and forecast/earnings tables (`src/metricHelp.js`, sourced to the 2025 10-K and Sept 2026 10-Q). Popovers render in a portal so sticky table columns don't cover them; they close on scroll, blur, mouse-out or Escape. Removed the sidebar “Your model” note. A CSS clean-up briefly broke the dev stylesheet; restored from HEAD and reapplied only the intended changes.
