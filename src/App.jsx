@@ -24,7 +24,6 @@ import {
 } from "@phosphor-icons/react";
 import {
   YEARS,
-  POST_OFFERING,
   SOURCES,
   seed,
   clone,
@@ -1815,47 +1814,6 @@ function Shares({ c, results, update, expanded, setExpanded }) {
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="note-box">
-        <Info size={19} />
-        <div>
-          <p>
-            <strong>FY2026 post-offering defaults:</strong>{" "}
-            {format(POST_OFFERING.basic, "shares")} basic and{" "}
-            {format(POST_OFFERING.diluted, "shares")} fully diluted, excluding
-            the underwriters’ option. These are editable point-in-time
-            assumptions for scenario EPS, not annual weighted-average shares.
-            Use annual averages when modeling reported EPS. FY2027–FY2028 keep
-            your separate share assumptions.
-          </p>
-          <details className="share-source">
-            <summary>
-              How the post-offering share counts are calculated <CaretDown />
-            </summary>
-            <p>
-              Basic: 77.728311m existing + 18.750000m offered = 96.478311m.
-              Fully diluted estimate: add 0.186000m options, 4.456000m service
-              RSUs, 0.409000m performance RSUs and 1.950000m warrants =
-              103.479311m. This simple estimate does not apply exercise proceeds
-              or the treasury-stock method. Ungranted plan reserves are
-              excluded.
-            </p>
-            <p>
-              The{" "}
-              <a href={SOURCES.prospectus} target="_blank" rel="noreferrer">
-                November 12, 2026 prospectus
-              </a>{" "}
-              describes a 2.812500m-share underwriter option (15%); none is
-              included. These are pro forma counts assuming the base offering
-              closes, with no subsequent share changes.
-            </p>
-          </details>
-          <p>
-            In a loss year, diluted EPS uses basic shares so extra shares cannot
-            make the loss per share look smaller. Valuation-date shares, cash
-            and debt remain separate inputs in section 6.
-          </p>
-        </div>
       </div>
     </section>
   );
