@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, frozen table headers
+
+- Added sticky table headers under the summary bar and sticky baseline group rows; header first cells now name the section (1. 2026 Baseline · $m … 5. EPS). Sticky only applies when a table fits its container (overflow-x containers block page-relative sticky); wider tables keep side scrolling. Uses setTimeout (rAF pauses in hidden panes). Verified at a 1400px viewport: NeuroStar header and baseline NeuroStar group row freeze correctly. `npm run verify` passes. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, operating margin row
 
 - Added consolidated opMargin to the model and a read-only Operating margin row above Interest expense (FY2025 −21.1% in the owner's case through FY2028E 7.9%). Fixed toggle/input overlap at narrow widths (fixed table layout ignored min-width): reference columns now 118px and year tables with notes have a 1,000px minimum width. `npm run verify` passes; browser checked. Committed locally; not pushed or deployed pending Justin's approval.

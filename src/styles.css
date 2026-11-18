@@ -2410,3 +2410,21 @@ select:disabled {
 .model-table:not(.baseline-table):has(.notes-column) thead th:nth-child(3) {
   width: 118px;
 }
+
+/* Frozen headers: section name + column labels stay under the summary bar
+   while scrolling. Baseline group rows (Greenbrook, NeuroStar, Consolidated)
+   stick beneath the header until their group scrolls past. */
+.table-scroll.fits {
+  overflow: visible;
+}
+.table-scroll.fits .model-table thead th {
+  position: sticky;
+  top: var(--summary-h, 0px);
+  z-index: 5;
+  box-shadow: inset 0 -1px #c9beae;
+}
+.table-scroll.fits .baseline-table .baseline-group th {
+  position: sticky;
+  top: calc(var(--summary-h, 0px) + var(--head-h, 0px));
+  z-index: 4;
+}

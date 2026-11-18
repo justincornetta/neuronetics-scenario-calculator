@@ -470,6 +470,49 @@ function useStoredModes(storageKey) {
     });
   return [modes, set];
 }
+// Sticky table headers. A horizontal scroll container stops `position:
+// sticky` from tracking the page, so tables that fit their width drop the
+// scroll container (class "fits") and freeze their header under the summary
+// bar; tables that are wider (e.g. expanded quarters) keep side scrolling.
+function useStickyTableHeaders() {
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      clearTimeout(frame);
+      frame = setTimeout(() => {
+        const bar = document.querySelector(".summary-bar");
+        const barStyle = bar && getComputedStyle(bar);
+        document.documentElement.style.setProperty(
+          "--summary-h",
+          `${bar && barStyle.position === "sticky" ? bar.offsetHeight : 0}px`,
+        );
+        for (const box of document.querySelectorAll(".table-scroll")) {
+          const table = box.querySelector("table");
+          if (!table) continue;
+          box.classList.toggle(
+            "fits",
+            table.offsetWidth <= box.clientWidth + 1,
+          );
+          const head = table.querySelector("thead");
+          if (head)
+            table.style.setProperty("--head-h", `${head.offsetHeight}px`);
+        }
+      }, 30);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(document.body);
+    const mo = new MutationObserver(measure);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      clearTimeout(frame);
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+}
 function YearHead({
   first = "Metric",
   sub = true,
@@ -843,7 +886,10 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
       />
       <div className="table-scroll">
         <table className="model-table forecast-table">
-          <YearHead first={`${segNames[s]} · $m`} notes />
+          <YearHead
+            first={`${s === "ns" ? "2" : "3"}. ${segNames[s]} · $m`}
+            notes
+          />
           <tbody>
             {segmentRows.map((row) => (
               <MetricRow
@@ -1216,7 +1262,7 @@ function Baseline({ c, update, results }) {
             <table className="model-table baseline-table">
               <thead>
                 <tr className="header-row">
-                  <th scope="col">Starting figure · $m</th>
+                  <th scope="col">1. 2026 Baseline · $m</th>
                   {quarters[2025] &&
                     [1, 2, 3, 4].map((q) => (
                       <th key={q} scope="col">
@@ -1739,7 +1785,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
       </div>
       <div className="table-scroll">
         <table className="model-table">
-          <YearHead first="Earnings calculation" notes />
+          <YearHead first="4. Consolidated · $m" notes />
           <tbody>
             {consolidatedRows
               .filter(
@@ -1788,7 +1834,7 @@ function Shares({ c, results, update, expanded, setExpanded }) {
       <SectionTitle title="5. Earnings per share" />
       <div className="table-scroll">
         <table className="model-table">
-          <YearHead first="Shares in millions · EPS in dollars" shares notes />
+          <YearHead first="5. EPS · shares in m, EPS in $" shares notes />
           <tbody>
             {shareRows.map((row) => (
               <MetricRow
@@ -2743,6 +2789,7 @@ export function App({
     [notice, setNotice] = useState(""),
     [removed, setRemoved] = useState(null);
   const upload = useRef(null);
+  useStickyTableHeaders();
   const c = cases.find((x) => x.id === active) || cases[0],
     results = calculate(c),
     headlineYear =
