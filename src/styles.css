@@ -2504,3 +2504,42 @@ select:disabled {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* Info popovers: one-line answer, optional mini calculation, short bullets. */
+.metric-help-what {
+  color: var(--ink);
+}
+.metric-help-points {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.metric-help-points li::marker {
+  color: var(--muted);
+}
+.metric-help-calc {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.metric-help-calc td {
+  padding: 2px 0;
+}
+.metric-help-calc td.op {
+  width: 14px;
+  color: var(--muted);
+}
+.metric-help-calc td.amount {
+  text-align: right;
+  white-space: nowrap;
+  padding-left: 10px;
+}
+.metric-help-calc tr.total td {
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink);
+}

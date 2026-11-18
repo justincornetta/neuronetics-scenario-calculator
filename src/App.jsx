@@ -178,8 +178,27 @@ function HelpTip({ help, label }) {
             style={{ position: "fixed", ...pos }}
           >
             <strong>{label}</strong>
-            <span>{help.what}</span>
-            {help.includes && <span>{help.includes}</span>}
+            <span className="metric-help-what">{help.what}</span>
+            {help.calc && (
+              <table className="metric-help-calc">
+                <tbody>
+                  {help.calc.map(([op, text, value], i) => (
+                    <tr key={i} className={op === "=" ? "total" : undefined}>
+                      <td className="op">{op}</td>
+                      <td>{text}</td>
+                      <td className="amount">{value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {helpPoints(help).length > 0 && (
+              <ul className="metric-help-points">
+                {helpPoints(help).map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+            )}
             {help.tip && <span className="metric-help-tip">{help.tip}</span>}
             {help.source && <small>{help.source}</small>}
           </span>,
@@ -187,6 +206,15 @@ function HelpTip({ help, label }) {
         )}
     </span>
   );
+}
+// Long "includes" text reads better as short bullets, one per sentence.
+function helpPoints(help) {
+  if (help.points) return help.points;
+  if (!help.includes) return [];
+  return help.includes
+    .split(/(?<=[.;])\s+(?=[A-Z$(])/)
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 function withTip(help, tip) {
   if (!help) return tip ? { what: tip } : null;
@@ -2121,8 +2149,25 @@ function Valuation({ c, update, results }) {
             <HelpTip
               label="Today’s Valuation"
               help={{
-                what: "Today’s market value from the share price you enter. Enterprise value (EV) adds debt and minority interest and subtracts cash, so it values the whole business, not just the shares.",
-                includes: cap.basis,
+                what: "What the market says Neuronetics is worth today. EV values the whole business: market cap + debt + minority interest − cash.",
+                calc:
+                  cap.cash === seed.valuation.current.cash &&
+                  cap.debt === seed.valuation.current.debt
+                    ? [
+                        ["", "Cash at Sep 30, 2026", "$22.1m"],
+                        ["+", "Net offering proceeds", "$27.7m"],
+                        ["−", "Perceptive prepayment + fees", "$16.1m"],
+                        ["=", "Pro forma cash", "$33.7m"],
+                        ["", "Debt $65.0m − $15.0m prepaid", "$50.0m"],
+                      ]
+                    : undefined,
+                points: [
+                  "Shares: 77.73m + 18.75m offered = 96.48m basic; 103.48m fully diluted.",
+                  "Assumes the offering closed, the $15m prepayment was made by Nov 30, and the underwriters’ option wasn’t used.",
+                  "Leaves out accrued interest, lender costs and Q4 cash flow.",
+                ],
+                source:
+                  "Sources: Q3 2026 10-Q · 424B5 (Nov 12, 2026) · Perceptive Amendment No. 6.",
               }}
             />
           </h3>
@@ -2257,20 +2302,31 @@ function Valuation({ c, update, results }) {
               help={
                 v.mode === "today"
                   ? {
-                      what: "Apply a multiple to a forecast year’s revenue, operating profit, net income or EPS, and read the result as a share price today. No discounting.",
-                      includes:
-                        "Revenue and operating profit usually use enterprise value (EV / metric); net income and EPS use market cap (P/E). From EV, subtract debt and minority interest and add cash to reach the value of the shares.",
+                      what: "Multiple × a forecast year’s metric = a share price today. No discounting.",
+                      points: [
+                        "Revenue and operating profit → EV (then − debt + cash).",
+                        "Net income and EPS → market cap (P/E).",
+                      ],
                     }
                   : v.mode === "future"
                     ? {
-                        what: "Estimate what the share price could be at the end of a future year, then discount it back to today at the yearly return you require for the risk.",
-                        includes:
-                          "Value today = future price ÷ (1 + required return)^years. Higher risk means a higher required return and a lower value today; 15–25% is common for small, loss-making companies.",
+                        what: "A future year-end price, discounted back to today.",
+                        calc: [
+                          ["", "Future price", ""],
+                          ["÷", "(1 + required return)^years", ""],
+                          ["=", "Value today", ""],
+                        ],
+                        points: [
+                          "Higher risk → higher return → lower value today.",
+                          "15–25% is common for small, loss-making companies.",
+                        ],
                       }
                     : {
-                        what: "Value NeuroStar and Greenbrook separately, each on its own multiple, then subtract company-wide costs.",
-                        includes:
-                          "Unallocated G&A is real cost the segments don’t carry, so it is capitalised at a multiple and subtracted; leaving it out overstates value. Then the usual bridge: − debt − minority interest + cash, ÷ shares.",
+                        what: "Value each business on its own multiple, then subtract corporate costs.",
+                        points: [
+                          "Unallocated G&A is subtracted at a multiple; leaving it out overstates value.",
+                          "Then − debt − minority interest + cash, ÷ shares.",
+                        ],
                       }
               }
             />
@@ -2675,14 +2731,15 @@ function Peers({ c, results, update }) {
           <HelpTip
             label="Peer sources"
             help={{
-              what: data.note,
-              includes: [
-                ...data.companies.flatMap((p) => [
-                  `${p.ticker}: ${p.sources.join(" ")}`,
-                  `${p.ticker} capital: ${p.capitalNote}`,
-                ]),
-                `STIM: ${data.neuronetics.sources.join(" ")}`,
-              ].join(" · "),
+              what: "Analyst consensus from Yahoo Finance (read Nov 18, 2026); cash, debt and shares from each company’s latest results.",
+              points: [
+                "Coverage is thin: 1–10 analysts per figure.",
+                "FY2028 is mostly blank: free sources stop at FY2027.",
+                "BrainsWay: 40.13m shares (1 ADS = 1 share since Mar 2026); $63.2m cash and deposits, no debt.",
+                "LifeStance: 380.2m shares; $218.8m cash, $255.5m debt. FY2026 EBITDA is the guidance midpoint.",
+                "LifeStance EPS may be adjusted (non-GAAP).",
+              ],
+              source: "Edit figures to update; Reset restores these.",
             }}
           />
         </span>
