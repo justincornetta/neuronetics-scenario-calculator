@@ -2655,3 +2655,13 @@ select:disabled {
 .table-scroll::-webkit-scrollbar-track {
   background: var(--paper);
 }
+
+/* Keep calculation explanations in view when a wide table is scrolled
+   sideways: each piece sticks to the left edge of the visible area. */
+.baseline-table .baseline-calculation > *,
+.model-table .calculation-row > td > * {
+  position: sticky;
+  left: 16px;
+  width: fit-content;
+  max-width: min(860px, calc(100vw - 320px));
+}
