@@ -19,6 +19,8 @@ import {
   ArrowsLeftRight,
   Info,
   Calculator,
+  Note,
+  NotePencil,
 } from "@phosphor-icons/react";
 import {
   YEARS,
@@ -217,27 +219,107 @@ function combinedValue(raw, key) {
     opMargin: revenue > 0 ? (op / revenue) * 100 : null,
   }[key];
 }
+// A note icon per metric. Click opens a dialog to read or edit the note;
+// filled icons mark rows that already have one.
 function NoteInput({ value, onChange, label }) {
   const readOnly = useContext(ReadOnlyContext);
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-  if (readOnly) return <p className="note-text">{value || "—"}</p>;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const btn = useRef(null);
+  const has = !!value?.trim();
+  if (readOnly && !has) return <span className="note-empty">—</span>;
+  const close = () => {
+    setOpen(false);
+    btn.current?.focus();
+  };
+  const save = () => {
+    if (draft !== (value || "")) onChange(draft);
+    close();
+  };
   return (
-    <textarea
-      ref={ref}
-      className="note-input"
-      rows={1}
-      maxLength={2000}
-      placeholder="Add a note…"
-      aria-label={`Notes for ${label}`}
-      value={value || ""}
-      onChange={(e) => onChange(e.target.value)}
-    />
+    <>
+      <button
+        ref={btn}
+        type="button"
+        className={`note-button ${has ? "has-note" : ""}`}
+        aria-label={`${has ? "View or edit" : "Add"} note for ${label}`}
+        title={
+          has
+            ? value.slice(0, 160) + (value.length > 160 ? "…" : "")
+            : "Add a note"
+        }
+        onClick={() => {
+          setDraft(value || "");
+          setOpen(true);
+        }}
+      >
+        {has ? <Note weight="fill" size={17} /> : <NotePencil size={17} />}
+      </button>
+      {open &&
+        createPortal(
+          <div className="modal-backdrop" onClick={readOnly ? close : save}>
+            <div
+              className="modal note-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="note-title"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") close();
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
+                if (e.key === "Tab") {
+                  const nodes = [
+                    ...e.currentTarget.querySelectorAll("textarea,button"),
+                  ];
+                  const first = nodes[0],
+                    last = nodes.at(-1);
+                  if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                  } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                  }
+                }
+              }}
+            >
+              <span className="note-modal-kicker">Notes</span>
+              <h2 id="note-title">{label}</h2>
+              {readOnly ? (
+                <p className="note-text">{value}</p>
+              ) : (
+                <textarea
+                  autoFocus
+                  className="note-textarea"
+                  rows={8}
+                  maxLength={2000}
+                  placeholder="Rationale, management guidance, benchmarks…"
+                  aria-label={`Note for ${label}`}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              )}
+              <div>
+                {readOnly ? (
+                  <button type="button" onClick={close}>
+                    Close
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" onClick={close}>
+                      Cancel
+                    </button>
+                    <button type="button" className="primary" onClick={save}>
+                      Save note
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 const INPUT_TIPS = new Set([

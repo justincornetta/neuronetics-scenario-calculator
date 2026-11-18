@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, note icons
+
+- Replaced inline note text boxes with a note icon per row that opens a dialog (portal, focus-trapped; Save/Cancel; Esc cancels; Cmd/Ctrl+Enter saves). Filled icon marks rows with notes; Notes column narrowed to 64px. `npm run verify` passes; local browser opened the NeuroStar revenue note and closed it unchanged. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, forecast tables in baseline format
 
 - Rebuilt NeuroStar/Greenbrook sections as single tables with inline inputs, $m / % YoY toggles, a label $ / % cost-method toggle (FY2027–FY2028 together), YoY under every value and a Notes column. Consolidated and EPS tables gained YoY, Notes and compact inputs; Unallocated G&A growth moved into the earnings table with a $m / % YoY toggle. Removed the per-year cost-method dropdown component and its CSS (a first CSS clean-up attempt broke braces; stylesheet rebuilt from HEAD plus this turn's additions).

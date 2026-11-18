@@ -2144,34 +2144,6 @@ select:disabled {
   vertical-align: top;
   white-space: normal;
 }
-.note-input {
-  display: block;
-  width: 100%;
-  min-height: 34px;
-  padding: 7px 9px;
-  border: 1px dashed var(--line);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.45;
-  resize: none;
-  overflow: hidden;
-}
-.note-input:hover {
-  border-style: solid;
-}
-.note-input:focus {
-  outline: none;
-  border-style: solid;
-  border-color: var(--accent);
-  background: var(--surface);
-}
-.note-input::placeholder {
-  color: var(--muted);
-}
 .note-text {
   margin: 0;
   font-size: 12px;
@@ -2205,4 +2177,67 @@ select:disabled {
 }
 .model-table:not(.baseline-table) td {
   min-width: 132px;
+}
+
+/* Notes: an icon per row that opens a dialog. */
+.model-table .notes-column,
+.baseline-table .notes-column {
+  min-width: 64px;
+  width: 64px;
+  text-align: center;
+  vertical-align: middle;
+}
+.note-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.note-button:hover,
+.note-button:focus-visible {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--accent);
+}
+.note-button.has-note {
+  color: var(--accent);
+}
+.note-empty {
+  color: var(--muted);
+}
+.note-modal {
+  max-width: 560px;
+}
+.note-modal h2 {
+  font-size: 21px;
+  margin: 4px 0 14px;
+}
+.note-modal-kicker {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.note-textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.note-textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
