@@ -1147,6 +1147,26 @@ function Baseline({ c, update, results }) {
                       !readOnly && editable && key !== "margin" && prevQ4 > 0;
                     const growthEntry =
                       canGrow && entryModes[g.path] === "growth";
+                    // YoY for reported periods: Q1–Q3 2026 vs the same 2025
+                    // quarter, FY2025 vs FY2024. No 2024 quarters are stored,
+                    // and Greenbrook was only owned from December 9, 2024.
+                    const historyChange = (p) => {
+                      const q = p.id.match(/^2026q(\d)$/);
+                      if (q)
+                        return yoyChange(
+                          valueFor(p),
+                          valueFor({ raw: quarterly[2025][q[1]] }),
+                          key,
+                        );
+                      if (p.id !== "2025") return null;
+                      if (s === "gb") return { nm: true };
+                      const prior = s
+                        ? segment(seed.prior[s])[key]
+                        : g.path === "corporate"
+                          ? seed.prior.corporate
+                          : undefined;
+                      return yoyChange(valueFor(p), prior, key);
+                    };
                     const selected =
                       explain?.path === g.path
                         ? periods.find((p) => p.id === explain.period)
@@ -1301,7 +1321,9 @@ function Baseline({ c, update, results }) {
                                     key,
                                   )}
                                 />
-                              ) : null}
+                              ) : (
+                                <YoyNote change={historyChange(p)} />
+                              )}
                             </td>
                           ))}
                         </tr>

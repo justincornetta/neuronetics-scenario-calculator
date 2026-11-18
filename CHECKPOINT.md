@@ -2,6 +2,10 @@
 
 ## Status
 
+## Last session — November 18, 2026, historical YoY
+
+- Baseline reported cells now show YoY (Q1–Q3 2026 vs same 2025 quarter; FY2025 vs FY2024 for segment rows and Unallocated G&A; Greenbrook FY2025 N/M due to the Dec 9, 2024 acquisition). Subtotal-row label cells now have an opaque background so sticky labels don't show scrolled numbers through them. `npm run verify` passes; local browser checked (e.g. NeuroStar FY2025 revenue −11.7%). Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, helper text folded into ⓘ
 
 - Removed helper text under metric labels (MetricRow, segment drivers/cost rows, consolidated assumptions); descriptions now appear in the ⓘ popover, with “In this model:” guidance for inputs. ⓘ placed directly after the label; Explain affordance moved to its own right-aligned (non-tabbable, aria-hidden) button. `npm run verify` passes; local browser checked consolidated section and popover; console clean. Committed locally; not pushed or deployed pending Justin's approval.

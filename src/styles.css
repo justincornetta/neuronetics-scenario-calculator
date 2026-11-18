@@ -1599,6 +1599,9 @@ footer {
   background: #e8ded140;
   font-weight: 600;
 }
+.baseline-table .baseline-subtotal th {
+  background: linear-gradient(#e8ded140, #e8ded140), var(--paper);
+}
 .baseline-table .baseline-calculation {
   text-align: left;
   white-space: normal;
