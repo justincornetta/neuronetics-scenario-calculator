@@ -613,6 +613,57 @@ function useStickyTableHeaders() {
     };
   }, []);
 }
+// Horizontal scrolling for wide tables, with a scrollbar that stays visible
+// at the bottom of the screen while the table is on screen.
+function TableScroll({ className = "", children, ...rest }) {
+  const box = useRef(null),
+    bar = useRef(null);
+  const [width, setWidth] = useState(0);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const b = box.current;
+    if (!b) return;
+    const measure = () => {
+      setOver(b.scrollWidth > b.clientWidth + 1);
+      setWidth(b.scrollWidth);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(b);
+    if (b.firstElementChild) ro.observe(b.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
+  const sync = (from, to) => {
+    if (
+      from.current &&
+      to.current &&
+      to.current.scrollLeft !== from.current.scrollLeft
+    )
+      to.current.scrollLeft = from.current.scrollLeft;
+  };
+  return (
+    <>
+      <div
+        ref={box}
+        className={`table-scroll ${className}`.trim()}
+        onScroll={() => sync(box, bar)}
+        {...rest}
+      >
+        {children}
+      </div>
+      {over && (
+        <div
+          ref={bar}
+          className="table-hscroll"
+          aria-hidden="true"
+          onScroll={() => sync(bar, box)}
+        >
+          <div style={{ width }} />
+        </div>
+      )}
+    </>
+  );
+}
 function YearHead({
   first = "Metric",
   sub = true,
@@ -984,7 +1035,7 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
       <SectionTitle
         title={`${s === "ns" ? "2. NeuroStar" : "3. Greenbrook"} Expenses & Results`}
       />
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table forecast-table">
           <YearHead
             first={`${s === "ns" ? "2" : "3"}. ${segNames[s]} · $m`}
@@ -1017,7 +1068,7 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }
@@ -1369,8 +1420,8 @@ function Baseline({ c, update, results }) {
           <p className="baseline-scroll-hint">
             Swipe across to edit Q4 and see the full-year total →
           </p>
-          <div
-            className="table-scroll baseline-scroll"
+          <TableScroll
+            className="baseline-scroll"
             tabIndex={0}
             role="region"
             aria-label="2025 and 2026 starting figures; scroll horizontally to see expanded quarters"
@@ -1764,7 +1815,7 @@ function Baseline({ c, update, results }) {
                 </tbody>
               ))}
             </table>
-          </div>
+          </TableScroll>
           <p className="table-note">
             Click + beside FY2025 or Q4 2026E to show that year’s quarters;
             scroll across the table if needed. Historical figures stay fixed.
@@ -1917,7 +1968,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
         <h3>Consolidated income statement</h3>
         <span>Annual amounts · $m</span>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table">
           <YearHead first="4. Consolidated · $m" notes />
           <tbody>
@@ -1952,7 +2003,7 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
               ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <p className="table-note">
         Unallocated G&A appears once in total operating expenses. The 2025 and
         nine-month 2026 filings disclose no transactions between the reportable
@@ -1966,7 +2017,7 @@ function Shares({ c, results, update, expanded, setExpanded }) {
   return (
     <section id="shares" className="model-section">
       <SectionTitle title="5. Earnings per share" />
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table">
           <YearHead first="5. EPS · shares in m, EPS in $" shares notes />
           <tbody>
@@ -1999,7 +2050,7 @@ function Shares({ c, results, update, expanded, setExpanded }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }
@@ -2614,7 +2665,7 @@ function Valuation({ c, update, results }) {
           Forward multiples · not discounted · {shareLabel.toLowerCase()}
         </span>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table valuation-grid">
           <thead>
             <tr>
@@ -2674,7 +2725,7 @@ function Valuation({ c, update, results }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }
@@ -3107,7 +3158,7 @@ function Peers({ c, results }) {
           />
         </span>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table peers-multiples">
           <thead>
             <tr>
@@ -3182,9 +3233,9 @@ function Peers({ c, results }) {
             </tbody>
           ))}
         </table>
-      </div>
+      </TableScroll>
       {editing && !readOnly && (
-        <div className="table-scroll">
+        <TableScroll>
           <table className="model-table peers-capital">
             <thead>
               <tr>
@@ -3248,13 +3299,13 @@ function Peers({ c, results }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       <div className="results-heading">
         <h3>Analyst consensus</h3>
         <span>$m except EPS · FY2025 actual</span>
       </div>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table peers-table">
           <thead>
             <tr>
@@ -3306,7 +3357,7 @@ function Peers({ c, results }) {
             </tbody>
           ))}
         </table>
-      </div>
+      </TableScroll>
     </section>
   );
 }
@@ -3426,7 +3477,7 @@ function Compare({ cases, c, onClose }) {
           ? `Both use ${va.multiple}× ${va.metric === "pe" ? "P/E" : va.metric === "ev" ? "operating profit" : "common earnings"}, ${va.mode === "today" ? "without discounting" : "discounted to " + va.asOf}, and the same capital structure.`
           : "Each case uses its own valuation method, multiple, capital structure and discount settings."}
       </p>
-      <div className="table-scroll">
+      <TableScroll>
         <table className="model-table compare-table">
           <thead>
             <tr>
@@ -3573,7 +3624,7 @@ function Compare({ cases, c, onClose }) {
             )}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <details open>
         <summary>
           What moved shareholder profit in {year}? <CaretDown />
@@ -3640,7 +3691,7 @@ function Compare({ cases, c, onClose }) {
           Changed assumptions only
         </label>
         {diffs.length === 0 && <p>No operating assumptions differ.</p>}
-        <div className="table-scroll">
+        <TableScroll>
           <table className="model-table">
             <thead>
               <tr>
@@ -3671,7 +3722,7 @@ function Compare({ cases, c, onClose }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </details>
     </section>
   );
