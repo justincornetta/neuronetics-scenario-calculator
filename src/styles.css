@@ -2447,3 +2447,60 @@ select:disabled {
 .model-table td:has(> .entry-cell + small) {
   min-width: 0;
 }
+
+/* Peers and valuation method toggle. */
+.valuation-method {
+  margin-bottom: 28px;
+}
+.valuation-method .panel-heading {
+  flex-wrap: wrap;
+}
+.method-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.sotp-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.peer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.peer-toolbar .table-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.peer-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+.peers-table .peer-group th {
+  background: #ede6dc;
+  text-align: left;
+  border-top: 2px solid #c9beae;
+}
+.peers-table .peer-group small {
+  display: inline;
+  margin-left: 8px;
+}
+.peers-table td .number-field,
+.peers-capital td .number-field {
+  width: 104px;
+  margin-left: auto;
+}
+.peers-multiples th:first-child {
+  width: 235px;
+}
+.use-multiple {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

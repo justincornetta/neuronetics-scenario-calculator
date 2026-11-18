@@ -2,6 +2,12 @@
 
 ## Status
 
+## Last session — November 18, 2026, Phase 1: peers and valuation toggle
+
+- Added section 7 Peers (BWAY, LFST, STIM consensus, current case) with consensus table, market multiples and click-to-use multiples; seed data in src/peers.json from Yahoo Finance consensus (read Nov 18, 2026) and company filings; editable per browser and included in backup export/import. BWAY 1:1 ADS ratio since Mar 3, 2026 noted.
+- Valuation now has a single card with a Forward / Discounted / Sum of the parts toggle; new valueSotp model function, sotp seed/migration/validation, Compare and summary bar support. 37 tests pass. Browser: peer multiples (BWAY 4.3× FY26 EV/revenue, LFST 3.1×, STIM 1.0×), SOTP steps reconcile; owner's Forward setting restored; console clean.
+- Next: Phase 2 sign-in (username + password + recovery code, invite-only), then Phase 3 community and publishing. Pushing the local commits before Phase 2 is recommended (awaiting Justin's go-ahead).
+
 ## Last session — November 18, 2026, frozen headers for sections 2–5
 
 - Sections 2–5 tables were 1,000px minimum in a ~970px pane, so they side-scrolled and could not freeze. Narrowed reference columns (100px), inputs (104px) and notes (52px); minimum is now 890px. Verified at the pane's width: NeuroStar, Greenbrook, Consolidated and EPS headers all pin at the summary bar; no toggle/input overlap. `npm run verify` passes. Committed locally; not pushed or deployed pending Justin's approval.

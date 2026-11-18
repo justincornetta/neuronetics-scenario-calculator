@@ -32,6 +32,8 @@ import {
   calculate,
   valueCase,
   valuePick,
+  valueSotp,
+  SOTP_METRICS,
   marketToday,
   impliedMultiple,
   VALUATION_METRICS,
@@ -51,6 +53,7 @@ import {
   segment,
 } from "./model.js";
 import quarterly from "./quarterly.json";
+import peerSeed from "./peers.json";
 import { helpFor } from "./metricHelp.js";
 const ReadOnlyContext = createContext(false);
 function ModelInput(props) {
@@ -2050,7 +2053,6 @@ function PickControls({ pick, years, prefix, update, results, v }) {
   );
 }
 function Valuation({ c, update, results }) {
-  const readOnly = useContext(ReadOnlyContext);
   const v = c.valuation,
     cap = v.current,
     m = marketToday(v);
@@ -2081,22 +2083,36 @@ function Valuation({ c, update, results }) {
   );
   const shareLabel =
     v.shareBasis === "basic" ? "Basic shares" : "Fully diluted shares";
-  const UseInSummary = ({ mode }) => (
-    <label className="use-summary">
-      <ModelInput
-        type="radio"
-        name="valuation-headline"
-        checked={v.mode === mode}
-        onChange={() => update("valuation.mode", mode)}
-      />
-      Show in summary bar
-    </label>
-  );
+  const sotp = valueSotp(results[v.sotp.year], v.sotp, cap, v.shareBasis);
+  const sotpLines = [
+    ...sotp.parts.map((p, i) => ({
+      op: i ? "+" : "",
+      label: `${segNames[p.s]} ${SOTP_METRICS[v.sotp[p.s].metric].label.toLowerCase()} ${format(p.amount)} × ${v.sotp[p.s].multiple}`,
+      value: format(p.value),
+    })),
+    {
+      op: "−",
+      label: `Unallocated G&A ${format(sotp.corporate)} × ${v.sotp.corporateMultiple}`,
+      value: format(sotp.corporateValue),
+    },
+    { op: "=", label: "Enterprise value", value: format(sotp.ev), total: true },
+    { op: "−", label: "Debt", value: format(cap.debt) },
+    { op: "−", label: "Minority interest", value: format(cap.nci) },
+    { op: "+", label: "Cash", value: format(cap.cash) },
+    { op: "=", label: "Equity value", value: format(sotp.equity), total: true },
+    { op: "÷", label: "Shares", value: format(sotp.shares, "shares") },
+    {
+      op: "=",
+      label: "Price per share",
+      value: format(sotp.price, "price"),
+      total: true,
+    },
+  ];
   return (
     <section id="valuation" className="model-section">
       <SectionTitle
         title="6. Valuation"
-        subtitle="Estimate a share price with a forward multiple, or a future target discounted to today."
+        subtitle="Estimate a share price with a forward multiple, a future target discounted to today, or a sum of the parts."
       />
       <div className="valuation-panel market-today">
         <div className="panel-heading">
@@ -2204,121 +2220,231 @@ function Valuation({ c, update, results }) {
           build-up. Enter the latest closing price above.
         </p>
       </div>
-      <div className="valuation-cards">
-        <div className="valuation-panel">
-          <div className="panel-heading">
-            <h3>
-              Forward multiple · value today
-              <HelpTip
-                label="Forward multiple"
-                help={{
-                  what: "Apply a multiple to a forecast year’s revenue, operating profit, net income or EPS, and read the result as a share price today. No discounting.",
-                  includes:
-                    "Revenue and operating profit usually use enterprise value (EV / metric); net income and EPS use market cap (P/E). From EV, subtract debt and minority interest and add cash to reach the value of the shares.",
-                }}
-              />
-            </h3>
-            {!readOnly && <UseInSummary mode="today" />}
-          </div>
-          <PickControls
-            pick={fwdPick}
-            years={fwdYears}
-            prefix="valuation."
-            update={update}
-            results={results}
-            v={v}
+      <div className="valuation-panel valuation-method">
+        <div className="panel-heading">
+          <Seg
+            label="Valuation method"
+            value={v.mode}
+            onChange={(mode) => update("valuation.mode", mode)}
+            options={[
+              [
+                "today",
+                "Forward multiple",
+                "Apply a multiple to a forecast year; no discounting",
+              ],
+              [
+                "future",
+                "Discounted target",
+                "Value at a future year end, discounted back to today",
+              ],
+              [
+                "sotp",
+                "Sum of the parts",
+                "Value NeuroStar and Greenbrook separately",
+              ],
+            ]}
           />
-          {fwd.mismatch && <p className="pick-warning">{fwd.mismatch}</p>}
-          <StepTable lines={fwdSteps.lines} />
-          {fwdSteps.reason ? (
-            <p className="pick-warning">{fwdSteps.reason}</p>
-          ) : (
-            <div className="valuation-result">
-              <span>Implied price</span>
-              <strong>{format(fwd.price, "price")}</strong>
-              <small>{vsToday(fwd.price)}</small>
-            </div>
-          )}
+          <span className="table-note method-note">
+            The selected method feeds the summary bar.
+            <HelpTip
+              label={
+                v.mode === "today"
+                  ? "Forward multiple"
+                  : v.mode === "future"
+                    ? "Discounted target"
+                    : "Sum of the parts"
+              }
+              help={
+                v.mode === "today"
+                  ? {
+                      what: "Apply a multiple to a forecast year’s revenue, operating profit, net income or EPS, and read the result as a share price today. No discounting.",
+                      includes:
+                        "Revenue and operating profit usually use enterprise value (EV / metric); net income and EPS use market cap (P/E). From EV, subtract debt and minority interest and add cash to reach the value of the shares.",
+                    }
+                  : v.mode === "future"
+                    ? {
+                        what: "Estimate what the share price could be at the end of a future year, then discount it back to today at the yearly return you require for the risk.",
+                        includes:
+                          "Value today = future price ÷ (1 + required return)^years. Higher risk means a higher required return and a lower value today; 15–25% is common for small, loss-making companies.",
+                      }
+                    : {
+                        what: "Value NeuroStar and Greenbrook separately, each on its own multiple, then subtract company-wide costs.",
+                        includes:
+                          "Unallocated G&A is real cost the segments don’t carry, so it is capitalised at a multiple and subtracted; leaving it out overstates value. Then the usual bridge: − debt − minority interest + cash, ÷ shares.",
+                      }
+              }
+            />
+          </span>
         </div>
-        <div className="valuation-panel">
-          <div className="panel-heading">
-            <h3>
-              Future target · discounted to today
-              <HelpTip
-                label="Discounted target"
-                help={{
-                  what: "Estimate what the share price could be at the end of a future year, then discount it back to today at the yearly return you require for the risk.",
-                  includes:
-                    "Value today = future price ÷ (1 + required return)^years. Higher risk means a higher required return and a lower value today; 15–25% is common for small, loss-making companies.",
-                }}
-              />
-            </h3>
-            {!readOnly && <UseInSummary mode="future" />}
-          </div>
-          <PickControls
-            pick={v.future}
-            years={[2027, 2028]}
-            prefix="valuation.future."
-            update={update}
-            results={results}
-            v={v}
-          />
-          <div className="pick-controls">
-            <label>
-              Required return
-              <NumberInput
-                label="Required annual return"
-                unit="pct"
-                min={0}
-                max={100}
-                value={v.discount}
-                onChange={(n) => update("valuation.discount", n)}
-              />
-            </label>
-            <label>
-              Valuation date
-              <ModelInput
-                type="date"
-                aria-label="Valuation date"
-                value={v.asOf}
-                onChange={(e) => update("valuation.asOf", e.target.value)}
-              />
-            </label>
-            <label>
-              Cash at target
-              <NumberInput
-                label="Cash at target date"
-                min={0}
-                value={v.target.cash}
-                onChange={(n) => update("valuation.target.cash", n)}
-              />
-            </label>
-            <label>
-              Debt at target
-              <NumberInput
-                label="Debt at target date"
-                min={0}
-                value={v.target.debt}
-                onChange={(n) => update("valuation.target.debt", n)}
-              />
-            </label>
-          </div>
-          {disc.mismatch && <p className="pick-warning">{disc.mismatch}</p>}
-          <StepTable lines={discSteps.lines} />
-          {disc.reason ? (
-            <p className="pick-warning">{disc.reason}</p>
-          ) : (
-            <div className="valuation-result">
-              <span>Value today</span>
-              <strong>{format(disc.present, "price")}</strong>
-              <small>{vsToday(disc.present)}</small>
+        {v.mode === "today" && (
+          <>
+            <PickControls
+              pick={fwdPick}
+              years={fwdYears}
+              prefix="valuation."
+              update={update}
+              results={results}
+              v={v}
+            />
+            {fwd.mismatch && <p className="pick-warning">{fwd.mismatch}</p>}
+            <StepTable lines={fwdSteps.lines} />
+            {fwdSteps.reason ? (
+              <p className="pick-warning">{fwdSteps.reason}</p>
+            ) : (
+              <div className="valuation-result">
+                <span>Implied price</span>
+                <strong>{format(fwd.price, "price")}</strong>
+                <small>{vsToday(fwd.price)}</small>
+              </div>
+            )}
+          </>
+        )}
+        {v.mode === "future" && (
+          <>
+            <PickControls
+              pick={v.future}
+              years={[2027, 2028]}
+              prefix="valuation.future."
+              update={update}
+              results={results}
+              v={v}
+            />
+            <div className="pick-controls">
+              <label>
+                Required return
+                <NumberInput
+                  label="Required annual return"
+                  unit="pct"
+                  min={0}
+                  max={100}
+                  value={v.discount}
+                  onChange={(n) => update("valuation.discount", n)}
+                />
+              </label>
+              <label>
+                Valuation date
+                <ModelInput
+                  type="date"
+                  aria-label="Valuation date"
+                  value={v.asOf}
+                  onChange={(e) => update("valuation.asOf", e.target.value)}
+                />
+              </label>
+              <label>
+                Cash at target
+                <NumberInput
+                  label="Cash at target date"
+                  min={0}
+                  value={v.target.cash}
+                  onChange={(n) => update("valuation.target.cash", n)}
+                />
+              </label>
+              <label>
+                Debt at target
+                <NumberInput
+                  label="Debt at target date"
+                  min={0}
+                  value={v.target.debt}
+                  onChange={(n) => update("valuation.target.debt", n)}
+                />
+              </label>
             </div>
-          )}
-          <p className="table-note">
-            Target-date cash and debt start at today’s figures; there is no
-            cash-flow forecast yet.
-          </p>
-        </div>
+            {disc.mismatch && <p className="pick-warning">{disc.mismatch}</p>}
+            <StepTable lines={discSteps.lines} />
+            {disc.reason ? (
+              <p className="pick-warning">{disc.reason}</p>
+            ) : (
+              <div className="valuation-result">
+                <span>Value today</span>
+                <strong>{format(disc.present, "price")}</strong>
+                <small>{vsToday(disc.present)}</small>
+              </div>
+            )}
+            <p className="table-note">
+              Target-date cash and debt start at today’s figures; there is no
+              cash-flow forecast yet.
+            </p>
+          </>
+        )}
+        {v.mode === "sotp" && (
+          <>
+            <div className="pick-controls sotp-controls">
+              <label>
+                Year
+                <ModelSelect
+                  value={v.sotp.year}
+                  onChange={(e) =>
+                    update("valuation.sotp.year", Number(e.target.value))
+                  }
+                >
+                  {fwdYears.map((y) => (
+                    <option key={y} value={y}>
+                      {yearLabel(y)}
+                    </option>
+                  ))}
+                </ModelSelect>
+              </label>
+              <label>
+                Unallocated G&A multiple
+                <NumberInput
+                  label="Unallocated G&A multiple"
+                  unit="multiple"
+                  min={0}
+                  value={v.sotp.corporateMultiple}
+                  onChange={(n) =>
+                    update("valuation.sotp.corporateMultiple", n)
+                  }
+                />
+              </label>
+              {["ns", "gb"].map((s) => (
+                <React.Fragment key={s}>
+                  <label>
+                    {segNames[s]} metric
+                    <ModelSelect
+                      value={v.sotp[s].metric}
+                      onChange={(e) =>
+                        update(`valuation.sotp.${s}.metric`, e.target.value)
+                      }
+                    >
+                      {Object.entries(SOTP_METRICS).map(([k, mm]) => (
+                        <option key={k} value={k}>
+                          {mm.label}
+                        </option>
+                      ))}
+                    </ModelSelect>
+                  </label>
+                  <label>
+                    {segNames[s]} multiple (EV /{" "}
+                    {SOTP_METRICS[v.sotp[s].metric].label.toLowerCase()})
+                    <NumberInput
+                      label={`${segNames[s]} multiple`}
+                      unit="multiple"
+                      min={0}
+                      value={v.sotp[s].multiple}
+                      onChange={(n) =>
+                        update(`valuation.sotp.${s}.multiple`, n)
+                      }
+                    />
+                  </label>
+                </React.Fragment>
+              ))}
+            </div>
+            <StepTable lines={sotpLines} />
+            {sotp.reason ? (
+              <p className="pick-warning">{sotp.reason}</p>
+            ) : (
+              <div className="valuation-result">
+                <span>Implied price</span>
+                <strong>{format(sotp.price, "price")}</strong>
+                <small>{vsToday(sotp.price)}</small>
+              </div>
+            )}
+            <p className="table-note">
+              Peer reference: BrainsWay for NeuroStar, LifeStance for Greenbrook
+              (section 7).
+            </p>
+          </>
+        )}
       </div>
       <div className="results-heading">
         <h3>Implied price by framework</h3>
@@ -2390,9 +2516,413 @@ function Valuation({ c, update, results }) {
     </section>
   );
 }
+// Peers: analyst consensus and today's market multiples for BrainsWay and
+// LifeStance next to Neuronetics. Seeded from src/peers.json; edits are kept
+// in this browser and travel with backups.
+const PEERS_KEY = "neuronetics-peers-v1";
+function readPeers() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PEERS_KEY) || "null");
+    if (saved && saved.version === 1 && Array.isArray(saved.companies))
+      return saved;
+  } catch {
+    /* fall back to seeded figures */
+  }
+  return JSON.parse(JSON.stringify(peerSeed));
+}
+function writePeers(data) {
+  try {
+    localStorage.setItem(PEERS_KEY, JSON.stringify(data));
+  } catch {
+    /* optional */
+  }
+  window.dispatchEvent(new Event("peers-updated"));
+}
+const PEER_YEARS = [2025, 2026, 2027, 2028];
+const peerYearLabel = (y) => (y === 2025 ? "FY2025A" : `FY${y}E`);
+function peerMarket(p) {
+  const marketCap = p.price > 0 && p.shares > 0 ? p.price * p.shares : null;
+  return {
+    marketCap,
+    netDebt: p.debt - p.cash,
+    ev: marketCap === null ? null : marketCap + p.debt - p.cash,
+  };
+}
+const ratio = (a, b) => (a > 0 && b > 0 ? a / b : null);
+function Peers({ c, results, update }) {
+  const readOnly = useContext(ReadOnlyContext);
+  const [data, setData] = useState(readPeers);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    const reload = () => setData(readPeers());
+    window.addEventListener("peers-updated", reload);
+    return () => window.removeEventListener("peers-updated", reload);
+  }, []);
+  const set = (path, value) => {
+    const next = JSON.parse(JSON.stringify(data));
+    const parts = path.split(".");
+    let ref = next;
+    for (const k of parts.slice(0, -1)) ref = ref[k];
+    ref[parts.at(-1)] = value;
+    setData(next);
+    writePeers(next);
+  };
+  const v = c.valuation,
+    stim = marketToday(v);
+  const useMultiple = (metric, base, year, multiple) => {
+    update("valuation.mode", "today");
+    update("valuation.year", year);
+    update("valuation.metric", metric);
+    update("valuation.base", base);
+    update("valuation.multiple", Math.round(multiple * 10) / 10);
+    document
+      .getElementById("valuation")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
+  const caseYears = Object.fromEntries(
+    PEER_YEARS.map((y) => [
+      y,
+      { revenue: results[y].revenue, ebitda: null, eps: results[y].eps },
+    ]),
+  );
+  const groups = [
+    ...data.companies.map((p, i) => ({
+      key: p.id,
+      title: `${p.name} (${p.ticker})`,
+      sub: p.analog,
+      years: p.years,
+      path: `companies.${i}.years`,
+      market: peerMarket(p),
+      price: p.price,
+      editable: true,
+    })),
+    {
+      key: "stim",
+      title: "Neuronetics (STIM) · consensus",
+      sub: "Analyst consensus; price and capital from Market today",
+      years: data.neuronetics.years,
+      path: "neuronetics.years",
+      market: {
+        marketCap: stim.marketCap,
+        netDebt: stim.netClaims,
+        ev: stim.ev,
+      },
+      price: v.quote,
+      editable: true,
+    },
+    {
+      key: "case",
+      title: `Neuronetics · ${c.name}`,
+      sub: "This scenario’s forecast",
+      years: caseYears,
+      market: {
+        marketCap: stim.marketCap,
+        netDebt: stim.netClaims,
+        ev: stim.ev,
+      },
+      price: v.quote,
+      editable: false,
+    },
+  ];
+  const lines = [
+    ["revenue", "Revenue", "money"],
+    ["ebitda", "Adj. EBITDA", "money"],
+    ["eps", "EPS", "eps"],
+  ];
+  const cell = (g, y, k, unit) => {
+    const val = g.years[y]?.[k];
+    if (editing && g.editable && !readOnly)
+      return (
+        <NumberInput
+          label={`${g.title} ${peerYearLabel(y)} ${k}`}
+          unit={unit === "eps" ? "price" : "money"}
+          optional
+          value={val ?? null}
+          onChange={(n) => set(`${g.path}.${y}.${k}`, n)}
+        />
+      );
+    return val === null || val === undefined ? "—" : format(val, unit);
+  };
+  const MultipleCell = ({ value, onUse, what }) =>
+    value === null ? (
+      <td>—</td>
+    ) : (
+      <td>
+        {readOnly ? (
+          `${value.toFixed(1)}×`
+        ) : (
+          <button
+            type="button"
+            className="metric-value use-multiple"
+            title={`Use ${value.toFixed(1)}× ${what} in the Valuation section`}
+            onClick={onUse}
+          >
+            {value.toFixed(1)}×
+          </button>
+        )}
+      </td>
+    );
+  return (
+    <section id="peers" className="model-section">
+      <SectionTitle
+        title="7. Peers"
+        subtitle="Analyst consensus and today’s valuation for BrainsWay and LifeStance, next to Neuronetics."
+      />
+      <div className="peer-toolbar">
+        <span className="table-note">
+          Seeded {data.asOf === peerSeed.asOf ? "Nov 18, 2026" : "and edited"}{" "}
+          from public sources; coverage is thin.
+          <HelpTip
+            label="Peer sources"
+            help={{
+              what: data.note,
+              includes: [
+                ...data.companies.flatMap((p) => [
+                  `${p.ticker}: ${p.sources.join(" ")}`,
+                  `${p.ticker} capital: ${p.capitalNote}`,
+                ]),
+                `STIM: ${data.neuronetics.sources.join(" ")}`,
+              ].join(" · "),
+            }}
+          />
+        </span>
+        {!readOnly && (
+          <span className="peer-actions">
+            <button type="button" onClick={() => setEditing((e) => !e)}>
+              {editing ? "Done editing" : "Edit figures"}
+            </button>
+            {editing && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fresh = JSON.parse(JSON.stringify(peerSeed));
+                  setData(fresh);
+                  writePeers(fresh);
+                }}
+              >
+                Reset to seeded figures
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+      <div className="results-heading">
+        <h3>Analyst consensus</h3>
+        <span>$m except EPS · FY2025 actual</span>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table peers-table">
+          <thead>
+            <tr>
+              <th scope="col">7. Peers · $m</th>
+              {PEER_YEARS.map((y) => (
+                <th scope="col" key={y}>
+                  {peerYearLabel(y)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {groups.map((g) => (
+            <tbody key={g.key}>
+              <tr className="peer-group">
+                <th scope="rowgroup" colSpan={5}>
+                  <strong>{g.title}</strong>
+                  <small>{g.sub}</small>
+                </th>
+              </tr>
+              {lines.map(([k, label, unit]) => (
+                <tr key={k}>
+                  <th scope="row">{label}</th>
+                  {PEER_YEARS.map((y) => (
+                    <td key={y}>
+                      {cell(g, y, k, unit)}
+                      {k !== "ebitda" && !(editing && g.editable) && (
+                        <YoyNote
+                          change={yoyChange(
+                            g.years[y]?.[k],
+                            g.years[y - 1]?.[k],
+                            k,
+                          )}
+                        />
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      {editing && !readOnly && (
+        <div className="table-scroll">
+          <table className="model-table peers-capital">
+            <thead>
+              <tr>
+                <th scope="col">Market inputs</th>
+                <th scope="col">Price</th>
+                <th scope="col">Price date</th>
+                <th scope="col">Shares (m)</th>
+                <th scope="col">Cash</th>
+                <th scope="col">Debt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.companies.map((p, i) => (
+                <tr key={p.id}>
+                  <th scope="row">{p.name}</th>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} price`}
+                      unit="price"
+                      min={0}
+                      value={p.price}
+                      onChange={(n) => set(`companies.${i}.price`, n)}
+                    />
+                  </td>
+                  <td>
+                    <ModelInput
+                      type="date"
+                      aria-label={`${p.name} price date`}
+                      value={p.priceDate}
+                      onChange={(e) =>
+                        set(`companies.${i}.priceDate`, e.target.value)
+                      }
+                    />
+                  </td>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} shares`}
+                      unit="shares"
+                      min={0}
+                      value={p.shares}
+                      onChange={(n) => set(`companies.${i}.shares`, n)}
+                    />
+                  </td>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} cash`}
+                      min={0}
+                      value={p.cash}
+                      onChange={(n) => set(`companies.${i}.cash`, n)}
+                    />
+                  </td>
+                  <td>
+                    <NumberInput
+                      label={`${p.name} debt`}
+                      min={0}
+                      value={p.debt}
+                      onChange={(n) => set(`companies.${i}.debt`, n)}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="results-heading">
+        <h3>How the market values them today</h3>
+        <span>Click a multiple to use it in Valuation</span>
+      </div>
+      <div className="table-scroll">
+        <table className="model-table peers-multiples">
+          <thead>
+            <tr>
+              <th scope="col">7. Peers · today</th>
+              <th scope="col">Price</th>
+              <th scope="col">Market cap</th>
+              <th scope="col">EV</th>
+              <th scope="col">
+                EV / revenue<small>FY2026E</small>
+              </th>
+              <th scope="col">
+                EV / revenue<small>FY2027E</small>
+              </th>
+              <th scope="col">
+                EV / EBITDA<small>FY2026E</small>
+              </th>
+              <th scope="col">
+                P/E<small>FY2026E</small>
+              </th>
+              <th scope="col">
+                P/E<small>FY2027E</small>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => {
+              const y6 = g.years[2026] || {},
+                y7 = g.years[2027] || {};
+              const pe = (eps) =>
+                g.price > 0 && eps > 0 ? g.price / eps : null;
+              return (
+                <tr key={g.key}>
+                  <th scope="row">{g.title}</th>
+                  <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
+                  <td>{format(g.market.marketCap)}</td>
+                  <td>{format(g.market.ev)}</td>
+                  <MultipleCell
+                    value={ratio(g.market.ev, y6.revenue)}
+                    what="EV / FY2026E revenue"
+                    onUse={() =>
+                      useMultiple(
+                        "revenue",
+                        "ev",
+                        2026,
+                        ratio(g.market.ev, y6.revenue),
+                      )
+                    }
+                  />
+                  <MultipleCell
+                    value={ratio(g.market.ev, y7.revenue)}
+                    what="EV / FY2027E revenue"
+                    onUse={() =>
+                      useMultiple(
+                        "revenue",
+                        "ev",
+                        2027,
+                        ratio(g.market.ev, y7.revenue),
+                      )
+                    }
+                  />
+                  <td>
+                    {ratio(g.market.ev, y6.ebitda) === null
+                      ? "—"
+                      : `${ratio(g.market.ev, y6.ebitda).toFixed(1)}×`}
+                  </td>
+                  <MultipleCell
+                    value={pe(y6.eps)}
+                    what="P/E on FY2026E EPS"
+                    onUse={() => useMultiple("pe", "market", 2026, pe(y6.eps))}
+                  />
+                  <MultipleCell
+                    value={pe(y7.eps)}
+                    what="P/E on FY2027E EPS"
+                    onUse={() => useMultiple("pe", "market", 2027, pe(y7.eps))}
+                  />
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="table-note">
+        EV = market cap + debt − cash (leases excluded). P/E uses consensus EPS,
+        which may be adjusted; loss years show —. Neuronetics rows use this
+        case’s Market today price, cash, debt and shares.
+      </p>
+    </section>
+  );
+}
 function valuationFormula(c, v, year) {
   const calc = valueCase(c, v, year);
   if (calc.reason) return calc.reason;
+  if (v.mode === "sotp")
+    return `Sum of the parts: ${calc.parts
+      .map((x) => `${segNames[x.s]} ${format(x.value)}`)
+      .join(
+        " + ",
+      )} − ${format(calc.corporateValue)} capitalised unallocated G&A = ${format(calc.ev)} EV; − ${format(calc.netClaims)} net debt and other claims = ${format(calc.equity)} equity; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")}.`;
   const p = calc.pick,
     metric = VALUATION_METRICS[p.metric],
     mm = (n) => format(n, "money"),
@@ -2876,7 +3406,12 @@ export function App({
     const blob = new Blob(
         [
           JSON.stringify(
-            { version: 1, exportedAt: new Date().toISOString(), cases },
+            {
+              version: 1,
+              exportedAt: new Date().toISOString(),
+              cases,
+              peers: readPeers(),
+            },
             null,
             2,
           ),
@@ -2898,7 +3433,11 @@ export function App({
     if (!file) return;
     try {
       if (file.size > 2_000_000) throw Error("Backup is larger than 2 MB.");
-      const imported = parseBackup(await file.text());
+      const text = await file.text(),
+        imported = parseBackup(text);
+      const peers = JSON.parse(text).peers;
+      if (peers?.version === 1 && Array.isArray(peers.companies))
+        writePeers(peers);
       if (cases.length + imported.length > 50)
         throw Error("Import would exceed 50 saved cases.");
       setCases((p) => [
@@ -3045,7 +3584,9 @@ export function App({
               ? c.valuation.mode === "future"
                 ? "Select 2027 or 2028 to value"
                 : "Select 2026–2028 to value"
-              : `${valuation.pick.multiple}× ${VALUATION_METRICS[valuation.pick.metric].label.toLowerCase()}${c.valuation.mode === "future" ? " · discounted" : ""}`}
+              : c.valuation.mode === "sotp"
+                ? "Sum of the parts"
+                : `${valuation.pick.multiple}× ${VALUATION_METRICS[valuation.pick.metric].label.toLowerCase()}${c.valuation.mode === "future" ? " · discounted" : ""}`}
           </small>
         </a>
       </div>
@@ -3132,6 +3673,7 @@ export function App({
             ["combined", "Consolidated"],
             ["shares", "Shares & EPS"],
             ["valuation", "Valuation"],
+            ["peers", "Peers"],
           ].map(([id, label]) => (
             <a
               className={nav === id ? "active" : ""}
@@ -3154,6 +3696,7 @@ export function App({
           <Consolidated {...commonProps} />
           <Shares {...commonProps} />
           <Valuation c={c} results={results} update={update} />
+          <Peers c={c} results={results} update={update} />
           <footer>
             Neuronetics scenario workspace{" "}
             <span>Built for thoughtful assumptions.</span>

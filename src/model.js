@@ -336,9 +336,62 @@ export const yearsBetween = (from, to) =>
   (Date.parse(to) - Date.parse(from)) / (365.25 * 86400000);
 // Headline value for a case: the forward card (mode "today") or the
 // discounted card (mode "future"). `year` overrides the active card's year.
+// Sum of the parts: value each business on its own multiple, subtract
+// capitalised unallocated G&A, then bridge EV to a price per share.
+export const SOTP_METRICS = {
+  revenue: { label: "Revenue", get: (seg) => seg.revenue },
+  profit: { label: "Segment profit", get: (seg) => seg.profit },
+};
+export function valueSotp(r, sotp, cap, shareBasis) {
+  const parts = ["ns", "gb"].map((s) => {
+    const amount = SOTP_METRICS[sotp[s].metric].get(r[s]);
+    return { s, amount, value: amount * sotp[s].multiple };
+  });
+  const corporate = r.corporate + (r.adjustment || 0),
+    corporateValue = corporate * sotp.corporateMultiple,
+    netClaims = cap.debt + cap.nci + cap.preferred - cap.cash,
+    shares = cap[shareBasis];
+  const ev = parts[0].value + parts[1].value - corporateValue,
+    equity = ev - netClaims;
+  let price = equity / shares,
+    reason = "";
+  if (!(shares > 0)) {
+    reason = "Enter a share count greater than zero.";
+    price = null;
+  } else if (!(price > 0)) {
+    reason =
+      "The businesses’ combined value does not cover corporate costs, debt and other claims, so there is no positive value per share.";
+    price = null;
+  }
+  return {
+    parts,
+    corporate,
+    corporateValue,
+    netClaims,
+    shares,
+    ev,
+    equity,
+    price,
+    reason,
+  };
+}
 export function valueCase(c, settings = c.valuation, year) {
-  const v = settings,
-    future = v.mode === "future",
+  const v = settings;
+  if (v.mode === "sotp") {
+    const pick = { ...v.sotp, ...(year ? { year } : {}) },
+      calc = valueSotp(calculate(c)[pick.year], pick, v.current, v.shareBasis);
+    return {
+      ...calc,
+      pick,
+      years: 0,
+      present: calc.price,
+      upside:
+        v.quote > 0 && calc.price !== null
+          ? (calc.price / v.quote - 1) * 100
+          : null,
+    };
+  }
+  const future = v.mode === "future",
     pick = future
       ? { ...v.future, ...(year ? { year } : {}) }
       : {
@@ -384,6 +437,7 @@ export function upgradeValuation(c) {
     multiple: v.multiple,
   };
   v.grid ??= clone(s.grid);
+  v.sotp ??= clone(s.sotp);
   if (v.quote === null && !v.quoteDate) {
     v.quote = s.quote;
     v.quoteDate = s.quoteDate;
@@ -819,7 +873,14 @@ export function validateCase(c) {
     !["ev", "market"].includes(v.future.base) ||
     !(v.future.multiple > 0) ||
     Object.values(v.grid).some((x) => !(x > 0)) ||
-    !["today", "future"].includes(v.mode) ||
+    !["today", "future", "sotp"].includes(v.mode) ||
+    ![2026, 2027, 2028].includes(v.sotp.year) ||
+    ["ns", "gb"].some(
+      (s) =>
+        !Object.hasOwn(SOTP_METRICS, v.sotp[s].metric) ||
+        !(v.sotp[s].multiple >= 0),
+    ) ||
+    !(v.sotp.corporateMultiple >= 0) ||
     !["basic", "fullyDiluted"].includes(v.shareBasis) ||
     v.multiple <= 0 ||
     v.discount < 0 ||

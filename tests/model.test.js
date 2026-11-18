@@ -525,3 +525,23 @@ test("old valuation settings upgrade to post-offering capital without losing cho
   const [kept] = parseBackup(JSON.stringify({ version: 1, cases: [edited] }));
   assert.equal(kept.valuation.current.cash, 40);
 });
+
+test("sum of the parts values each business, subtracts capitalised G&A, then bridges to price", () => {
+  const c = newCase(),
+    v = c.valuation;
+  v.mode = "sotp";
+  v.sotp = {
+    year: 2028,
+    ns: { metric: "revenue", multiple: 3 },
+    gb: { metric: "profit", multiple: 10 },
+    corporateMultiple: 8,
+  };
+  const r = calculate(c)[2028],
+    cap = v.current,
+    out = valueCase(c);
+  const ev = r.ns.revenue * 3 + r.gb.profit * 10 - r.corporate * 8;
+  near(out.ev, ev);
+  near(out.equity, ev - (cap.debt + cap.nci + cap.preferred - cap.cash));
+  if (out.price !== null) near(out.price, out.equity / cap.fullyDiluted);
+  near(valueCase(c, v, 2027).pick.year, 2027);
+});

@@ -184,6 +184,18 @@
       "ev": 15,
       "market": 20,
       "pe": 20
+    },
+    "sotp": {
+      "year": 2027,
+      "ns": {
+        "metric": "profit",
+        "multiple": 15
+      },
+      "gb": {
+        "metric": "profit",
+        "multiple": 12
+      },
+      "corporateMultiple": 12
     }
   },
   "capital2025": {

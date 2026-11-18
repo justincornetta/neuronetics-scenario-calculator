@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "asOf": "2026-11-17",
+  "note": "Seeded Nov 18, 2026 from public sources. Consensus coverage is thin (1–10 analysts) and free sources stop at FY2027 for most lines; FY2028 is left blank where no free figure exists. EPS consensus may be adjusted (non-GAAP) for LifeStance. All figures in $m except per-share values.",
+  "companies": [
+    {
+      "id": "bway",
+      "name": "BrainsWay",
+      "ticker": "BWAY",
+      "analog": "Deep TMS devices — compare with NeuroStar",
+      "price": 9.11,
+      "priceDate": "2026-11-17",
+      "shares": 40.129409,
+      "cash": 63.176,
+      "debt": 0,
+      "capitalDate": "2026-09-30",
+      "capitalNote": "Cash $30.1m + short-term deposits $33.1m at Sep 30, 2026; no bank borrowings (leases excluded). Shares: 40.13m ordinary at Jun 30, 2026; one ADS = one share since the Mar 3, 2026 ratio change.",
+      "years": {
+        "2025": { "revenue": 52.23, "ebitda": 7.058, "eps": 0.18, "actual": true },
+        "2026": { "revenue": 69.78, "ebitda": null, "eps": 0.25 },
+        "2027": { "revenue": 85.83, "ebitda": null, "eps": 0.5 },
+        "2028": { "revenue": 106, "ebitda": null, "eps": null }
+      },
+      "sources": [
+        "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 3 analysts; EPS 2–3 analysts).",
+        "FY2028 revenue: Simply Wall St, single analyst.",
+        "FY2025 actuals and Sep 30, 2026 balance sheet: company results releases (6-K)."
+      ]
+    },
+    {
+      "id": "lfst",
+      "name": "LifeStance Health",
+      "ticker": "LFST",
+      "analog": "Outpatient mental-health clinics — compare with Greenbrook",
+      "price": 14.17,
+      "priceDate": "2026-11-17",
+      "shares": 380.191,
+      "cash": 218.818,
+      "debt": 255.524,
+      "capitalDate": "2026-09-30",
+      "capitalNote": "Cash $218.8m and long-term debt, net $255.5m (carrying value) at Sep 30, 2026; 380.19m shares outstanding.",
+      "years": {
+        "2025": { "revenue": 1420, "ebitda": null, "eps": 0.18, "actual": true },
+        "2026": { "revenue": 1750, "ebitda": 246, "eps": 0.4 },
+        "2027": { "revenue": 1980, "ebitda": null, "eps": 0.45 },
+        "2028": { "revenue": null, "ebitda": null, "eps": null }
+      },
+      "sources": [
+        "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 10 analysts; EPS 4–5 analysts, may be adjusted).",
+        "FY2026 adjusted EBITDA: midpoint of raised company guidance ($242–250m), Q3 2026 release, Nov 5, 2026.",
+        "Sep 30, 2026 balance sheet: Q3 2026 results (8-K Ex. 99.1)."
+      ]
+    }
+  ],
+  "neuronetics": {
+    "years": {
+      "2025": { "revenue": 149.16, "ebitda": null, "eps": -0.59, "actual": true },
+      "2026": { "revenue": 162.24, "ebitda": null, "eps": -0.29 },
+      "2027": { "revenue": 177.0, "ebitda": null, "eps": -0.17 },
+      "2028": { "revenue": null, "ebitda": null, "eps": null }
+    },
+    "sources": [
+      "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 5 analysts; EPS 1 analyst). Price, cash, debt and shares come from this case’s Market today block."
+    ]
+  }
+}
