@@ -2,11 +2,17 @@
 
 ## Status
 
+## Last session — November 18, 2026, published Phase 1 and UI refinements
+
+- With Justin's approval, pushed the 42 local commits (through `698a70b`) to GitHub main. Vercel production deployment `dpl_GpQwjaE7TzmYxhTu16trKEF2iTbW` is READY and aliased to https://neuronetics-scenario-calculator.vercel.app.
+- Before pushing: verify (lint, 38 tests, build) and all four Sites tests pass. Live check: all seven sections render (including Peers and EBITDA), no load-error notice, no console errors. Browser-only mode is unchanged; cloud stays off.
+- Next: Phase 2 sign-in (username + password, recovery code, invite-only), then Phase 3 community publishing.
+
 ## Last session — November 18, 2026, EBITDA added
 
 - Model: new consolidated D&A input (seed, quarterly, nine-month, prior and forecast values from Neuronetics cash-flow statements) and EBITDA / EBITDA margin; upgradeDa migration; grid merges new metrics; validation requires D&A ≥ 0. EBITDA added as a Valuation metric. Baseline and Consolidated tables show D&A (editable Q4 / FY2027–28), EBITDA and EBITDA margin with formula text and help.
 - Peers: plain EBITDA = operating income + D&A for BrainsWay (incl. leased-system depreciation) and LifeStance, FY2026E from Q1–Q3 + Q4 run rate, FY2027E at the FY2026E margin; older saved peer data (which held company adjusted EBITDA) is replaced with plain EBITDA. Market table now has a FY2026E/FY2027E switch with EV/revenue, EV/op. income, EV/EBITDA and P/E, plus a definitions popover.
-- 38 tests pass (new EBITDA/migration test). Browser checked baseline, consolidated, valuation metric list and peers. Before re-enabling cloud, the scenario-api validator must also accept `da`. Committed locally; not pushed or deployed pending Justin's approval.
+- 38 tests pass (new EBITDA/migration test). Browser checked baseline, consolidated, valuation metric list and peers. Before re-enabling cloud, the scenario-api validator must also accept `da`. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, Phase 1: peers and valuation toggle
 
@@ -16,50 +22,50 @@
 
 ## Last session — November 18, 2026, frozen headers for sections 2–5
 
-- Sections 2–5 tables were 1,000px minimum in a ~970px pane, so they side-scrolled and could not freeze. Narrowed reference columns (100px), inputs (104px) and notes (52px); minimum is now 890px. Verified at the pane's width: NeuroStar, Greenbrook, Consolidated and EPS headers all pin at the summary bar; no toggle/input overlap. `npm run verify` passes. Committed locally; not pushed or deployed pending Justin's approval.
+- Sections 2–5 tables were 1,000px minimum in a ~970px pane, so they side-scrolled and could not freeze. Narrowed reference columns (100px), inputs (104px) and notes (52px); minimum is now 890px. Verified at the pane's width: NeuroStar, Greenbrook, Consolidated and EPS headers all pin at the summary bar; no toggle/input overlap. `npm run verify` passes. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, frozen table headers
 
-- Added sticky table headers under the summary bar and sticky baseline group rows; header first cells now name the section (1. 2026 Baseline · $m … 5. EPS). Sticky only applies when a table fits its container (overflow-x containers block page-relative sticky); wider tables keep side scrolling. Uses setTimeout (rAF pauses in hidden panes). Verified at a 1400px viewport: NeuroStar header and baseline NeuroStar group row freeze correctly. `npm run verify` passes. Committed locally; not pushed or deployed pending Justin's approval.
+- Added sticky table headers under the summary bar and sticky baseline group rows; header first cells now name the section (1. 2026 Baseline · $m … 5. EPS). Sticky only applies when a table fits its container (overflow-x containers block page-relative sticky); wider tables keep side scrolling. Uses setTimeout (rAF pauses in hidden panes). Verified at a 1400px viewport: NeuroStar header and baseline NeuroStar group row freeze correctly. `npm run verify` passes. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, operating margin row
 
-- Added consolidated opMargin to the model and a read-only Operating margin row above Interest expense (FY2025 −21.1% in the owner's case through FY2028E 7.9%). Fixed toggle/input overlap at narrow widths (fixed table layout ignored min-width): reference columns now 118px and year tables with notes have a 1,000px minimum width. `npm run verify` passes; browser checked. Committed locally; not pushed or deployed pending Justin's approval.
+- Added consolidated opMargin to the model and a read-only Operating margin row above Interest expense (FY2025 −21.1% in the owner's case through FY2028E 7.9%). Fixed toggle/input overlap at narrow widths (fixed table layout ignored min-width): reference columns now 118px and year tables with notes have a 1,000px minimum width. `npm run verify` passes; browser checked. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, valuation redesign
 
 - Rebuilt section 6: Market today (manual price/date, share-basis toggle, market cap → EV bridge with editable debt, NCI, cash), forward-multiple and discounted-target cards with step tables, today's implied multiple, mismatch warnings and a summary-bar selector, plus an implied-price grid by framework and year. Model: VALUATION_METRICS, marketToday, valuePick, impliedMultiple, valueCase(c, settings, year), upgradeValuation migration and validation; seed capital is the pro forma post-offering estimate (cash $33.7M = $22.1M + $27.7M net proceeds − $16.1M Perceptive prepayment and fees; debt $50.0M). Compare and summary bar use the new logic.
 - Found and fixed during QA: saved cases with a blank share price failed validation after the new default; blank price is now allowed and old cases get the Nov 10 close. Owner's case loads with its 40× operating-profit choice and 12% discount preserved.
-- `npm run verify` passes (36 tests, new revenue/EV and migration tests). Browser checked all three parts; console clean after reload. Old valuation CSS classes are now unused (harmless). Automatic price lookup and a cash-flow forecast are open follow-ups. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (36 tests, new revenue/EV and migration tests). Browser checked all three parts; console clean after reload. Old valuation CSS classes are now unused (harmless). Automatic price lookup and a cash-flow forecast are open follow-ups. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, EPS note removed
 
-- Removed the post-offering share note box below the EPS table; derivation remains in the FY2026 share calculation disclosure and help text. Committed locally; not pushed or deployed pending Justin's approval.
+- Removed the post-offering share note box below the EPS table; derivation remains in the FY2026 share calculation disclosure and help text. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, FY2026 set only in baseline
 
-- Consolidated FY2026E interest, debt loss, other income, tax and NCI are now read-only (previously a second way to edit the baseline's full-year values); their disclosure reads Q1–Q3 actual + Q4 estimate. Tax $ / % toggle now covers FY2027–FY2028 only. FY2026 shares remain editable in EPS. Local case shows FY2026 debt loss $2.04m = $0.54m Q1–Q3 + $1.50m Q4 entered. `npm run verify` passes; browser checked. Committed locally; not pushed or deployed pending Justin's approval.
+- Consolidated FY2026E interest, debt loss, other income, tax and NCI are now read-only (previously a second way to edit the baseline's full-year values); their disclosure reads Q1–Q3 actual + Q4 estimate. Tax $ / % toggle now covers FY2027–FY2028 only. FY2026 shares remain editable in EPS. Local case shows FY2026 debt loss $2.04m = $0.54m Q1–Q3 + $1.50m Q4 entered. `npm run verify` passes; browser checked. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, tax method folded into tax row
 
-- Removed the Tax method table; the Income tax row now has a $ / % label toggle (FY2026–FY2028 together) and shows rate inputs with the resulting dollars in % mode. With about $454M of federal NOLs, dollar tax near zero remains the sensible default even if the company turns profitable. `npm run verify` passes; local browser toggled % and back with results restored. Committed locally; not pushed or deployed pending Justin's approval.
+- Removed the Tax method table; the Income tax row now has a $ / % label toggle (FY2026–FY2028 together) and shows rate inputs with the resulting dollars in % mode. With about $454M of federal NOLs, dollar tax near zero remains the sensible default even if the company turns profitable. `npm run verify` passes; local browser toggled % and back with results restored. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, segment footnote removed
 
-- Removed the footnote under the NeuroStar/Greenbrook tables (cost-toggle explanation and Greenbrook FY2025 N/M note) at Justin's request; the ⓘ help covers the cost toggle. Committed locally; not pushed or deployed pending Justin's approval.
+- Removed the footnote under the NeuroStar/Greenbrook tables (cost-toggle explanation and Greenbrook FY2025 N/M note) at Justin's request; the ⓘ help covers the cost toggle. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, table widths aligned
 
-- All year tables now use the baseline's 235px label column, toggles beside inputs (not stacked) and label toggles right after the ⓘ; Notes header shortened to “Notes”. `npm run verify` passes; local browser checked NeuroStar and Consolidated, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- All year tables now use the baseline's 235px label column, toggles beside inputs (not stacked) and label toggles right after the ⓘ; Notes header shortened to “Notes”. `npm run verify` passes; local browser checked NeuroStar and Consolidated, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, note icons
 
-- Replaced inline note text boxes with a note icon per row that opens a dialog (portal, focus-trapped; Save/Cancel; Esc cancels; Cmd/Ctrl+Enter saves). Filled icon marks rows with notes; Notes column narrowed to 64px. `npm run verify` passes; local browser opened the NeuroStar revenue note and closed it unchanged. Committed locally; not pushed or deployed pending Justin's approval.
+- Replaced inline note text boxes with a note icon per row that opens a dialog (portal, focus-trapped; Save/Cancel; Esc cancels; Cmd/Ctrl+Enter saves). Filled icon marks rows with notes; Notes column narrowed to 64px. `npm run verify` passes; local browser opened the NeuroStar revenue note and closed it unchanged. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, forecast tables in baseline format
 
 - Rebuilt NeuroStar/Greenbrook sections as single tables with inline inputs, $m / % YoY toggles, a label $ / % cost-method toggle (FY2027–FY2028 together), YoY under every value and a Notes column. Consolidated and EPS tables gained YoY, Notes and compact inputs; Unallocated G&A growth moved into the earnings table with a $m / % YoY toggle. Removed the per-year cost-method dropdown component and its CSS (a first CSS clean-up attempt broke braces; stylesheet rebuilt from HEAD plus this turn's additions).
-- `npm run verify` passes (34 tests). Local browser: toggling NeuroStar revenue to $m and costs to $ and back left results unchanged (EPS $0.032); consolidated and Greenbrook tables render; console clean. Valuation and capital tables unchanged apart from compact inputs. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (34 tests). Local browser: toggling NeuroStar revenue to $m and costs to $ and back left results unchanged (EPS $0.032); consolidated and Greenbrook tables render; console clean. Valuation and capital tables unchanged apart from compact inputs. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, baseline notes and +/− expanders
 
@@ -67,61 +73,61 @@
 - Pre-filled notes (`src/seedNotes.js`) for new cases and cases with only blank notes: FY2026 guidance (revenue $160–164M, GM 49–50%, opex $92.5–95.5M with implied Q4 ranges), Q3 2026 call commentary on Greenbrook revenue/margin/SG&A, NeuroStar units, G&A one-offs, Perceptive prepayment, ERC, NOLs. Sources: Notion Research Log (Q3 2026 results) and STIM Model Research (Greenbrook revenue page).
 - Replaced “Show quarters” with Excel-style +/− boxes on the FY2025 and Q4 2026E headers and removed the year-group header row (single header row).
 - Before re-enabling cloud: the scenario-api validator must accept the `notes` field (in addition to the earlier expanded-model change).
-- `npm run verify` passes (34 tests, including notes backup round-trip and migration). Local browser: notes pre-filled and editable, +/− works, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (34 tests, including notes backup round-trip and migration). Local browser: notes pre-filled and editable, +/− works, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, operating lines in baseline
 
-- Added read-only Total operating expenses, Income (loss) from operations and Operating margin to the baseline Consolidated group (after Unallocated G&A), computed for every period from segment data plus Unallocated G&A; values match the earnings table (FY2025 opex $103.74m / op −$31.44m). Added Operating margin help text. `npm run verify` passes; local browser checked, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- Added read-only Total operating expenses, Income (loss) from operations and Operating margin to the baseline Consolidated group (after Unallocated G&A), computed for every period from segment data plus Unallocated G&A; values match the earnings table (FY2025 opex $103.74m / op −$31.44m). Added Operating margin help text. `npm run verify` passes; local browser checked, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, combined baseline rows
 
-- Added read-only combined Total revenues, Cost of revenues, Gross profit and Gross margin at the top of the baseline Consolidated group, computed from both segments for every period, with YoY (FY2025 N/M due to the Greenbrook acquisition timing) and stacked calculation disclosures. `npm run verify` passes; local browser checked Q4 revenue disclosure, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- Added read-only combined Total revenues, Cost of revenues, Gross profit and Gross margin at the top of the baseline Consolidated group, computed from both segments for every period, with YoY (FY2025 N/M due to the Greenbrook acquisition timing) and stacked calculation disclosures. `npm run verify` passes; local browser checked Q4 revenue disclosure, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, adjustment line hidden
 
-- At Justin's request, hid the Reconciliation adjustment (always zero) from the baseline, earnings table, opex formula text and profit bridge; it reappears only for a case with a non-zero value, and the model still includes it. `npm run verify` passes; local browser shows no adjustment row and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
+- At Justin's request, hid the Reconciliation adjustment (always zero) from the baseline, earnings table, opex formula text and profit bridge; it reappears only for a case with a non-zero value, and the model still includes it. `npm run verify` passes; local browser shows no adjustment row and a clean console. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, historical YoY
 
-- Baseline reported cells now show YoY (Q1–Q3 2026 vs same 2025 quarter; FY2025 vs FY2024 for segment rows and Unallocated G&A; Greenbrook FY2025 N/M due to the Dec 9, 2024 acquisition). Subtotal-row label cells now have an opaque background so sticky labels don't show scrolled numbers through them. `npm run verify` passes; local browser checked (e.g. NeuroStar FY2025 revenue −11.7%). Committed locally; not pushed or deployed pending Justin's approval.
+- Baseline reported cells now show YoY (Q1–Q3 2026 vs same 2025 quarter; FY2025 vs FY2024 for segment rows and Unallocated G&A; Greenbrook FY2025 N/M due to the Dec 9, 2024 acquisition). Subtotal-row label cells now have an opaque background so sticky labels don't show scrolled numbers through them. `npm run verify` passes; local browser checked (e.g. NeuroStar FY2025 revenue −11.7%). Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, helper text folded into ⓘ
 
-- Removed helper text under metric labels (MetricRow, segment drivers/cost rows, consolidated assumptions); descriptions now appear in the ⓘ popover, with “In this model:” guidance for inputs. ⓘ placed directly after the label; Explain affordance moved to its own right-aligned (non-tabbable, aria-hidden) button. `npm run verify` passes; local browser checked consolidated section and popover; console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- Removed helper text under metric labels (MetricRow, segment drivers/cost rows, consolidated assumptions); descriptions now appear in the ⓘ popover, with “In this model:” guidance for inputs. ⓘ placed directly after the label; Explain affordance moved to its own right-aligned (non-tabbable, aria-hidden) button. `npm run verify` passes; local browser checked consolidated section and popover; console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, metric help popovers
 
 - Added ⓘ help popovers to every metric label in the baseline and forecast/earnings tables (`src/metricHelp.js`, sourced to the 2025 10-K and Sept 2026 10-Q). Popovers render in a portal so sticky table columns don't cover them; they close on scroll, blur, mouse-out or Escape. Removed the sidebar “Your model” note. A CSS clean-up briefly broke the dev stylesheet; restored from HEAD and reapplied only the intended changes.
-- `npm run verify` passes (33 tests). Local browser: baseline Reconciliation adjustment and earnings-table NCI popovers display fully; console clean after reload. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (33 tests). Local browser: baseline Reconciliation adjustment and earnings-table NCI popovers display fully; console clean after reload. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, per-row entry toggles
 
-- Replaced the single $m / % YoY toggle in the Q4 column header with a toggle beside each eligible Q4 input (positive Q4 2025 base). Choices persist per row in this browser only. `npm run verify` passes; local browser confirmed independent row states and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
+- Replaced the single $m / % YoY toggle in the Q4 column header with a toggle beside each eligible Q4 input (positive Q4 2025 base). Choices persist per row in this browser only. `npm run verify` passes; local browser confirmed independent row states and a clean console. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, readable calculations
 
 - Calculation disclosures (baseline, forecast, comparison, valuation) now use display rounding instead of 6 decimals; simple +/− calculations render as stacked lines with a bold total; wording simplified (no "× 100"). One test updated to expect the rounded 103.48m share text; model values unchanged.
-- `npm run verify` passes (33 tests). Local browser: baseline segment profit and consolidated 2027 gross profit disclosures checked, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (33 tests). Local browser: baseline segment profit and consolidated 2027 gross profit disclosures checked, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, baseline YoY, % entry and segment profit
 
 - Baseline now shows YoY change under each Q4 2026E value (vs Q4 2025) and FY2026E total (vs FY2025); margin in pp, sign flips/zero base N/M. Q4 header toggles entry between $m and % YoY (positive Q4 2025 bases only; values still stored as dollars; per-browser preference). Added a read-only Segment profit (loss) row per business.
-- `npm run verify` passes (33 tests). Local browser: YoY math spot-checked (GB Q4 revenue +13.7%, FY +16.5%), 20% growth entry produced $28.18m and was restored, segment profit GB Q4 $2.95m reconciles, console clean. Committed locally; not pushed or deployed pending Justin's approval. Follow-up: Q4 input boxes narrowed to 120px, right-aligned.
+- `npm run verify` passes (33 tests). Local browser: YoY math spot-checked (GB Q4 revenue +13.7%, FY +16.5%), 20% growth entry produced $28.18m and was restored, segment profit GB Q4 $2.95m reconciles, console clean. Committed locally; since pushed and deployed (see above). Follow-up: Q4 input boxes narrowed to 120px, right-aligned.
 
 ## Last session — November 18, 2026, year-header quarter expand
 
 - At Justin's request, removed the 2025/2026 “Show quarters” buttons above the baseline table; the 2025 and 2026 column-group headers now expand/collapse their quarters. Also reformatted App.jsx with Prettier after the earlier Nov 18 edits.
-- `npm run verify` passes (33 tests). Local browser: both headers expand and collapse, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (33 tests). Local browser: both headers expand and collapse, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, inline baseline cost toggle
 
 - At Justin's request, replaced the two Q4 2026 cost-method dropdowns and their note above the baseline table with a $ / % toggle on each segment's Cost of revenues row. Switching converts from the current result, so earnings are unchanged; % is disabled when Q4 revenue is zero but costs are positive. Forecast-year controls unchanged.
-- `npm run verify` passes (33 tests). Local browser: toggled Greenbrook to % and back with summary results unchanged, margin row becomes editable, mobile 375px fits, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (33 tests). Local browser: toggled Greenbrook to % and back with summary results unchanged, margin row becomes editable, mobile 375px fits, console clean. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 18, 2026, setup checkboxes removed
 
 - At Justin's request, removed the “Reviewed” checkboxes, the “x of 6 reviewed” counter and the edit-clears-check logic from the six setup steps. Steps remain numbered section links. The model still stores `setup` flags so old cases/backups migrate unchanged.
-- `npm run verify` passes (lint, 33 tests, build). Local preview at 127.0.0.1:4178 shows the steps without checkboxes and a clean console. Committed locally; not pushed or deployed pending Justin's approval.
+- `npm run verify` passes (lint, 33 tests, build). Local preview at 127.0.0.1:4178 shows the steps without checkboxes and a clean console. Committed locally; since pushed and deployed (see above).
 
 ## Last session — November 17, 2026, selectable cost assumptions
 
