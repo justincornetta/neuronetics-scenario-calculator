@@ -2013,3 +2013,8 @@ select:disabled {
   font-weight: 600;
   border-top: 1px solid var(--ink-soft);
 }
+
+.baseline-table td.editable-column .number-field {
+  width: 120px;
+  margin-left: auto;
+}

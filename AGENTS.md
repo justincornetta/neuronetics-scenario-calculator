@@ -72,3 +72,5 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Show YoY change under every Q4 2026E value (vs derived Q4 2025) and FY2026E total (vs FY2025). Gross margin shows percentage-point change; sign flips or a zero base show N/M. Keep the note neutral in color (cost increases are not "good").
 - The Q4 2026E header has a $m / % YoY toggle for entering Q4 estimates. % YoY grows from Q4 2025 and is only offered where Q4 2025 was positive; stored values remain dollars. The choice is a per-browser preference, not saved with the case.
 - Each segment in the baseline ends with a read-only, expandable Segment profit (loss) row (gross profit − SG&A − R&D, before unallocated G&A).
+
+- (Nov 18) Baseline Q4 input boxes are compact (120px, right-aligned) rather than filling the column.
