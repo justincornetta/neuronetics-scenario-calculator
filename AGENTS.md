@@ -141,3 +141,10 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Read-only share links are removed now; Phase 3 publishing replaces them (Justin chose "replace them now").
 - On first sign-in, offer to move this browser's cases into the account (backup of the account's cases downloads first; browser copy untouched). Justin's stale Nov 17 cloud Base case is replaced this way.
 - Live rollout (migration, function deploy, owner claim link, VITE_ENABLE_CLOUD=true) needs Justin's go-ahead; runbook in CLOUD-SETUP.md.
+
+## November 18 email sign-in (supersedes username sign-in and recovery codes)
+
+- Sign-in is email + password (8+ characters). Usernames stay as public display names (chosen at join, shown instead of the email; emails are visible only to the person and the owner). One-time recovery codes are removed.
+- Joining still needs a single-use invite link; the person enters email, username and password. No confirmation email: the invite proves the invitation, so accounts are created with the email confirmed.
+- Forgot your password sends a Supabase Auth reset email through Resend (custom SMTP) from a subdomain of Justin's existing justincornetta.com. The link opens a "Choose a new password" screen, then the workspace. Replies never reveal whether an email has an account.
+- Justin creates the Resend account and pastes the API key into Supabase SMTP settings himself (credentials are never entered by an agent).

@@ -1,14 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ACCOUNT_EMAIL_DOMAIN,
-  formatRecoveryCode,
+  emailProblem,
   isInviteCode,
-  newRecoveryCode,
-  normalizeRecoveryCode,
+  normalizeEmail,
   normalizeUsername,
   passwordProblem,
-  usernameEmail,
   usernameProblem,
 } from "../src/accounts.js";
 
@@ -21,7 +18,16 @@ test("usernames are case-insensitive, trimmed and limited to safe characters", (
   assert.match(usernameProblem("jane.doe"), /letters, numbers/);
   assert.match(usernameProblem("jane@x.com"), /letters, numbers/);
   assert.match(usernameProblem("Admin"), /reserved/);
-  assert.equal(usernameEmail("Justin_C"), `justin_c@${ACCOUNT_EMAIL_DOMAIN}`);
+});
+
+test("emails are trimmed, lower-cased and checked for a plausible shape", () => {
+  assert.equal(normalizeEmail("  Jane.Doe@Example.COM "), "jane.doe@example.com");
+  assert.equal(emailProblem("jane@example.com"), "");
+  assert.match(emailProblem(""), /Enter your email/);
+  assert.match(emailProblem("jane"), /valid email/);
+  assert.match(emailProblem("jane@example"), /valid email/);
+  assert.match(emailProblem("ja ne@example.com"), /valid email/);
+  assert.match(emailProblem(`${"a".repeat(250)}@x.co`), /valid email/);
 });
 
 test("passwords need 8+ characters and fit the 72-byte limit", () => {
@@ -30,21 +36,6 @@ test("passwords need 8+ characters and fit the 72-byte limit", () => {
   assert.equal(passwordProblem("a".repeat(72)), "");
   assert.match(passwordProblem("a".repeat(73)), /72/);
   assert.match(passwordProblem("é".repeat(40)), /72/); // 80 bytes
-});
-
-test("recovery codes are 4×5 unambiguous characters and forgive typing slips", () => {
-  const seen = new Set();
-  for (let i = 0; i < 200; i++) {
-    const code = newRecoveryCode();
-    assert.match(code, /^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){3}$/);
-    seen.add(code);
-  }
-  assert.equal(seen.size, 200);
-  assert.equal(normalizeRecoveryCode("abcde fghjk-mnpqr stvwx"), "ABCDEFGHJKMNPQRSTVWX");
-  assert.equal(normalizeRecoveryCode("O0IL1-00000-00000-00000"), "00111000000000000000");
-  assert.equal(normalizeRecoveryCode("ABCDE-FGHJK-MNPQR-STVW"), null);
-  assert.equal(normalizeRecoveryCode("ABCDE-FGHJK-MNPQR-STVWU"), null); // U not used
-  assert.equal(formatRecoveryCode("abcdefghjkmnpqrstvwx"), "ABCDE-FGHJK-MNPQR-STVWX");
 });
 
 test("invite codes must be 64 lowercase hex characters", () => {

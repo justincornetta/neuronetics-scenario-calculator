@@ -1,15 +1,13 @@
-// Username accounts: shared by the browser app and the scenario-api function.
+// Account rules shared by the browser app and the scenario-api function.
 // No imports, so it runs unchanged in Vite and Deno.
 //
-// Supabase Auth needs an email for every user, so each username maps to a
-// hidden internal address that is never shown and never receives mail.
+// People sign in with email + password. The username is a display name
+// (shown instead of the email once scenarios can be published); it is not
+// used to sign in.
 
-export const ACCOUNT_EMAIL_DOMAIN = "users.neuronetics-scenarios.invalid";
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 72; // bcrypt limit used by Supabase Auth
 export const INVITE_DAYS = 7;
-export const RECOVERY_MAX_ATTEMPTS = 5;
-export const RECOVERY_LOCK_MINUTES = 15;
 
 const USERNAME_RULE = /^[a-z0-9_]{3,24}$/;
 const RESERVED = new Set([
@@ -42,8 +40,18 @@ export function usernameProblem(value) {
   return "";
 }
 
-export function usernameEmail(value) {
-  return `${normalizeUsername(value)}@${ACCOUNT_EMAIL_DOMAIN}`;
+export function normalizeEmail(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+export function emailProblem(value) {
+  const e = normalizeEmail(value);
+  if (!e) return "Enter your email address.";
+  if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+    return "Enter a valid email address.";
+  return "";
 }
 
 export function passwordProblem(value) {
@@ -53,34 +61,6 @@ export function passwordProblem(value) {
   if (new TextEncoder().encode(p).length > PASSWORD_MAX)
     return `Use ${PASSWORD_MAX} characters or fewer.`;
   return "";
-}
-
-// Recovery codes: 20 characters of Crockford base32 (100 bits), shown as
-// four groups of five. Ambiguous letters are mapped when the user types them.
-const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const CODE_LENGTH = 20;
-
-export function newRecoveryCode(random = (n) => crypto.getRandomValues(n)) {
-  const bytes = random(new Uint8Array(CODE_LENGTH));
-  let raw = "";
-  for (const b of bytes) raw += ALPHABET[b & 31];
-  return formatRecoveryCode(raw);
-}
-
-export function normalizeRecoveryCode(value) {
-  const raw = String(value ?? "")
-    .toUpperCase()
-    .replace(/[\s-]/g, "")
-    .replace(/O/g, "0")
-    .replace(/[IL]/g, "1");
-  if (raw.length !== CODE_LENGTH) return null;
-  for (const ch of raw) if (!ALPHABET.includes(ch)) return null;
-  return raw;
-}
-
-export function formatRecoveryCode(value) {
-  const raw = normalizeRecoveryCode(value);
-  return raw ? raw.match(/.{5}/g).join("-") : null;
 }
 
 // Invite codes are 256-bit random hex strings carried in ?join=<code>.

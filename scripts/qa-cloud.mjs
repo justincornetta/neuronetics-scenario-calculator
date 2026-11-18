@@ -1,16 +1,17 @@
 // Local-only UI fixture. Never deployed; real backend checks are required before release.
 // Fake Supabase Auth + scenario-api on 4180, app on 4181. State resets on restart.
-//   Owner:   username "owner", password "fixture-pass", recovery code AAAAA-AAAAA-AAAAA-AAAAA
+//   Owner:   owner@example.com / "fixture-pass" (username owner_qa)
 //   Invite:  http://127.0.0.1:4181/?join=bbbb…(64 × b)
+//   Reset:   "Forgot your password?" records a fake email; open
+//            http://127.0.0.1:4180/fixture/reset-link?email=<address> to get its link.
 import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { newCase } from "../src/model.js";
 import {
-  ACCOUNT_EMAIL_DOMAIN,
   INVITE_DAYS,
-  newRecoveryCode,
-  normalizeRecoveryCode,
+  emailProblem,
+  normalizeEmail,
   normalizeUsername,
   passwordProblem,
   usernameProblem,
@@ -19,26 +20,25 @@ import {
 const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
 const accounts = new Map(); // user id -> account
 const invites = [];
-function addAccount(username, password, role = "member", recovery = newRecoveryCode()) {
+const resetMail = new Map(); // email -> account id of the last reset request
+function addAccount(email, username, password, role = "member") {
   const id = crypto.randomUUID();
   accounts.set(id, {
     id,
+    email,
     username,
     password,
     role,
     active: true,
-    recovery: normalizeRecoveryCode(recovery),
-    failed: 0,
-    lockedUntil: 0,
     created_at: new Date().toISOString(),
     workspace: { document: { version: 1, cases: [newCase("QA base case")] }, revision: 1, updated_at: new Date().toISOString() },
   });
   return id;
 }
-const ownerId = addAccount("owner", "fixture-pass", "owner", "AAAAA-AAAAA-AAAAA-AAAAA");
+const ownerId = addAccount("owner@example.com", "owner_qa", "fixture-pass", "owner");
 invites.push({ id: crypto.randomUUID(), code: "b".repeat(64), label: "QA invite", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), usedAt: null, usedBy: null, revoked: false, createdBy: ownerId });
 
-const userOf = (a) => ({ id: a.id, email: `${a.username}@${ACCOUNT_EMAIL_DOMAIN}`, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} });
+const userOf = (a) => ({ id: a.id, email: a.email, aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {} });
 function session(a) {
   const now = Math.floor(Date.now() / 1000);
   const jwt = `${enc({ alg: "HS256", typ: "JWT" })}.${enc({ sub: a.id, email: userOf(a).email, aud: "authenticated", role: "authenticated", exp: now + 3600, iat: now, iss: "http://127.0.0.1:4180/auth/v1" })}.fixture`;
@@ -54,39 +54,23 @@ function caller(req) {
   }
 }
 const byName = (u) => [...accounts.values()].find((a) => a.username === normalizeUsername(u));
+const byEmail = (e) => [...accounts.values()].find((a) => a.email === normalizeEmail(e));
 
 function api(b, me) {
   if (b.action === "join") {
     const inv = invites.find((i) => i.code === b.code);
     if (!inv || inv.revoked || inv.usedAt || new Date(inv.expiresAt) <= new Date()) return [404, { error: "This invite link has expired, been used or been cancelled. Ask for a new one." }];
-    const problem = usernameProblem(b.username) || passwordProblem(b.password);
-    if (problem) return [400, { error: problem }];
-    if (byName(b.username)) return [409, { error: "That username is taken. Try another.", field: "username" }];
-    const code = newRecoveryCode();
-    const id = addAccount(normalizeUsername(b.username), b.password, "member", code);
-    Object.assign(inv, { usedAt: new Date().toISOString(), usedBy: accounts.get(id).username });
-    return [200, { username: accounts.get(id).username, recoveryCode: code }];
-  }
-  if (b.action === "recover") {
+    const emailIssue = emailProblem(b.email);
+    if (emailIssue) return [400, { error: emailIssue, field: "email" }];
+    const nameIssue = usernameProblem(b.username);
+    if (nameIssue) return [400, { error: nameIssue, field: "username" }];
     const problem = passwordProblem(b.password);
     if (problem) return [400, { error: problem }];
-    const a = byName(b.username);
-    const code = normalizeRecoveryCode(b.code);
-    const noMatch = [400, { error: "That username and recovery code don’t match. Check both and try again." }];
-    if (!a || !a.active || !code) return noMatch;
-    if (a.lockedUntil > Date.now()) return [429, { error: `Too many attempts. Try again in ${Math.ceil((a.lockedUntil - Date.now()) / 60000)} minutes.` }];
-    if (code !== a.recovery) {
-      a.failed += 1;
-      if (a.failed >= 5) {
-        a.failed = 0;
-        a.lockedUntil = Date.now() + 15 * 60000;
-        return [429, { error: "Too many attempts. Try again in 15 minutes." }];
-      }
-      return noMatch;
-    }
-    const next = newRecoveryCode();
-    Object.assign(a, { password: b.password, recovery: normalizeRecoveryCode(next), failed: 0, lockedUntil: 0 });
-    return [200, { username: a.username, recoveryCode: next }];
+    if (byName(b.username)) return [409, { error: "That username is taken. Try another.", field: "username" }];
+    if (byEmail(b.email)) return [409, { error: "An account already uses that email. Sign in instead, or use “Forgot your password?”.", field: "email" }];
+    const id = addAccount(normalizeEmail(b.email), normalizeUsername(b.username), b.password);
+    Object.assign(inv, { usedAt: new Date().toISOString(), usedBy: accounts.get(id).username });
+    return [200, { email: accounts.get(id).email, username: accounts.get(id).username }];
   }
   if (!me) return [401, { error: "Please sign in." }];
   if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
@@ -96,13 +80,8 @@ function api(b, me) {
     me.workspace = { document: b.document, revision: b.revision + 1, updated_at: new Date().toISOString() };
     return [200, { revision: me.workspace.revision, updated_at: me.workspace.updated_at }];
   }
-  if (b.action === "newRecoveryCode") {
-    const code = newRecoveryCode();
-    me.recovery = normalizeRecoveryCode(code);
-    return [200, { recoveryCode: code }];
-  }
   if (me.role !== "owner") return [403, { error: "Only the owner can manage invites." }];
-  if (b.action === "members") return [200, { members: [...accounts.values()].map((a) => ({ user_id: a.id, username: a.username, role: a.role, active: a.active, created_at: a.created_at })) }];
+  if (b.action === "members") return [200, { members: [...accounts.values()].map((a) => ({ user_id: a.id, username: a.username, email: a.email, role: a.role, active: a.active, created_at: a.created_at })) }];
   if (b.action === "invites") return [200, { invites: invites.filter((i) => i.createdBy === me.id).map(({ code: _code, createdBy: _by, ...i }) => i).reverse() }];
   if (b.action === "invite") {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -135,7 +114,7 @@ const server = http.createServer(async (req, res) => {
   let status = 200,
     data = {};
   if (req.url.startsWith("/auth/v1/token?grant_type=password")) {
-    const a = byName(String(b.email || "").split("@")[0]);
+    const a = byEmail(b.email);
     if (a && a.password === b.password) data = session(a);
     else [status, data] = [400, { error: "invalid_grant", error_description: "Invalid login credentials", code: "invalid_credentials" }];
   } else if (req.url.startsWith("/auth/v1/token?grant_type=refresh_token")) {
@@ -148,6 +127,19 @@ const server = http.createServer(async (req, res) => {
     else {
       if (req.method === "PUT" && b.password) me.password = b.password;
       data = userOf(me);
+    }
+  } else if (req.url.startsWith("/auth/v1/recover")) {
+    const a = byEmail(b.email);
+    if (a) resetMail.set(a.email, a.id); // a real project emails a link here
+    data = {};
+  } else if (req.url.startsWith("/fixture/reset-link")) {
+    const email = normalizeEmail(new URL(req.url, "http://x").searchParams.get("email"));
+    const a = accounts.get(resetMail.get(email));
+    if (!a) [status, data] = [404, { error: "No reset requested for that email" }];
+    else {
+      resetMail.delete(email);
+      const s = session(a);
+      data = { link: `http://127.0.0.1:4181/#access_token=${s.access_token}&expires_at=${s.expires_at}&expires_in=3600&refresh_token=${s.refresh_token}&token_type=bearer&type=recovery` };
     }
   } else if (req.url.startsWith("/auth/v1/logout")) data = {};
   else if (req.url === "/functions/v1/scenario-api") [status, data] = api(b, caller(req));

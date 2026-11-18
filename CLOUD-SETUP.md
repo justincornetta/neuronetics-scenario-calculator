@@ -1,5 +1,21 @@
 # Invite-only cloud setup
 
+## Email + password sign-in — built locally November 18, 2026, NOT yet live
+
+Replaces username sign-in and recovery codes (see AGENTS.md, Nov 18 email sign-in). Code: `src/accounts.js` (email rules), `scenario-api` `join` takes `{code, email, username, password}`; `recover`/`newRecoveryCode` removed; `members` includes email (owner only). Migration `20261118160000_email_sign_in.sql` drops `account_recovery`. Browser: `src/cloud.js` reads `#type=recovery` / `#error=` before the Supabase client consumes the address; `CloudApp.jsx` shows ForgotPassword and NewPassword screens.
+
+**Live rollout (Justin's go-ahead; steps 1–2 are Justin's)**
+1. Resend (free plan): create an account, add domain `mail.justincornetta.com`, and add the DNS records Resend lists to justincornetta.com in Vercel → Domains (Claude can add them if Justin pastes the records and approves). Wait for "Verified".
+2. Resend → API keys → create a key with "Sending access". In Supabase → Authentication → Emails → SMTP Settings: enable custom SMTP, host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `no-reply@mail.justincornetta.com`, sender name `Neuronetics Scenarios`. (Justin pastes the key; never in chat or files.)
+3. Fresh private export of the owner workspace to `qa-artifacts/`.
+4. Apply `20261118160000_email_sign_in.sql`; run advisors.
+5. Restore the owner's sign-in email: set `auth.users.email` (and the email identity's `identity_data.email`) for `c2d4b47d-…` back to his Gmail and `app_members.email` to match; check sign-in works before step 7.
+6. Bundle and deploy `scenario-api` (same esbuild command as Phase 2; entrypoint `index.js`, `verify_jwt:false`).
+7. Push to main (cloud flag already true) and wait for the Vercel build.
+8. Supabase Auth: Site URL and redirect allow-list = production origin (already set); check the Reset Password email template reads plainly.
+9. Live checks: throwaway invite → join → sign in → save/readback; reset email to a real inbox → link → new password → old password refused; expired link message; delete the throwaway account and invite; delete the owner's old recovery row is covered by step 4.
+
+
 ## Phase 2 username accounts — November 18, 2026: backend live, site flag pending
 
 **Rollout status (Nov 18, 2026)**

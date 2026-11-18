@@ -1,15 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { App, STORAGE } from "./App.jsx";
-import { cloudCall, cloudConfigured, supabase } from "./cloud.js";
+import {
+  cloudCall,
+  cloudConfigured,
+  resetLanding,
+  resetLinkError,
+  supabase,
+} from "./cloud.js";
 import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
 import {
   INVITE_DAYS,
   PASSWORD_MIN,
+  emailProblem,
   isInviteCode,
-  normalizeUsername,
+  normalizeEmail,
   passwordProblem,
-  usernameEmail,
   usernameProblem,
 } from "./accounts.js";
 
@@ -56,11 +62,27 @@ function browserCases() {
     return null;
   }
 }
-function signIn(username, password) {
+function signIn(email, password) {
   return supabase.auth.signInWithPassword({
-    email: usernameEmail(username),
+    email: normalizeEmail(email),
     password,
   });
+}
+function EmailField({ value, onChange, error, hint }) {
+  return (
+    <Field
+      label="Email"
+      type="email"
+      autoComplete="email"
+      autoCapitalize="none"
+      spellCheck={false}
+      required
+      hint={hint}
+      error={error}
+      value={value}
+      onChange={onChange}
+    />
+  );
 }
 function clearUrl() {
   history.replaceState({}, "", location.pathname + location.hash);
@@ -123,7 +145,7 @@ function checkPasswords(password, confirm) {
 }
 
 function SignIn({ onForgot }) {
-  const [username, setUsername] = useState(""),
+  const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -131,28 +153,20 @@ function SignIn({ onForgot }) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
-    const { error } = await signIn(username, password);
+    const { error } = await signIn(email, password);
     setBusy(false);
     if (error)
       setMessage(
         error.status === 429
           ? "Too many sign-in attempts. Wait a minute and try again."
-          : "That username and password don’t match.",
+          : "That email and password don’t match.",
       );
   }
   return (
     <Card title="Your scenarios, saved.">
       <p>Sign in to open your scenarios on any device.</p>
       <form onSubmit={submit}>
-        <Field
-          label="Username"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
+        <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field
           label="Password"
           type="password"
@@ -178,29 +192,39 @@ function SignIn({ onForgot }) {
   );
 }
 
-function Join({ code, onJoined }) {
-  const [username, setUsername] = useState(""),
+function Join({ code }) {
+  const [email, setEmail] = useState(""),
+    [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
-    [usernameError, setUsernameError] = useState(""),
+    [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    const nameIssue = usernameProblem(username);
-    setUsernameError(nameIssue);
-    const issue = nameIssue ? "" : checkPasswords(password, confirm);
+    const found = {
+      email: emailProblem(email),
+      username: usernameProblem(username),
+    };
+    setErrors(found);
+    const issue =
+      found.email || found.username ? "" : checkPasswords(password, confirm);
     setMessage(issue);
-    if (nameIssue || issue) return;
+    if (found.email || found.username || issue) return;
     setBusy(true);
     try {
-      const result = await cloudCall("join", { code, username, password });
-      // Show the recovery code before the session opens the workspace.
+      const result = await cloudCall("join", {
+        code,
+        email,
+        username,
+        password,
+      });
       clearUrl();
-      onJoined({ username: result.username, code: result.recoveryCode });
-      await signIn(result.username, password);
+      const { error } = await signIn(result.email, password);
+      if (error)
+        setMessage("Your account is ready. Sign in with your email and password.");
     } catch (err) {
-      if (err.field === "username") setUsernameError(err.message);
+      if (err.field) setErrors({ [err.field]: err.message });
       else setMessage(err.message);
     } finally {
       setBusy(false);
@@ -209,22 +233,31 @@ function Join({ code, onJoined }) {
   return (
     <Card title="You’re invited">
       <p>
-        Choose a username and password. No email needed. Your scenarios stay
-        private to you.
+        Create your account. Your scenarios stay private to you, and your email
+        is never shown to other people.
       </p>
       <form onSubmit={submit} noValidate>
+        <EmailField
+          value={email}
+          error={errors.email}
+          hint="You sign in with this. Reset links are sent here."
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setErrors({ ...errors, email: "" });
+          }}
+        />
         <Field
           label="Username"
-          autoComplete="username"
+          autoComplete="nickname"
           autoCapitalize="none"
           spellCheck={false}
           required
-          hint="3–24 letters, numbers or underscores. This is how you sign in."
-          error={usernameError}
+          hint="3–24 letters, numbers or underscores. Shown instead of your email."
+          error={errors.username}
           value={username}
           onChange={(e) => {
             setUsername(e.target.value);
-            setUsernameError("");
+            setErrors({ ...errors, username: "" });
           }}
         />
         <PasswordPair
@@ -242,10 +275,73 @@ function Join({ code, onJoined }) {
   );
 }
 
-function Recover({ onBack, onRecovered }) {
-  const [username, setUsername] = useState(""),
-    [code, setCode] = useState(""),
-    [password, setPassword] = useState(""),
+function ForgotPassword({ onBack, linkError }) {
+  const [email, setEmail] = useState(""),
+    [error, setError] = useState(""),
+    [message, setMessage] = useState(linkError || ""),
+    [sent, setSent] = useState(false),
+    [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    const issue = emailProblem(email);
+    setError(issue);
+    if (issue) return;
+    setBusy(true);
+    setMessage("");
+    const { error: sendError } = await supabase.auth.resetPasswordForEmail(
+      normalizeEmail(email),
+      { redirectTo: `${location.origin}/` },
+    );
+    setBusy(false);
+    // Same reply whether or not an account uses this email.
+    if (sendError?.status === 429)
+      setMessage(
+        "Too many reset requests. Wait a few minutes, then try again.",
+      );
+    else if (sendError)
+      setMessage("Could not send the reset email. Try again in a moment.");
+    else setSent(true);
+  }
+  return (
+    <Card title="Reset your password">
+      {sent ? (
+        <p role="status">
+          If an account uses <strong>{normalizeEmail(email)}</strong>, a reset
+          link is on its way. It works once and expires after an hour. Check
+          your spam folder if it doesn’t arrive in a few minutes.
+        </p>
+      ) : (
+        <>
+          <p>Enter your email and we’ll send you a link to choose a new password.</p>
+          <form onSubmit={submit} noValidate>
+            <EmailField
+              value={email}
+              error={error}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError("");
+              }}
+            />
+            <button className="primary" disabled={busy}>
+              {busy ? "Sending…" : "Send reset link"}
+            </button>
+          </form>
+        </>
+      )}
+      {message && <p role="alert">{message}</p>}
+      <p className="account-links">
+        <button type="button" className="link-button" onClick={onBack}>
+          Back to sign in
+        </button>
+      </p>
+    </Card>
+  );
+}
+
+// Reached from the reset email: the link signs the person in for this one
+// purpose, then they choose a new password before the workspace opens.
+function NewPassword({ email, onDone }) {
+  const [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -255,42 +351,22 @@ function Recover({ onBack, onRecovered }) {
     setMessage(issue);
     if (issue) return;
     setBusy(true);
-    try {
-      const result = await cloudCall("recover", { username, code, password });
-      onRecovered({ username: result.username, code: result.recoveryCode });
-      await signIn(result.username, password);
-    } catch (err) {
-      setMessage(err.message);
-    } finally {
-      setBusy(false);
-    }
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (error)
+      setMessage(
+        error.code === "same_password"
+          ? "Choose a password different from your old one."
+          : "Could not save your new password. Request a new reset link and try again.",
+      );
+    else onDone();
   }
   return (
-    <Card title="Reset your password">
+    <Card title="Choose a new password">
       <p>
-        Enter your username and the recovery code you saved when you joined.
-        Each code works once; you’ll get a new one straight after.
+        For <strong>{email}</strong>.
       </p>
       <form onSubmit={submit} noValidate>
-        <Field
-          label="Username"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        <Field
-          label="Recovery code"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
         <PasswordPair
           label="New password"
           password={password}
@@ -299,78 +375,11 @@ function Recover({ onBack, onRecovered }) {
           setConfirm={setConfirm}
         />
         <button className="primary" disabled={busy}>
-          {busy ? "Resetting…" : "Reset password"}
+          {busy ? "Saving…" : "Save password and open my scenarios"}
         </button>
       </form>
       {message && <p role="alert">{message}</p>}
-      <p className="account-links">
-        <button type="button" className="link-button" onClick={onBack}>
-          Back to sign in
-        </button>
-      </p>
-      <p className="table-note">
-        Lost your recovery code too? Ask the owner to remove your access and
-        send a new invite.
-      </p>
     </Card>
-  );
-}
-
-// Shows a freshly issued recovery code once. The person must confirm they've
-// kept it before moving on.
-function RecoveryCode({ username, code, onDone, doneLabel = "Continue" }) {
-  const [saved, setSaved] = useState(false),
-    [copied, setCopied] = useState(false);
-  const text = `Neuronetics scenario workspace\nUsername: ${username}\nRecovery code: ${code}\nCreated: ${today()}\n\nUse this code once to reset your password if you forget it.\n`;
-  return (
-    <div className="recovery-block">
-      <p>
-        This is the only way to reset your password. Keep it somewhere safe,
-        like a password manager. It won’t be shown again.
-      </p>
-      <output className="recovery-code" aria-label="Recovery code">
-        {code}
-      </output>
-      <div className="recovery-actions">
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(code);
-              setCopied(true);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
-          {copied ? "Copied" : "Copy code"}
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            download(text, `neuronetics-recovery-code-${username}.txt`)
-          }
-        >
-          Download as text file
-        </button>
-      </div>
-      <label className="check-row">
-        <input
-          type="checkbox"
-          checked={saved}
-          onChange={(e) => setSaved(e.target.checked)}
-        />
-        I’ve saved my recovery code
-      </label>
-      <button
-        type="button"
-        className="primary"
-        disabled={!saved}
-        onClick={onDone}
-      >
-        {doneLabel}
-      </button>
-    </div>
   );
 }
 
@@ -390,13 +399,12 @@ function PanelShell({ title, onClose, children, headingRef }) {
   );
 }
 
-function AccountPanel({ username, onClose, headingRef, canSignOut }) {
+function AccountPanel({ username, email, onClose, headingRef, canSignOut }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false),
-    [code, setCode] = useState(null);
+    [busy, setBusy] = useState(false);
   async function changePassword(e) {
     e.preventDefault();
     const issue = checkPasswords(password, confirm);
@@ -404,10 +412,15 @@ function AccountPanel({ username, onClose, headingRef, canSignOut }) {
     if (issue) return;
     setBusy(true);
     try {
-      const check = await signIn(username, current);
+      const check = await signIn(email, current);
       if (check.error) throw Error("Your current password isn’t right.");
       const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw Error("Could not change your password. Try again.");
+      if (error)
+        throw Error(
+          error.code === "same_password"
+            ? "Choose a password different from your current one."
+            : "Could not change your password. Try again.",
+        );
       setCurrent("");
       setPassword("");
       setConfirm("");
@@ -418,21 +431,11 @@ function AccountPanel({ username, onClose, headingRef, canSignOut }) {
       setBusy(false);
     }
   }
-  async function newCode() {
-    setBusy(true);
-    setMessage("");
-    try {
-      setCode((await cloudCall("newRecoveryCode")).recoveryCode);
-    } catch (err) {
-      setMessage(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <PanelShell title="Your account" onClose={onClose} headingRef={headingRef}>
       <p>
-        Signed in as <strong>{username}</strong>.
+        Signed in as <strong>{username || email}</strong>
+        {username && <> · {email}</>}
       </p>
       <div className="account-grid">
         <form onSubmit={changePassword} noValidate>
@@ -457,25 +460,11 @@ function AccountPanel({ username, onClose, headingRef, canSignOut }) {
           </button>
         </form>
         <div>
-          <h3>Recovery code</h3>
-          {code ? (
-            <RecoveryCode
-              username={username}
-              code={code}
-              doneLabel="Done"
-              onDone={() => setCode(null)}
-            />
-          ) : (
-            <>
-              <p>
-                Lost your code, or think someone saw it? Make a new one. Your
-                old code stops working straight away.
-              </p>
-              <button type="button" disabled={busy} onClick={newCode}>
-                Make a new recovery code
-              </button>
-            </>
-          )}
+          <h3>Forgot your password later?</h3>
+          <p>
+            Use “Forgot your password?” on the sign-in page. A reset link goes
+            to {email}.
+          </p>
           <h3>Sign out</h3>
           <button
             type="button"
@@ -540,8 +529,8 @@ function InvitesPanel({ onClose, headingRef, self }) {
     <PanelShell title="Invites" onClose={onClose} headingRef={headingRef}>
       <p>
         Create a link and send it yourself. Each link works once and expires
-        after {INVITE_DAYS} days. The person picks their own username and
-        password.
+        after {INVITE_DAYS} days. The person enters their email and picks a
+        username and password.
       </p>
       <form
         onSubmit={(e) => {
@@ -636,6 +625,7 @@ function InvitesPanel({ onClose, headingRef, self }) {
               {m.username || "(username not set yet)"}
               {m.username === self && " (you)"}
               <small>
+                {m.email && <>{m.email} · </>}
                 {m.role === "owner"
                   ? "Owner"
                   : m.active
@@ -699,7 +689,7 @@ function MovePrompt({ local, account, onMove, onDismiss }) {
   );
 }
 
-function CloudWorkspace({ session, username: knownUsername }) {
+function CloudWorkspace({ session }) {
   const [loaded, setLoaded] = useState(null),
     [appKey, setAppKey] = useState(0),
     [loadError, setLoadError] = useState(""),
@@ -825,7 +815,7 @@ function CloudWorkspace({ session, username: knownUsername }) {
       </Card>
     );
   if (!loaded) return <Card title="Opening your scenarios…" />;
-  const username = loaded.username || knownUsername || "";
+  const username = loaded.username || "";
   const saved = status === "Saved to your account";
   const accountBar = (
     <>
@@ -906,6 +896,7 @@ function CloudWorkspace({ session, username: knownUsername }) {
       {panel === "account" && (
         <AccountPanel
           username={username}
+          email={session.user.email || ""}
           onClose={closePanel}
           headingRef={panelHeading}
           canSignOut={saved}
@@ -935,17 +926,19 @@ export function CloudApp() {
   const params = new URLSearchParams(location.search),
     joinCode = params.get("join");
   const [session, setSession] = useState(undefined),
-    [screen, setScreen] = useState("signin"),
-    [issued, setIssued] = useState(null);
+    [screen, setScreen] = useState(resetLinkError ? "forgot" : "signin"),
+    [settingPassword, setSettingPassword] = useState(resetLanding);
   useEffect(() => {
     if (!supabase) return;
     let live = true;
     supabase.auth.getSession().then(({ data }) => {
       if (live) setSession(data.session);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) =>
-      setSession(s),
-    );
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "PASSWORD_RECOVERY") setSettingPassword(true);
+      if (event === "SIGNED_OUT") setSettingPassword(false);
+      setSession(s);
+    });
     return () => {
       live = false;
       data.subscription.unsubscribe();
@@ -961,23 +954,16 @@ export function CloudApp() {
     );
   }
   if (session === undefined) return <Card title="Opening workspace…" />;
-  // A new recovery code is shown before anything else, even once signed in.
-  if (issued)
+  // A reset link signs the person in only so they can choose a new password.
+  if (settingPassword && session)
     return (
-      <Card
-        title={
-          issued.reason === "joined"
-            ? "Save your recovery code"
-            : "Password reset · save your new code"
-        }
-      >
-        <RecoveryCode
-          username={issued.username}
-          code={issued.code}
-          doneLabel="Open my scenarios"
-          onDone={() => setIssued(null)}
-        />
-      </Card>
+      <NewPassword
+        email={session.user.email || ""}
+        onDone={() => {
+          clearUrl();
+          setSettingPassword(false);
+        }}
+      />
     );
   if (joinCode && session)
     return (
@@ -999,35 +985,20 @@ export function CloudApp() {
     );
   if (joinCode)
     return isInviteCode(joinCode) ? (
-      <Join
-        code={joinCode}
-        onJoined={(r) => setIssued({ ...r, reason: "joined" })}
-      />
+      <Join code={joinCode} />
     ) : (
       <Card title="Invite link not recognised">
         <p>Check you copied the whole link, or ask for a new one.</p>
       </Card>
     );
   if (!session)
-    return screen === "recover" ? (
-      <Recover
+    return screen === "forgot" ? (
+      <ForgotPassword
+        linkError={resetLinkError}
         onBack={() => setScreen("signin")}
-        onRecovered={(r) => {
-          setScreen("signin");
-          setIssued({ ...r, reason: "recovered" });
-        }}
       />
     ) : (
-      <SignIn onForgot={() => setScreen("recover")} />
+      <SignIn onForgot={() => setScreen("forgot")} />
     );
-  const knownUsername = normalizeUsername(
-    session.user.email?.split("@")[0] || "",
-  );
-  return (
-    <CloudWorkspace
-      key={session.user.id}
-      session={session}
-      username={knownUsername}
-    />
-  );
+  return <CloudWorkspace key={session.user.id} session={session} />;
 }

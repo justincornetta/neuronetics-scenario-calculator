@@ -2,7 +2,7 @@
 -- scenario-api, which validates membership, ownership, payload and revision.
 create table public.app_members (
   user_id uuid primary key references auth.users(id),
-  email text unique,
+  email text unique, -- sign-in email (owner-visible only); username is the public display name
   username text unique check (username ~ '^[a-z0-9_]{3,24}$'),
   role text not null default 'member' check (role in ('owner','member')),
   active boolean not null default true,
@@ -46,19 +46,8 @@ create table public.app_settings (key text primary key, value jsonb not null);
 alter table public.app_settings enable row level security;
 revoke all on public.app_settings from anon, authenticated;
 
--- Recovery codes and lockout counters are service-only: never readable by clients.
-create table public.account_recovery (
-  user_id uuid primary key references public.app_members(user_id),
-  code_hash text not null,
-  created_at timestamptz not null default now(),
-  failed_attempts integer not null default 0 check (failed_attempts >= 0),
-  locked_until timestamptz
-);
-alter table public.account_recovery enable row level security;
-revoke all on public.account_recovery from anon, authenticated;
-
 -- Single-use invite codes, stored only as SHA-256 hashes. claim_user_id lets an
--- existing (email-based) account choose a username without losing its data.
+-- existing account set its email, username and password without losing its data.
 create table public.invites (
   id uuid primary key default gen_random_uuid(),
   code_hash text not null unique,
@@ -75,4 +64,4 @@ create index invites_created_by on public.invites(created_by);
 alter table public.invites enable row level security;
 revoke all on public.invites from anon, authenticated;
 
-grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.account_recovery, public.invites to service_role;
+grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.invites to service_role;
