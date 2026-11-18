@@ -1520,7 +1520,7 @@ footer {
   min-width: 235px;
 }
 .baseline-table tbody th,
-.baseline-table .year-group > th:first-child {
+.baseline-table .header-row > th:first-child {
   position: sticky;
   left: 0;
   z-index: 2;
@@ -1529,12 +1529,8 @@ footer {
   padding-right: 16px;
   white-space: normal;
 }
-.baseline-table .year-group > th:first-child {
+.baseline-table .header-row > th:first-child {
   vertical-align: bottom;
-}
-.baseline-table .year-group th {
-  padding-top: 12px;
-  padding-bottom: 12px;
   text-align: left;
 }
 .baseline-table .annual-column {
@@ -1617,19 +1613,18 @@ footer {
 .baseline-table .editable-column {
   background: #fffdf980;
 }
-.baseline-table .year-group > th:not(:first-child) {
-  padding-left: 14px;
-}
 .baseline-table td {
   padding: 11px 14px;
 }
-.baseline-table thead tr:nth-child(2) th {
+.baseline-table .header-row th {
   min-width: 113px;
   width: auto;
   padding: 12px 14px;
 }
-.baseline-table thead tr:nth-child(2) th:first-child {
-  text-align: right;
+.header-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .baseline-table small {
   font-weight: 400;
@@ -1682,7 +1677,7 @@ footer {
     min-width: 160px;
     max-width: 160px;
   }
-  .baseline-table .year-group th:first-child {
+  .baseline-table .header-row th:first-child {
     min-width: 160px;
   }
   .baseline-table {
@@ -1709,14 +1704,14 @@ footer {
 .model-table thead .history,
 .baseline-table thead .annual-column,
 .baseline-table thead .editable-column,
-.baseline-table .year-group > th:first-child {
+.baseline-table .header-row > th:first-child {
   background: #e4dacc;
   color: #30291f;
 }
 .model-table thead small {
   color: #514a40;
 }
-.baseline-table .year-group th {
+.baseline-table .header-row th {
   border-bottom-color: #c9beae;
 }
 .baseline-table .baseline-group th {

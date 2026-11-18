@@ -1039,6 +1039,20 @@ function Baseline({ c, update, results }) {
       ],
     },
   ];
+  const quarterToggle = (y) => (
+    <button
+      type="button"
+      className="year-toggle"
+      aria-expanded={quarters[y]}
+      onClick={() => setQuarters((p) => ({ ...p, [y]: !p[y] }))}
+      aria-label={`${quarters[y] ? "Hide" : "Show"} ${y} quarters`}
+      title={`${quarters[y] ? "Collapse" : "Expand"} ${y} quarters`}
+    >
+      <span className="outline-box" aria-hidden="true">
+        {quarters[y] ? "−" : "+"}
+      </span>
+    </button>
+  );
   const columnCount = 2 + (quarters[2025] ? 5 : 1) + (quarters[2026] ? 5 : 2);
   return (
     <section id="baseline" className="baseline">
@@ -1070,41 +1084,8 @@ function Baseline({ c, update, results }) {
           >
             <table className="model-table baseline-table">
               <thead>
-                <tr className="year-group">
-                  <th rowSpan={2} scope="col">
-                    Starting figure · $m
-                  </th>
-                  {[2025, 2026].map((y) => (
-                    <th
-                      key={y}
-                      colSpan={
-                        y === 2025 ? (quarters[y] ? 5 : 1) : quarters[y] ? 5 : 2
-                      }
-                      scope="colgroup"
-                    >
-                      <button
-                        type="button"
-                        className="year-toggle"
-                        aria-expanded={quarters[y]}
-                        onClick={() =>
-                          setQuarters((p) => ({ ...p, [y]: !p[y] }))
-                        }
-                        aria-label={`${quarters[y] ? "Hide" : "Show"} ${y} quarters`}
-                        title={`${quarters[y] ? "Collapse" : "Expand"} ${y} quarters`}
-                      >
-                        <span className="outline-box" aria-hidden="true">
-                          {quarters[y] ? "−" : "+"}
-                        </span>
-                        <strong>{y}</strong>
-                      </button>
-                    </th>
-                  ))}
-                  <th rowSpan={2} scope="col" className="notes-column">
-                    Notes
-                    <small>Rationale, guidance, benchmarks</small>
-                  </th>
-                </tr>
-                <tr>
+                <tr className="header-row">
+                  <th scope="col">Starting figure · $m</th>
                   {quarters[2025] &&
                     [1, 2, 3, 4].map((q) => (
                       <th key={q} scope="col">
@@ -1113,7 +1094,11 @@ function Baseline({ c, update, results }) {
                       </th>
                     ))}
                   <th scope="col" className="annual-column">
-                    FY2025<small>Full-year actual</small>
+                    <span className="header-label">
+                      {quarterToggle(2025)}
+                      FY2025
+                    </span>
+                    <small>Full-year actual</small>
                   </th>
                   {quarters[2026] &&
                     [1, 2, 3].map((q) => (
@@ -1122,13 +1107,20 @@ function Baseline({ c, update, results }) {
                       </th>
                     ))}
                   <th scope="col" className="editable-column">
-                    Q4 2026E
+                    <span className="header-label">
+                      {quarterToggle(2026)}
+                      Q4 2026E
+                    </span>
                     <small>
                       {readOnly ? "Shared estimate" : "Your estimate · edit"}
                     </small>
                   </th>
                   <th scope="col" className="annual-column">
                     FY2026E<small>Calculated total</small>
+                  </th>
+                  <th scope="col" className="notes-column">
+                    Notes
+                    <small>Rationale, guidance, benchmarks</small>
                   </th>
                 </tr>
               </thead>
@@ -1469,10 +1461,10 @@ function Baseline({ c, update, results }) {
             </table>
           </div>
           <p className="table-note">
-            Click + beside a year to show its quarters; scroll across the table
-            if needed. Historical figures stay fixed. Share inputs are set in{" "}
-            <a href="#shares">Shares & EPS</a>; quarterly share counts are not
-            added together.
+            Click + beside FY2025 or Q4 2026E to show that year’s quarters;
+            scroll across the table if needed. Historical figures stay fixed.
+            Share inputs are set in <a href="#shares">Shares & EPS</a>;
+            quarterly share counts are not added together.
           </p>
           {c.base.taxMode === "rate" && (
             <p className="table-note">

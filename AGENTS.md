@@ -21,7 +21,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Use one FY2025/FY2026 baseline table with individually expandable historical quarters. Keep Q4 2026 editable and calculate the annual baseline from fixed Q1–Q3 actuals plus that estimate. Clearly label derived Q4 2025 actuals.
 - Above the baseline, show six short numbered setup steps with section links and per-case review checkboxes: baseline, NeuroStar, Greenbrook, combined earnings, shares/EPS, valuation. These replace the former right-hand explanation rail. Keep all metric calculations expandable inline.
 - Remove the large bottom Sources & notes section and its navigation link; keep compact provenance in calculation disclosures and local documentation.
-- On mobile, explain how to swipe to Q4 and the annual total. (Nov 18: year toggles now live in the table's 2025/2026 headers, replacing the separate buttons above the table.) Preserve the owner’s saved cases when adding fields.
+- On mobile, explain how to swipe to Q4 and the annual total. (Nov 18: quarter toggles are +/− boxes on the FY2025 and Q4 2026E headers.) Preserve the owner’s saved cases when adding fields.
 
 ## November 16 P&L and share-count feedback
 
@@ -65,7 +65,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 ## November 18 year-column expand
 
-- Remove the separate 2025/2026 “Show quarters” buttons above the baseline table. Each year's column-group header (2025, 2026) is itself the clickable expand/collapse control for that year's quarters.
+- Quarter expand/collapse is a +/− box on the FY2025 and Q4 2026E column headers (superseded the year-group row and the earlier buttons above the table).
 
 ## November 18 baseline YoY and segment profit
 
@@ -94,4 +94,4 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - The 2026 Baseline has a Notes column on the right: one optional free-text box per metric for rationale (guidance, management commentary, benchmarks). Notes save with each case (`notes` object, keys `baseline-<path>`), travel in backups and copy with duplicates; they never affect results or comparison.
 - New cases, and existing cases with no non-blank notes, are pre-filled from `src/seedNotes.js`: FY2026 guidance and Q3 2026 call commentary (Nov 4, 2026) taken from the Notion Research Log and STIM Model Research pages. Implied Q4 figures are guidance less reported Q1–Q3. Keep seeded notes sourced and dated; label inferences.
-- Year headers use Excel-style +/− outline boxes instead of “Show quarters” text.
+- The baseline header is a single row. Excel-style +/− outline boxes sit beside FY2025 (expands Q1–Q4 2025) and Q4 2026E (expands Q1–Q3 2026); the separate year row was removed.
