@@ -1022,12 +1022,17 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
   );
 }
 // Lays out simple "a + b − c = d" calculations as stacked lines; anything
-// else (multiplication, division, parentheses) stays a sentence.
+// else (multiplication, division, bracketed amounts) stays a sentence.
+// Brackets inside labels, like "income (loss)", are fine.
 function Formula({ text, resultLabel }) {
   const eq = text.indexOf(" = ");
   const lhs = eq > 0 ? text.slice(0, eq) : "";
   const simple =
-    lhs && /^−?\$/.test(lhs) && !/[×÷()]/.test(lhs) && / [+−] −?\$/.test(lhs);
+    lhs &&
+    /^−?\$/.test(lhs) &&
+    !/[×÷]/.test(lhs) &&
+    !/\(\s*[−-]?\$/.test(lhs) &&
+    / [+−] −?\$/.test(lhs);
   if (!simple) return <p className="formula">{text}</p>;
   const rest = text.slice(eq + 3);
   const stop = rest.search(/\.(\s|$)/);

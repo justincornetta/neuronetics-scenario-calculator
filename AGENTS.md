@@ -77,7 +77,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 ## November 18 readable calculations
 
-- Calculation disclosures use the same rounding as the table (money 2 decimals, % 1, EPS 3, price 2, shares 2), not 6-decimal precision. Simple add/subtract calculations render as stacked lines (− / = column, labels, right-aligned amounts, bold total); multiplication/division formulas stay as short sentences. Avoid "× 100" style notation.
+- Calculation disclosures use the same rounding as the table (money 2 decimals, % 1, EPS 3, price 2, shares 2), not 6-decimal precision. Simple add/subtract calculations render as stacked lines (− / = column, labels, right-aligned amounts, bold total); multiplication/division formulas and bracketed amounts stay as short sentences; brackets inside labels such as "income (loss)" still stack (Nov 18). Avoid "× 100" style notation.
 
 ## November 18 metric help and sidebar
 
