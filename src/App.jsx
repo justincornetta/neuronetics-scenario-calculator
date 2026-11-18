@@ -557,6 +557,49 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
     </section>
   );
 }
+const ENTRY_KEY = "neuronetics-baseline-entry";
+function yoyChange(cur, prev, key) {
+  if (!Number.isFinite(cur) || !Number.isFinite(prev)) return null;
+  if (key === "margin") return { pts: cur - prev };
+  if (prev === 0) return cur === 0 ? null : { nm: true };
+  if ((prev < 0 && cur > 0) || (prev > 0 && cur < 0)) return { nm: true };
+  return { pct: ((cur - prev) / Math.abs(prev)) * 100 };
+}
+function YoyNote({ change }) {
+  if (!change) return null;
+  const sign = (v) => (v > 0.05 ? "+" : "");
+  const text = change.nm
+    ? "N/M"
+    : change.pts !== undefined
+      ? `${sign(change.pts)}${format(change.pts, "pct").replace("%", "")} pts`
+      : `${sign(change.pct)}${format(change.pct, "pct")}`;
+  return <small className="yoy-note">{text} YoY</small>;
+}
+function EntryToggle({ entry, setEntry }) {
+  return (
+    <span
+      className="cost-mode-toggle entry-toggle"
+      role="group"
+      aria-label="Enter Q4 2026 estimates as"
+    >
+      {[
+        ["dollars", "$m", "Enter Q4 2026 estimates in millions of dollars"],
+        ["growth", "% YoY", "Enter Q4 2026 estimates as % change from Q4 2025"],
+      ].map(([value, text, title]) => (
+        <button
+          key={value}
+          type="button"
+          title={title}
+          aria-label={title}
+          aria-pressed={entry === value}
+          onClick={() => setEntry(value)}
+        >
+          {text}
+        </button>
+      ))}
+    </span>
+  );
+}
 function CostModeToggle({ segmentName, mode, marginDisabled, onChange }) {
   return (
     <span
@@ -709,15 +752,34 @@ function Baseline({ c, update, results }) {
   const readOnly = useContext(ReadOnlyContext);
   const [quarters, setQuarters] = useState({ 2025: false, 2026: false });
   const [explain, setExplain] = useState(null);
+  const [entry, setEntryState] = useState(() => {
+    try {
+      return localStorage.getItem(ENTRY_KEY) === "growth"
+        ? "growth"
+        : "dollars";
+    } catch {
+      return "dollars";
+    }
+  });
+  const setEntry = (v) => {
+    setEntryState(v);
+    try {
+      localStorage.setItem(ENTRY_KEY, v);
+    } catch {
+      /* preference is optional */
+    }
+  };
   const groups = [
     ...["gb", "ns"].map((s) => ({
       name: segNames[s],
       scope: s,
-      rows: ["revenue", "cogs", "gp", "margin", "sga", "rd"].map((k) => ({
-        path: `${s}.${k}`,
-        key: k,
-        label: segmentRows.find((r) => r[0] === k)[1],
-      })),
+      rows: ["revenue", "cogs", "gp", "margin", "sga", "rd", "profit"].map(
+        (k) => ({
+          path: `${s}.${k}`,
+          key: k,
+          label: segmentRows.find((r) => r[0] === k)[1],
+        }),
+      ),
     })),
     {
       name: "Consolidated",
@@ -818,6 +880,9 @@ function Baseline({ c, update, results }) {
                     <small>
                       {readOnly ? "Shared estimate" : "Your estimate · edit"}
                     </small>
+                    {!readOnly && (
+                      <EntryToggle entry={entry} setEntry={setEntry} />
+                    )}
                   </th>
                   <th scope="col" className="annual-column">
                     FY2026E<small>Calculated total</small>
@@ -844,9 +909,11 @@ function Baseline({ c, update, results }) {
                     const method = s ? costMethod(c, 2026, s).mode : "costs";
                     const q4 = s ? baselineQuarter(c, s) : null;
                     const unit = key === "margin" ? "pct" : "money";
-                    const derived = ["gp", "margin", "cogs"].includes(key);
+                    const derived = ["gp", "margin", "cogs", "profit"].includes(
+                      key,
+                    );
                     const editable =
-                      key === "gp"
+                      key === "gp" || key === "profit"
                         ? false
                         : key === "margin"
                           ? method === "margin" && q4.revenue > 0
@@ -895,6 +962,15 @@ function Baseline({ c, update, results }) {
                         : p.id === "q4"
                           ? total - ytd
                           : getAt(p.raw, g.path);
+                    const prevQ4 = s
+                      ? segment(quarterly[2025][4][s])[key]
+                      : getAt(quarterly[2025][4], g.path);
+                    const q4Value = valueFor(
+                      periods.find((x) => x.id === "q4"),
+                    );
+                    const q4Change = yoyChange(q4Value, prevQ4, key);
+                    const growthEntry =
+                      entry === "growth" && key !== "margin" && prevQ4 > 0;
                     const selected =
                       explain?.path === g.path
                         ? periods.find((p) => p.id === explain.period)
@@ -908,6 +984,8 @@ function Baseline({ c, update, results }) {
                     const explainText = (p) => {
                       const r = segment(p.raw[s]),
                         money = (v) => format(v, "money", 6);
+                      if (key === "profit")
+                        return `${money(r.gp)} gross profit − ${money(r.sga)} SG&A − ${money(r.rd)} R&D = ${money(r.profit)} segment profit (loss), before unallocated corporate G&A.`;
                       if (key === "gp")
                         return `${money(r.revenue)} revenues − ${money(r.cogs)} cost of revenues = ${money(r.gp)} gross profit.`;
                       if (key === "margin")
@@ -924,7 +1002,11 @@ function Baseline({ c, update, results }) {
                       <React.Fragment key={g.path}>
                         <tr
                           className={
-                            key === "gp" ? "baseline-subtotal" : undefined
+                            key === "gp"
+                              ? "baseline-subtotal"
+                              : key === "profit"
+                                ? "baseline-subtotal baseline-profit"
+                                : undefined
                           }
                         >
                           <th scope="row">
@@ -960,8 +1042,25 @@ function Baseline({ c, update, results }) {
                               key={p.id}
                               className={`${p.history ? "history" : ""} ${p.annual ? "annual-column" : p.id === "q4" ? "editable-column" : ""}`}
                             >
-                              {p.id === "q4" && editable ? (
+                              {p.id === "q4" && editable && growthEntry ? (
                                 <NumberInput
+                                  key="growth"
+                                  label={`Q4 2026 ${group.name} ${g.label} % change from Q4 2025`}
+                                  value={q4Change.pct}
+                                  unit="pct"
+                                  min={min === 0 ? -100 : undefined}
+                                  onChange={(v) =>
+                                    update(
+                                      `base.${g.path}`,
+                                      ytd +
+                                        prevQ4 +
+                                        (Math.abs(prevQ4) * v) / 100,
+                                    )
+                                  }
+                                />
+                              ) : p.id === "q4" && editable ? (
+                                <NumberInput
+                                  key="dollars"
                                   label={`Q4 2026 ${group.name} ${g.label}`}
                                   value={valueFor(p)}
                                   unit={unit}
@@ -992,6 +1091,34 @@ function Baseline({ c, update, results }) {
                                 q4.revenue <= 0 && (
                                   <small>Enter Q4 revenues first.</small>
                                 )}
+                              {p.id === "q4" && editable && growthEntry ? (
+                                <small className="yoy-note">
+                                  = {format(valueFor(p), unit)} · Q4 2025{" "}
+                                  {format(prevQ4, unit)}
+                                </small>
+                              ) : p.id === "q4" ? (
+                                <>
+                                  {editable &&
+                                    entry === "growth" &&
+                                    key !== "margin" &&
+                                    !(prevQ4 > 0) && (
+                                      <small className="yoy-note">
+                                        Q4 2025 was zero or negative; enter $m.
+                                      </small>
+                                    )}
+                                  <YoyNote change={q4Change} />
+                                </>
+                              ) : p.id === "2026" ? (
+                                <YoyNote
+                                  change={yoyChange(
+                                    valueFor(p),
+                                    valueFor(
+                                      periods.find((x) => x.id === "2025"),
+                                    ),
+                                    key,
+                                  )}
+                                />
+                              ) : null}
                             </td>
                           ))}
                         </tr>

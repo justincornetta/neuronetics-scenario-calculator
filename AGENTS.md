@@ -66,3 +66,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 18 year-column expand
 
 - Remove the separate 2025/2026 “Show quarters” buttons above the baseline table. Each year's column-group header (2025, 2026) is itself the clickable expand/collapse control for that year's quarters.
+
+## November 18 baseline YoY and segment profit
+
+- Show YoY change under every Q4 2026E value (vs derived Q4 2025) and FY2026E total (vs FY2025). Gross margin shows percentage-point change; sign flips or a zero base show N/M. Keep the note neutral in color (cost increases are not "good").
+- The Q4 2026E header has a $m / % YoY toggle for entering Q4 estimates. % YoY grows from Q4 2025 and is only offered where Q4 2025 was positive; stored values remain dollars. The choice is a per-browser preference, not saved with the case.
+- Each segment in the baseline ends with a read-only, expandable Segment profit (loss) row (gross profit − SG&A − R&D, before unallocated G&A).
