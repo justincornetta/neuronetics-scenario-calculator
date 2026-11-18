@@ -673,8 +673,7 @@ function SetupGuide() {
         </div>
       </div>
       <p className="setup-intro">
-        Work through the steps in order. Click a step to jump to its
-        section.
+        Work through the steps in order. Click a step to jump to its section.
       </p>
       <ol className="setup-steps">
         {setupSteps.map(([id, title, description], index) => (
@@ -756,25 +755,6 @@ function Baseline({ c, update, results }) {
             We add your Q4 estimates to reported Q1–Q3 actuals. All figures
             below are in millions of dollars, except gross margin (%).
           </p>
-          <div
-            className="quarter-controls"
-            role="group"
-            aria-label="Show or hide historical quarters"
-          >
-            {[2025, 2026].map((y) => (
-              <button
-                key={y}
-                type="button"
-                aria-expanded={quarters[y]}
-                onClick={() => setQuarters((p) => ({ ...p, [y]: !p[y] }))}
-                aria-label={`${quarters[y] ? "Hide" : "Show"} ${y} quarters`}
-              >
-                {quarters[y] ? <CaretDown /> : <CaretRight />}
-                <strong>{y}</strong>
-                <span>{quarters[y] ? "Hide quarters" : "Show quarters"}</span>
-              </button>
-            ))}
-          </div>
           <p className="baseline-scroll-hint">
             Swipe across to edit Q4 and see the full-year total →
           </p>
@@ -798,7 +778,21 @@ function Baseline({ c, update, results }) {
                       }
                       scope="colgroup"
                     >
-                      {y}
+                      <button
+                        type="button"
+                        className="year-toggle"
+                        aria-expanded={quarters[y]}
+                        onClick={() =>
+                          setQuarters((p) => ({ ...p, [y]: !p[y] }))
+                        }
+                        aria-label={`${quarters[y] ? "Hide" : "Show"} ${y} quarters`}
+                      >
+                        {quarters[y] ? <CaretDown /> : <CaretRight />}
+                        <strong>{y}</strong>
+                        <span>
+                          {quarters[y] ? "Hide quarters" : "Show quarters"}
+                        </span>
+                      </button>
                     </th>
                   ))}
                 </tr>
@@ -1022,8 +1016,8 @@ function Baseline({ c, update, results }) {
             </table>
           </div>
           <p className="table-note">
-            Expand each year to show its quarters; scroll across the table if
-            needed. Historical figures stay fixed. Share inputs are set in{" "}
+            Click a year heading to show its quarters; scroll across the table
+            if needed. Historical figures stay fixed. Share inputs are set in{" "}
             <a href="#shares">Shares & EPS</a>; quarterly share counts are not
             added together.
           </p>

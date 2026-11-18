@@ -2,6 +2,11 @@
 
 ## Status
 
+## Last session — November 18, 2026, year-header quarter expand
+
+- At Justin's request, removed the 2025/2026 “Show quarters” buttons above the baseline table; the 2025 and 2026 column-group headers now expand/collapse their quarters. Also reformatted App.jsx with Prettier after the earlier Nov 18 edits.
+- `npm run verify` passes (33 tests). Local browser: both headers expand and collapse, console clean. Committed locally; not pushed or deployed pending Justin's approval.
+
 ## Last session — November 18, 2026, inline baseline cost toggle
 
 - At Justin's request, replaced the two Q4 2026 cost-method dropdowns and their note above the baseline table with a $ / % toggle on each segment's Cost of revenues row. Switching converts from the current result, so earnings are unchanged; % is disabled when Q4 revenue is zero but costs are positive. Forecast-year controls unchanged.

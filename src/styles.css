@@ -1551,21 +1551,6 @@ footer {
   padding-bottom: 12px;
   text-align: left;
 }
-.quarter-controls button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 4px 8px;
-  white-space: nowrap;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-}
-.quarter-controls button span {
-  font-size: 12px;
-  font-weight: 400;
-}
 .baseline-table .annual-column {
   font-weight: 600;
   background: #e8ded126;
@@ -1716,25 +1701,10 @@ footer {
   }
 }
 
-.quarter-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 18px 0 14px;
-}
 .baseline-scroll-hint {
   display: none;
 }
 @media (max-width: 760px) {
-  .quarter-controls {
-    gap: 8px;
-  }
-  .quarter-controls button {
-    flex: 1;
-    justify-content: center;
-    padding: 8px 6px;
-    gap: 5px;
-  }
   .baseline .baseline-scroll-hint {
     display: block;
     font-size: 12px;
@@ -1995,4 +1965,33 @@ select:disabled {
 .cost-mode-toggle button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.year-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px 2px 2px;
+  margin: -2px 0 -2px -2px;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.year-toggle span {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+.year-toggle:hover span,
+.year-toggle:focus-visible span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.year-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }

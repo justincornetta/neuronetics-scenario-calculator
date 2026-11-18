@@ -21,7 +21,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Use one FY2025/FY2026 baseline table with individually expandable historical quarters. Keep Q4 2026 editable and calculate the annual baseline from fixed Q1–Q3 actuals plus that estimate. Clearly label derived Q4 2025 actuals.
 - Above the baseline, show six short numbered setup steps with section links and per-case review checkboxes: baseline, NeuroStar, Greenbrook, combined earnings, shares/EPS, valuation. These replace the former right-hand explanation rail. Keep all metric calculations expandable inline.
 - Remove the large bottom Sources & notes section and its navigation link; keep compact provenance in calculation disclosures and local documentation.
-- On mobile, keep both year toggles outside the horizontal scroller and explain how to swipe to Q4 and the annual total. Preserve the owner’s saved cases when adding fields.
+- On mobile, explain how to swipe to Q4 and the annual total. (Nov 18: year toggles now live in the table's 2025/2026 headers, replacing the separate buttons above the table.) Preserve the owner’s saved cases when adding fields.
 
 ## November 16 P&L and share-count feedback
 
@@ -62,3 +62,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 18 baseline cost toggle
 
 - In the 2026 Baseline, remove the per-segment cost-method dropdowns and their explanatory note above the table. Use a compact $ / % toggle on each segment's Cost of revenues row instead ($ = enter Q4 cost of revenues, % = enter Q4 gross margin on the Gross margin row). FY2027/FY2028 forecast cost controls are unchanged.
+
+## November 18 year-column expand
+
+- Remove the separate 2025/2026 “Show quarters” buttons above the baseline table. Each year's column-group header (2025, 2026) is itself the clickable expand/collapse control for that year's quarters.
