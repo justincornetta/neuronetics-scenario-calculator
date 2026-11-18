@@ -2641,8 +2641,18 @@ const PEERS_KEY = "neuronetics-peers-v1";
 function readPeers() {
   try {
     const saved = JSON.parse(localStorage.getItem(PEERS_KEY) || "null");
-    if (saved && saved.version === 1 && Array.isArray(saved.companies))
+    if (saved && saved.version === 1 && Array.isArray(saved.companies)) {
+      // Fill operating income added after the first seed, keeping edits.
+      const fill = (years, seedYears) => {
+        for (const y of Object.keys(seedYears || {}))
+          if (years?.[y] && !Object.hasOwn(years[y], "opIncome"))
+            years[y].opIncome = seedYears[y].opIncome ?? null;
+      };
+      for (const co of saved.companies)
+        fill(co.years, peerSeed.companies.find((x) => x.id === co.id)?.years);
+      fill(saved.neuronetics?.years, peerSeed.neuronetics.years);
       return saved;
+    }
   } catch {
     /* fall back to seeded figures */
   }
@@ -2698,7 +2708,11 @@ function Peers({ c, results }) {
   const caseYears = Object.fromEntries(
     PEER_YEARS.map((y) => [
       y,
-      { revenue: results[y].revenue, ebitda: null, eps: results[y].eps },
+      {
+        revenue: results[y].revenue,
+        opIncome: results[y].op,
+        eps: results[y].eps,
+      },
     ]),
   );
   const groups = [
@@ -2765,6 +2779,14 @@ function Peers({ c, results }) {
     v.current,
     v.shareBasis,
   );
+  // Segment profit is before company-wide costs; peers' operating income is
+  // after theirs. Allocate unallocated G&A by revenue share to compare.
+  const allocatedOp = (y, s) => {
+    const r = results[y],
+      share = r.revenue > 0 ? r[s].revenue / r.revenue : 0,
+      corporate = r.corporate + (r.adjustment || 0);
+    return r[s].profit - corporate * share;
+  };
   const segmentGroup = (s) => {
     const part = sotpCalc.parts.find((x) => x.s === s);
     return {
@@ -2775,7 +2797,11 @@ function Peers({ c, results }) {
       years: Object.fromEntries(
         PEER_YEARS.map((y) => [
           y,
-          { revenue: results[y][s].revenue, ebitda: null, eps: null },
+          {
+            revenue: results[y][s].revenue,
+            opIncome: allocatedOp(y, s),
+            eps: null,
+          },
         ]),
       ),
       market: { marketCap: null, ev: part.value },
@@ -2804,6 +2830,31 @@ function Peers({ c, results }) {
     const yr = g.years[y] || {},
       label = peerYearLabel(y),
       cap = g.cap || {};
+    if (g.segment && kind === "op") {
+      const r = results[y],
+        share = r.revenue > 0 ? r[g.segment].revenue / r.revenue : 0,
+        corporate = r.corporate + (r.adjustment || 0);
+      return {
+        what: `Your Sum of the parts value ÷ ${g.title}’s ${label} operating income after its share of corporate costs.`,
+        calc: [
+          ["", "Value (EV)", format(g.part.value)],
+          ["", `Segment profit · ${label}`, format(r[g.segment].profit)],
+          [
+            "−",
+            `Corporate costs × ${(share * 100).toFixed(0)}% revenue share`,
+            format(corporate * share),
+          ],
+          ["=", "Operating income (allocated)", format(yr.opIncome)],
+          [
+            "",
+            "EV ÷ operating income",
+            `${(g.part.value / yr.opIncome).toFixed(1)}×`,
+          ],
+        ],
+        source:
+          "Your model. Unallocated G&A is split by revenue share so segments compare with peers’ operating income.",
+      };
+    }
     if (g.segment) {
       return {
         what: `Your Sum of the parts value for ${g.title} ÷ its ${label} revenue.`,
@@ -2843,7 +2894,11 @@ function Peers({ c, results }) {
       ["−", "Cash", format(cap.cash)],
       ["=", "Enterprise value", format(g.market.ev)],
     ];
-    const sources = `Sources: ${g.key === "stim" || g.key === "case" ? "price, cash, debt and shares from Today’s Valuation (section 6)" : `cash, debt and shares as of ${day(cap.capitalDate)}`}; ${label} figure from ${g.estimateSource}.`;
+    const figureSource =
+      kind === "op" && g.kind === "analyst" && g.key !== "stim"
+        ? "an estimate from reported results (Q1–Q3 2026 + Q4 at the Q3 run rate; FY2027E at the FY2026E margin), not consensus"
+        : g.estimateSource;
+    const sources = `Sources: ${g.key === "stim" || g.key === "case" ? "price, cash, debt and shares from Today’s Valuation (section 6)" : `cash, debt and shares as of ${day(cap.capitalDate)}`}; ${label} figure from ${figureSource}.`;
     if (kind === "pe")
       return {
         what: `Share price ÷ ${label} EPS. How many years of earnings the market pays for.`,
@@ -2858,8 +2913,8 @@ function Peers({ c, results }) {
         ],
         source: `Source: ${label} EPS from ${g.estimateSource}${g.key === "lfst" ? " (may be adjusted)" : ""}.`,
       };
-    const metric = kind === "ebitda" ? "adj. EBITDA" : "revenue",
-      amount = kind === "ebitda" ? yr.ebitda : yr.revenue;
+    const metric = kind === "op" ? "operating income" : "revenue",
+      amount = kind === "op" ? yr.opIncome : yr.revenue;
     return {
       what: `Enterprise value ÷ ${label} ${metric}.`,
       calc: [
@@ -2877,7 +2932,7 @@ function Peers({ c, results }) {
       ) : (
         <MathValue
           text={`${value.toFixed(1)}×`}
-          label={`${g.title} · ${kind === "pe" ? "P/E" : kind === "ebitda" ? "EV / EBITDA" : "EV / revenue"} ${peerYearLabel(year)}`}
+          label={`${g.title} · ${kind === "pe" ? "P/E" : kind === "op" ? "EV / operating income" : "EV / revenue"} ${peerYearLabel(year)}`}
           help={multipleHelp(g, kind, year)}
         />
       )}
@@ -2887,7 +2942,7 @@ function Peers({ c, results }) {
   const consensusGroups = orderedGroups;
   const lines = [
     ["revenue", "Revenue", "money"],
-    ["ebitda", "Adj. EBITDA", "money"],
+    ["opIncome", "Operating income", "money"],
     ["eps", "EPS", "eps"],
   ];
   const cell = (g, y, k, unit) => {
@@ -2971,7 +3026,10 @@ function Peers({ c, results }) {
                 EV / revenue<small>FY2027E</small>
               </th>
               <th scope="col">
-                EV / EBITDA<small>FY2026E</small>
+                EV / op. income<small>FY2026E</small>
+              </th>
+              <th scope="col">
+                EV / op. income<small>FY2027E</small>
               </th>
               <th scope="col">
                 P/E<small>FY2026E</small>
@@ -2984,7 +3042,7 @@ function Peers({ c, results }) {
           {peerCategories.map(([cat, members]) => (
             <tbody key={cat}>
               <tr className="peer-category">
-                <th scope="rowgroup" colSpan={10}>
+                <th scope="rowgroup" colSpan={11}>
                   {cat}
                 </th>
               </tr>
@@ -3020,9 +3078,15 @@ function Peers({ c, results }) {
                     />
                     <MultipleCell
                       g={g}
-                      kind="ebitda"
+                      kind="op"
                       year={2026}
-                      value={ratio(g.market.ev, y6.ebitda)}
+                      value={ratio(g.market.ev, y6.opIncome)}
+                    />
+                    <MultipleCell
+                      g={g}
+                      kind="op"
+                      year={2027}
+                      value={ratio(g.market.ev, y7.opIncome)}
                     />
                     <MultipleCell
                       g={g}
@@ -3139,11 +3203,18 @@ function Peers({ c, results }) {
               </tr>
               {lines.map(([k, label, unit]) => (
                 <tr key={k}>
-                  <th scope="row">{label}</th>
+                  <th scope="row">
+                    {label}
+                    {k === "opIncome" &&
+                      g.kind === "analyst" &&
+                      g.key !== "stim" && (
+                        <small>Estimated from reported results</small>
+                      )}
+                  </th>
                   {PEER_YEARS.map((y) => (
                     <td key={y}>
                       {cell(g, y, k, unit)}
-                      {k !== "ebitda" && !(editing && g.editable) && (
+                      {!(editing && g.editable) && (
                         <YoyNote
                           change={yoyChange(
                             g.years[y]?.[k],
