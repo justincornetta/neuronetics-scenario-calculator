@@ -888,6 +888,7 @@ function CloudWorkspace({ session }) {
   const accountBar = (
     <>
       <div className="account-bar">
+        <h1 className="bar-title">Neuronetics Financial Model</h1>
         <div className="account-actions">
           <button className="link-button" onClick={() => openPanel("account")}>
             Account

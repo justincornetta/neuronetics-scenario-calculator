@@ -4057,9 +4057,6 @@ export function App({
         Skip to calculator
       </a>
       <header className="app-header">
-        <div className="brand">
-          <h1>Neuronetics Financial Model</h1>
-        </div>
         <div className="case-toolbar">
           {!readOnly && (
             <>
