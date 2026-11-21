@@ -885,10 +885,6 @@ function CloudWorkspace({ session }) {
   const accountBar = (
     <>
       <div className="account-bar">
-        <div>
-          <strong>{username || "My scenarios"}</strong>
-          {view !== "mine" && <span>Shared cases are read-only</span>}
-        </div>
         <nav className="view-tabs" aria-label="Workspace">
           <button aria-pressed={view === "mine"} onClick={() => go("mine")}>
             My scenarios
