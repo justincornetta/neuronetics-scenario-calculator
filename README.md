@@ -1,12 +1,14 @@
 # Neuronetics scenario calculator
 
-A browser-saved scenario workspace based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
+A scenario workspace for Neuronetics (STIM) based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
 
-## Saving while testing
+## Accounts and saving
 
-Open https://neuronetics-scenario-calculator.vercel.app directly; no account or password is needed. Scenarios save in this browser on this device. Use **Download backup** to save all scenarios in a dated JSON file before clearing site data or switching browsers. **Restore backup** reopens that file, adding cases without replacing existing ones. Cloud saving and read-only link sharing are parked. The existing private cloud Base case remains protected and unchanged.
+Open https://neuronetics-scenario-calculator.vercel.app and sign in with your email and password. Accounts are invite-only: the owner creates a single-use invite link (valid 7 days) and sends it personally. Joining asks for an email, a username and a password (8+ characters). The username is your public display name; your email is visible only to you and the owner.
 
-Cloud code is retained behind VITE_ENABLE_CLOUD=true. The default (unset or false) does not load the Supabase client, even when URL/key variables remain configured. Do not re-enable it without the owner's decision.
+Your scenarios save to your account automatically and are private to you unless you publish one (see **Community** below). **Forgot your password?** on the sign-in screen sends a reset link by email. **Download backup** still saves every case in a dated JSON file, and **Restore backup** adds cases from a file without replacing existing ones.
+
+Builds without `VITE_ENABLE_CLOUD=true` (for example a plain local `npm run dev`) run in browser-only mode: no sign-in, and scenarios save in that browser only.
 
 ## Run and verify
 
@@ -29,9 +31,8 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 4. Hover or focus a result and click its label or year value. The row opens to show the actual numbers in its calculation. Click again to close it. The year tabs let you inspect the FY2025 historical reference too.
 5. Review combined earnings, taxes and shares, then choose a valuation method and multiple. Distinguish a forward-multiple value today from a future target discounted to today.
 6. Duplicate and name a case, change assumptions, and compare both forecast years. Match valuation settings to isolate operating changes. The profit bridge reconciles the difference in common earnings.
-7. Look for “Saved on this browser” before leaving. Return using the same browser and device. Use Download backup for an independent copy, and Restore backup to reopen that file here or elsewhere. These controls sit just below the summary results with a short saving explanation.
-8. Use “Share read-only” to create a fixed snapshot of the selected case. Anyone with that link can view it, expand calculations and export a copy; they cannot edit your saved scenario. Future edits stay private. Use “Shared links” to revoke access.
-9. The owner can use “Invitations” to generate private access links for other people. Copy and send a link yourself; the app sends no email. Each invited account gets a separate private workspace.
+7. Look for “Saved to your account” before leaving or signing out. Use Download backup for an independent copy, and Restore backup to reopen that file.
+8. The owner can use **Invites** to create single-use invite links. Copy and send a link yourself; the app sends no invite email. Each member has a separate private workspace.
 
 Dollar amounts and shares use millions, except EPS and price. Inputs, results and calculation disclosures display rounded values; calculations preserve full precision internally. Editing an input replaces its full stored value with the entered number.
 
@@ -76,14 +77,14 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 ## Implementation and status
 
-React + Vite frontend, pure calculations in `src/model.js`, browser-local storage and validated JSON backup import. Cloud accounts, saving and snapshot sharing were deployed and live-tested but are currently disabled in the frontend. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
+React + Vite frontend, pure calculations in `src/model.js`, account rules in `src/accounts.js`. Signed-in workspaces are stored in Supabase through the `scenario-api` Edge Function, which validates every save with the same model code. Live since November 18, 2026: invite-only email + password accounts, private autosaved workspaces, and password-reset emails sent through Resend from `no-reply@mail.justincornetta.com`. Read-only share links and one-time recovery codes were retired. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
-The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. The quarterly-baseline, guided-setup and P&L-label revisions are on `main`. The production deployment is linked to this private repository. No PR has been opened.
+See [CHECKPOINT.md](CHECKPOINT.md) for the latest status and [CLOUD-SETUP.md](CLOUD-SETUP.md) for rollout steps and live test records.
 
 ## Hosted calculator
 
-Open https://neuronetics-scenario-calculator.vercel.app. Vercel Hobby serves the frontend; Supabase Free project `vnrsnssftgatproudqiv` in the personal organization `boltpnjnoespqrjlbhoz` stores private scenarios. No paid upgrade was enabled. Owner: justin.cornetta@gmail.com. The owner’s one Base case was imported and compared exactly with the fresh local export on November 17, 2026. The original browser copy and private JSON backups remain intact.
+Vercel Hobby serves the frontend from `main`; Supabase Free project `vnrsnssftgatproudqiv` (personal organization) stores accounts and scenarios. No paid upgrade is enabled. Free projects may pause after inactivity, so keep periodic JSON backups. Scenarios are not stored in GitHub or written to the reference workbook.
 
-Live checks passed for invitation authentication, disabled public signup, account isolation, database permissions, save/readback, stale-write conflicts, immutable snapshots, revocation and removed-member denial. Production browser checks passed for sign-in, autosave, reload persistence, public read-only viewing with working calculation disclosures, sign-out and revoked-link handling. Disposable test accounts are inactive and their share links are revoked. The final owner password setup is a user-only handoff; do not enter a password on the owner’s behalf.
+## How changes ship
 
-See [CLOUD-SETUP.md](CLOUD-SETUP.md) for operations and test details. Free projects may pause after inactivity; keep periodic JSON exports. Scenarios are not stored in GitHub or written to the reference workbook.
+The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). From November 21, 2026, every change goes on its own branch and through a pull request into `main`; nothing is pushed straight to `main`. Merging a pull request deploys the site, so run `npm run verify` before asking for review. Database migrations and `scenario-api` deploys are separate steps listed in the pull request and need the owner's go-ahead.
