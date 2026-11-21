@@ -887,11 +887,7 @@ function CloudWorkspace({ session }) {
       <div className="account-bar">
         <div>
           <strong>{username || "My scenarios"}</strong>
-          <span>
-            {view === "mine"
-              ? "Your cases save automatically"
-              : "Published cases are read-only"}
-          </span>
+          {view !== "mine" && <span>Shared cases are read-only</span>}
         </div>
         <nav className="view-tabs" aria-label="Workspace">
           <button aria-pressed={view === "mine"} onClick={() => go("mine")}>
