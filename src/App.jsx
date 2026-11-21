@@ -1199,12 +1199,12 @@ const setupSteps = [
   [
     "ns",
     "Set NeuroStar assumptions",
-    "Choose sales growth, direct costs and spending for 2027 and 2028.",
+    "Enter FY2027 and FY2028 NeuroStar revenue, COGS/GM %, SG&A, R&D expenses",
   ],
   [
     "gb",
     "Set Greenbrook assumptions",
-    "Choose the clinic business’s growth, direct costs and spending.",
+    "Enter FY2027 and FY2028 Greenbrook revenue, COGS/GM %, SG&A, R&D expenses",
   ],
   [
     "combined",
