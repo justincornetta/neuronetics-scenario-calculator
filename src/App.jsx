@@ -1384,10 +1384,33 @@ function SetupGuide() {
           </li>
         ))}
       </ol>
-      <p className="setup-tip">
-        Click any result to open or hide its calculation. To see what moved
-        between two cases, use <strong>Compare</strong>.
-      </p>
+      <div className="compare-howto">
+        <h3>How to compare two cases</h3>
+        <ol>
+          <li>
+            Make a second case: open <strong>Case</strong> and choose{" "}
+            <strong>Duplicate</strong> (or <strong>New blank case</strong>),
+            then change the assumptions you want to test.
+          </li>
+          <li>
+            Select <strong>Compare</strong> at the top. Pick Case A and Case B,
+            and the year you want explained.
+          </li>
+          <li>
+            Keep <strong>Use Case A’s valuation settings for both cases</strong>{" "}
+            ticked to see only the effect of your operating assumptions. Untick
+            it to compare each case’s own price target.
+          </li>
+          <li>
+            Read the results side by side, then open{" "}
+            <strong>What moved shareholder profit?</strong> to see which
+            assumptions drove the difference.
+          </li>
+        </ol>
+        <p className="setup-tip">
+          Tip: click any result in the model to open or hide its calculation.
+        </p>
+      </div>
     </section>
   );
 }
@@ -3545,8 +3568,8 @@ function Compare({ cases, c, onClose }) {
       </div>
       {cases.length === 1 && (
         <p className="note-box">
-          Duplicate your case above, change a few assumptions, then return here
-          to compare them.
+          Open <strong>Case</strong> and choose <strong>Duplicate</strong>,
+          change a few assumptions, then return here to compare them.
         </p>
       )}
       <label className="check-label">
