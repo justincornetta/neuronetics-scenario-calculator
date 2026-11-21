@@ -837,7 +837,14 @@ function MetricRow({
     </>
   );
 }
-function FinishSection({ c, publishControl, onDuplicate, onNewCase }) {
+function FinishSection({
+  c,
+  publishControl,
+  onDuplicate,
+  onNewCase,
+  onRemove,
+  canRemove,
+}) {
   return (
     <>
       {publishControl && (
@@ -862,6 +869,15 @@ function FinishSection({ c, publishControl, onDuplicate, onNewCase }) {
             <Plus size={17} /> Start from scratch
           </button>
         </div>
+        {canRemove && (
+          <p className="remove-case">
+            Don’t need “{c.name}” any more?{" "}
+            <button type="button" className="link-button" onClick={onRemove}>
+              Remove this case
+            </button>{" "}
+            (you can undo).
+          </p>
+        )}
       </section>
     </>
   );
@@ -3768,12 +3784,11 @@ export function App({
     [compare, setCompare] = useState(false),
     [nav, setNav] = useState("baseline"),
     [summaryYear, setSummaryYear] = useState(2028),
-    [rename, setRename] = useState(false),
-    [renameIntro, setRenameIntro] = useState(""),
     [name, setName] = useState(""),
     [notice, setNotice] = useState(""),
     [removed, setRemoved] = useState(null);
-  const upload = useRef(null);
+  const upload = useRef(null),
+    nameInput = useRef(null);
   useStickyTableHeaders();
   const c = cases.find((x) => x.id === active) || cases[0],
     results = calculate(c),
@@ -3803,6 +3818,7 @@ export function App({
   useEffect(() => {
     onActiveCaseChange?.(c.id);
   }, [c.id, onActiveCaseChange]);
+  useEffect(() => setName(c.name), [c.id, c.name]);
   useEffect(() => {
     const obs = new IntersectionObserver(
       (entries) => {
@@ -3863,10 +3879,26 @@ export function App({
     setCases([...cases, next]);
     setActive(next.id);
     setExpanded({});
+    setNotice(intro);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    setName(next.name);
-    setRenameIntro(intro);
-    setRename(true);
+    setTimeout(() => {
+      nameInput.current?.focus({ preventScroll: true });
+      nameInput.current?.select();
+    }, 350);
+  }
+  function removeCase() {
+    if (cases.length === 1) return;
+    setRemoved(c);
+    setCases((p) => p.filter((x) => x.id !== c.id));
+    setActive(cases.find((x) => x.id !== c.id).id);
+    setExpanded({});
+    setNotice("Case removed. You can undo this action.");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function commitName() {
+    const next = name.trim();
+    if (next && next !== c.name) update("name", next);
+    else setName(c.name);
   }
   function startFresh() {
     if (cases.length >= 50) {
@@ -3954,36 +3986,8 @@ export function App({
           <h1>Neuronetics Financial Model</h1>
         </div>
         <div className="case-toolbar">
-          <label className="sr-only" htmlFor="case">
-            Current scenario
-          </label>
-          <ModelSelect
-            id="case"
-            value={c.id}
-            onChange={(e) => {
-              setActive(e.target.value);
-              setExpanded({});
-            }}
-          >
-            {cases.map((x) => (
-              <option value={x.id} key={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </ModelSelect>
           {!readOnly && (
             <>
-              <button
-                className="icon-button"
-                onClick={() => {
-                  setName(c.name);
-                  setRenameIntro("");
-                  setRename(true);
-                }}
-                aria-label="Rename current case"
-              >
-                Edit name
-              </button>
               <button onClick={duplicate}>
                 <Copy size={17} /> Duplicate
               </button>
@@ -4010,6 +4014,47 @@ export function App({
       </header>
       <div className="summary-bar">
         <div className="summary-year">
+          <div className="case-picker">
+            {readOnly ? (
+              <strong className="case-name-text">{c.name}</strong>
+            ) : (
+              <input
+                ref={nameInput}
+                className="case-name-input"
+                aria-label="Case name"
+                title="Click to rename this case"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={commitName}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") {
+                    setName(c.name);
+                    requestAnimationFrame(() => e.target.blur());
+                  }
+                }}
+              />
+            )}
+            {cases.length > 1 && (
+              <ModelSelect
+                className="case-switch"
+                aria-label="Switch case"
+                title="Switch case"
+                value={c.id}
+                onChange={(e) => {
+                  setActive(e.target.value);
+                  setExpanded({});
+                }}
+              >
+                {cases.map((x) => (
+                  <option value={x.id} key={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </ModelSelect>
+            )}
+          </div>
           <ModelSelect
             aria-label="Summary year"
             value={summaryYear}
@@ -4021,9 +4066,7 @@ export function App({
               </option>
             ))}
           </ModelSelect>
-          <span>
-            {summaryYear === 2025 ? "Historical reference" : "Scenario results"}
-          </span>
+          {summaryYear === 2025 && <span>Historical reference</span>}
           <span className="units-note">$ in millions, except per share</span>
         </div>
         {[
@@ -4199,6 +4242,8 @@ export function App({
               publishControl={publishControl}
               onDuplicate={duplicate}
               onNewCase={startFresh}
+              onRemove={removeCase}
+              canRemove={cases.length > 1}
             />
           )}
           <footer>
@@ -4207,83 +4252,6 @@ export function App({
           </footer>
         </main>
       </div>
-      {rename && (
-        <div className="modal-backdrop" onClick={() => setRename(false)}>
-          <form
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="rename-title"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setRename(false);
-                return;
-              }
-              if (e.key === "Tab") {
-                const nodes = [
-                  ...e.currentTarget.querySelectorAll("input,button"),
-                ].filter((n) => !n.disabled);
-                const first = nodes[0],
-                  last = nodes.at(-1);
-                if (e.shiftKey && document.activeElement === first) {
-                  e.preventDefault();
-                  last.focus();
-                } else if (!e.shiftKey && document.activeElement === last) {
-                  e.preventDefault();
-                  first.focus();
-                }
-              }
-            }}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (name.trim()) {
-                update("name", name.trim());
-                setRename(false);
-              }
-            }}
-          >
-            <h2 id="rename-title">
-              {renameIntro ? "Name your new case" : "Name this case"}
-            </h2>
-            {renameIntro && <p className="rename-intro">{renameIntro}</p>}
-            <label>
-              Scenario name
-              <ModelInput
-                autoFocus
-                onFocus={(e) => e.target.select()}
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setRename(false);
-                }}
-              />
-            </label>
-            <div>
-              <button
-                type="button"
-                disabled={cases.length === 1}
-                onClick={() => {
-                  setRemoved(c);
-                  setCases((p) => p.filter((x) => x.id !== c.id));
-                  setActive(cases.find((x) => x.id !== c.id).id);
-                  setRename(false);
-                  setNotice("Case removed. You can undo this action.");
-                }}
-              >
-                Remove case
-              </button>
-              <button type="button" onClick={() => setRename(false)}>
-                Cancel
-              </button>
-              <button className="primary" type="submit" disabled={!name.trim()}>
-                Save name
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </ReadOnlyContext.Provider>
   );
 }
