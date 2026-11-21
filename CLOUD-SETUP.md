@@ -1,6 +1,12 @@
 # Invite-only cloud setup
 
-## Phase 3 community publishing — built November 21, 2026, not live
+## Phase 3 community publishing — backend live November 21, 2026; site change in PR #1
+
+**Status (Nov 21, 2026, ~22:40 UTC, Justin's go-ahead)**
+- Backup: the owner workspace is unchanged since `qa-artifacts/pre-phase2-cloud-backup-2026-11-18.json` (revision 1, document md5 `7770e06bdcc483e85def0b2e992c60db`, re-checked before the change).
+- Migration `community_publishing` applied. Security advisors: only the expected "RLS enabled, no policies" notice for the new service-only table (plus the existing leaked-password notice).
+- `scenario-api` v4 deployed (esbuild bundle, entrypoint `index.js`, `verify_jwt:false`); it answers and refuses unauthenticated calls. The production site still runs the pre-Phase 3 frontend; v4 stays compatible with it.
+- PR #1's Vercel preview uses the same Supabase project, so Community can be tested there before merging. Not yet done: the live checks in step 5 below (no throwaway account was created).
 
 **Rollout (each step needs Justin's go-ahead; backend first, because the current site ignores the new table and actions)**
 1. Fresh private export of the owner workspace to `qa-artifacts/`.
