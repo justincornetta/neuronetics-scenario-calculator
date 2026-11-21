@@ -414,6 +414,7 @@ function AccountPanel({
   onClose,
   headingRef,
   canSignOut,
+  onInvites,
 }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
@@ -464,6 +465,13 @@ function AccountPanel({
         Signed in as <strong>{username || email}</strong>
         {username && <> · {email}</>}
       </p>
+      {onInvites && (
+        <p>
+          <button type="button" onClick={onInvites}>
+            Invite people
+          </button>
+        </p>
+      )}
       <div className="account-grid">
         <form onSubmit={changePassword} noValidate>
           <h3>Change password</h3>
@@ -897,11 +905,11 @@ function CloudWorkspace({ session }) {
           </button>
         </nav>
         <div className="account-actions">
-          {loaded.role === "owner" && (
-            <button onClick={() => openPanel("invites")}>Invites</button>
-          )}
-          <button onClick={() => openPanel("account")}>Account</button>
+          <button className="link-button" onClick={() => openPanel("account")}>
+            Account
+          </button>
           <button
+            className="link-button"
             disabled={!saved}
             title={saved ? undefined : "Waiting for your changes to save"}
             onClick={() => supabase.auth.signOut()}
@@ -973,6 +981,9 @@ function CloudWorkspace({ session }) {
           onClose={closePanel}
           headingRef={panelHeading}
           canSignOut={saved}
+          onInvites={
+            loaded.role === "owner" ? () => setPanel("invites") : undefined
+          }
         />
       )}
       {panel === "invites" && (
