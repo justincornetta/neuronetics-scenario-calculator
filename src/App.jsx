@@ -1295,36 +1295,21 @@ function SetupGuide() {
       </ol>
       <div className="extra-help">
         <h3>Additional instructions</h3>
-        <dl>
-          <div>
-            <dt>Naming your model</dt>
-            <dd>
-              Click the case name at the top of the page (for example “Base
-              case”) and type a new one. Press Enter or click away to save.
-            </dd>
-          </div>
-          <div>
-            <dt>Creating a new model</dt>
-            <dd>
-              Use the buttons next to the case name: <strong>+</strong> starts a
-              new blank case, and the copy button duplicates this one. Hover
-              over a button to see what it does. Use the arrow next to the case
-              name to switch between your models.
-            </dd>
-          </div>
-          <div>
-            <dt>Seeing other members’ models and targets</dt>
-            <dd>
-              Select <strong>Community targets</strong> in the menu on the left.
-              You’ll see every shared case’s price target, grouped by member,
-              with the community median on top. Choose <strong>View</strong> to
-              open a full model, read-only.
-            </dd>
-          </div>
-        </dl>
-        <p className="setup-tip">
-          Tip: click any result in the model to open or hide its calculation.
-        </p>
+        <ul>
+          <li>
+            <strong>Naming your model:</strong> click the case name at the top
+            and type a new one.
+          </li>
+          <li>
+            <strong>Creating a new model:</strong> use the + button next to the
+            case name to start from scratch, or the copy button to duplicate
+            this one.
+          </li>
+          <li>
+            <strong>Seeing community targets:</strong> select{" "}
+            <strong>Community targets</strong> in the menu on the left.
+          </li>
+        </ul>
       </div>
     </section>
   );

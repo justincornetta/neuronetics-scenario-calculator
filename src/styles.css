@@ -3200,39 +3200,14 @@ toggles
 }
 .extra-help {
   margin-top: 22px;
-  padding: 16px 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
 }
 .extra-help h3 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 16px;
 }
-.extra-help dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 24px;
+.extra-help ul {
   margin: 0;
-}
-.extra-help dt {
-  font-weight: 600;
+  padding-left: 20px;
   font-size: 14px;
-  margin-bottom: 4px;
-}
-.extra-help dd {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--ink-soft);
-}
-.extra-help .setup-tip {
-  margin: 14px 0 0;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-@media (max-width: 760px) {
-  .extra-help dl {
-    grid-template-columns: 1fr;
-  }
+  line-height: 1.6;
 }
