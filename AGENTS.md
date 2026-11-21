@@ -15,6 +15,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Show read-only FY2025 reference metrics beside editable FY2026 and separate FY2027/FY2028 assumptions. FY2028 compounds from FY2027.
 - The original workbook is strictly read-only. Keep EPS share inputs separate from point-in-time valuation shares; explicitly label the owner-requested FY2026 post-offering scenario convention. Preserve dated provenance and capital-structure limitations.
 - Do not push or deploy before the owner's publishing approval. Keep CHECKPOINT.md current and commit local changes at session end.
+- (Nov 21) Branch-and-PR workflow: never push straight to `main`. Put each change on a branch, run `npm run verify`, and open a pull request for Justin to review and merge (merging deploys the site). List any Supabase migration or `scenario-api` deploy as a rollout step in the PR; those still need Justin's go-ahead.
 
 ## November 16 browser feedback
 
