@@ -9,12 +9,7 @@ import {
 } from "./cloud.js";
 import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
-import {
-  CommunityPage,
-  SharePanel,
-  PublishStatus,
-  ViewingBanner,
-} from "./Community.jsx";
+import { CommunityPage, SharePanel, ViewingBanner } from "./Community.jsx";
 import {
   INVITE_DAYS,
   PASSWORD_MIN,
@@ -1033,39 +1028,26 @@ function CloudWorkspace({ session }) {
       onCasesChange={changed}
       cloudStatus={status}
       accountBar={accountBar}
-      publishControl={(c, variant) =>
-        variant === "cta" ? (
-          <SharePanel
-            key={`${c.id}-${known}`}
-            c={c}
-            known={known}
-            failed={publications === "error"}
-            publication={publications?.[c.id]}
-            username={username}
-            saved={saved}
-            onRetry={retryPublications}
-            onChange={(p) =>
-              setPublications((all) => {
-                const next = { ...all };
-                if (p) next[c.id] = p;
-                else delete next[c.id];
-                return next;
-              })
-            }
-          />
-        ) : (
-          <PublishStatus
-            known={known}
-            failed={publications === "error"}
-            publication={publications?.[c.id]}
-            onOpen={() =>
-              document
-                .getElementById("share")
-                ?.scrollIntoView({ behavior: "smooth" })
-            }
-          />
-        )
-      }
+      publishControl={(c) => (
+        <SharePanel
+          key={`${c.id}-${known}`}
+          c={c}
+          known={known}
+          failed={publications === "error"}
+          publication={publications?.[c.id]}
+          username={username}
+          saved={saved}
+          onRetry={retryPublications}
+          onChange={(p) =>
+            setPublications((all) => {
+              const next = { ...all };
+              if (p) next[c.id] = p;
+              else delete next[c.id];
+              return next;
+            })
+          }
+        />
+      )}
     />
   );
 }

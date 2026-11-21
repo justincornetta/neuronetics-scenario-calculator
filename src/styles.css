@@ -275,10 +275,57 @@ h4 {
 .case-switch option {
   color: #1b1714;
 }
-.remove-case {
-  margin: 14px 0 0;
+.case-menu {
+  position: relative;
+}
+.case-menu > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.case-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #1b17141f;
+}
+.case-menu-list button {
+  justify-content: flex-start;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  padding: 8px 10px;
   font-size: 13px;
-  color: var(--ink-soft);
+  text-align: left;
+}
+.case-menu-list button:hover:not(:disabled),
+.case-menu-list button:focus-visible {
+  background: var(--soft);
+}
+.case-menu-list button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.case-menu-list hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 2px;
+}
+.case-menu-list .danger-item {
+  color: var(--danger);
+}
+.danger-button {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
 }
 .summary-metric {
   display: flex;
@@ -1290,6 +1337,10 @@ footer {
   }
   .summary-year .case-picker {
     flex-basis: 100%;
+  }
+  .case-menu-list {
+    left: 0;
+    right: auto;
   }
   .summary-metric {
     border: 0;

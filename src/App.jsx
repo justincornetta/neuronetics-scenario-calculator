@@ -22,6 +22,8 @@ import {
   Note,
   NotePencil,
   Plus,
+  ShareNetwork,
+  Trash,
 } from "@phosphor-icons/react";
 import {
   YEARS,
@@ -837,14 +839,93 @@ function MetricRow({
     </>
   );
 }
-function FinishSection({
-  c,
-  publishControl,
-  onDuplicate,
-  onNewCase,
-  onRemove,
-  canRemove,
-}) {
+// The case menu: the actions you use now and then, kept out of the way of
+// Compare. Opens with click or keyboard; Escape or a click outside closes it.
+function CaseMenu({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null),
+    trigger = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => {
+      if (!wrap.current?.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    requestAnimationFrame(() =>
+      wrap.current?.querySelector('[role="menuitem"]:not(:disabled)')?.focus(),
+    );
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const choose = (action) => () => {
+    setOpen(false);
+    trigger.current?.focus();
+    action();
+  };
+  const items = [
+    ["new", <Plus size={16} />, "New blank case", onNew],
+    ["dup", <Copy size={16} />, "Duplicate", onDuplicate],
+    onShare && [
+      "share",
+      <ShareNetwork size={16} />,
+      "Sharing settings",
+      onShare,
+    ],
+  ].filter(Boolean);
+  return (
+    <div
+      className="case-menu"
+      ref={wrap}
+      onKeyDown={(e) => {
+        if (!open) return;
+        if (e.key === "Escape") {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const all = [
+            ...wrap.current.querySelectorAll(
+              '[role="menuitem"]:not(:disabled)',
+            ),
+          ];
+          const i = all.indexOf(document.activeElement);
+          all[
+            (i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length
+          ]?.focus();
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Case <CaretDown size={14} />
+      </button>
+      {open && (
+        <div className="case-menu-list" role="menu" aria-label="Case actions">
+          {items.map(([key, icon, label, action]) => (
+            <button key={key} role="menuitem" onClick={choose(action)}>
+              {icon} {label}
+            </button>
+          ))}
+          <hr />
+          <button
+            role="menuitem"
+            className="danger-item"
+            disabled={!canDelete}
+            title={canDelete ? undefined : "You need at least one case."}
+            onClick={choose(onDelete)}
+          >
+            <Trash size={16} /> Delete case
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+function FinishSection({ c, publishControl, onDuplicate, onNewCase }) {
   return (
     <>
       {publishControl && (
@@ -853,7 +934,7 @@ function FinishSection({
             title="8. Share with the community"
             subtitle="Your model is saved to your account. Share it with other members, or keep it private."
           />
-          {publishControl(c, "cta")}
+          {publishControl(c)}
         </section>
       )}
       <section id="another" className="model-section finish-section">
@@ -869,15 +950,6 @@ function FinishSection({
             <Plus size={17} /> Start from scratch
           </button>
         </div>
-        {canRemove && (
-          <p className="remove-case">
-            Don’t need “{c.name}” any more?{" "}
-            <button type="button" className="link-button" onClick={onRemove}>
-              Remove this case
-            </button>{" "}
-            (you can undo).
-          </p>
-        )}
       </section>
     </>
   );
@@ -3786,7 +3858,8 @@ export function App({
     [summaryYear, setSummaryYear] = useState(2028),
     [name, setName] = useState(""),
     [notice, setNotice] = useState(""),
-    [removed, setRemoved] = useState(null);
+    [removed, setRemoved] = useState(null),
+    [confirmDelete, setConfirmDelete] = useState(false);
   const upload = useRef(null),
     nameInput = useRef(null);
   useStickyTableHeaders();
@@ -3892,7 +3965,7 @@ export function App({
     setCases((p) => p.filter((x) => x.id !== c.id));
     setActive(cases.find((x) => x.id !== c.id).id);
     setExpanded({});
-    setNotice("Case removed. You can undo this action.");
+    setNotice(`“${c.name}” deleted.`);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function commitName() {
@@ -3988,10 +4061,20 @@ export function App({
         <div className="case-toolbar">
           {!readOnly && (
             <>
-              <button onClick={duplicate}>
-                <Copy size={17} /> Duplicate
-              </button>
-              {publishControl?.(c)}
+              <CaseMenu
+                onNew={startFresh}
+                onDuplicate={duplicate}
+                onShare={
+                  publishControl
+                    ? () =>
+                        document
+                          .getElementById("share")
+                          ?.scrollIntoView({ behavior: "smooth" })
+                    : null
+                }
+                onDelete={() => setConfirmDelete(true)}
+                canDelete={cases.length > 1}
+              />
               <button
                 className="primary"
                 onClick={() => {
@@ -4184,7 +4267,7 @@ export function App({
                 setNotice("Case restored.");
               }}
             >
-              Undo removal
+              Undo delete
             </button>
           )}
           <button
@@ -4242,8 +4325,6 @@ export function App({
               publishControl={publishControl}
               onDuplicate={duplicate}
               onNewCase={startFresh}
-              onRemove={removeCase}
-              canRemove={cases.length > 1}
             />
           )}
           <footer>
@@ -4252,6 +4333,42 @@ export function App({
           </footer>
         </main>
       </div>
+      {confirmDelete && (
+        <div className="modal-backdrop" onClick={() => setConfirmDelete(false)}>
+          <div
+            className="modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-title"
+            aria-describedby="delete-body"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.key === "Escape" && setConfirmDelete(false)}
+          >
+            <h2 id="delete-title">Delete “{c.name}”?</h2>
+            <p id="delete-body">
+              This removes the case and its assumptions and notes.
+              {publishControl &&
+                " If it’s shared with Community, it’s removed from there too."}{" "}
+              You can undo straight after
+              {publishControl ? ", but you’d need to share it again." : "."}
+            </p>
+            <div>
+              <button autoFocus onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
+              <button
+                className="danger-button"
+                onClick={() => {
+                  setConfirmDelete(false);
+                  removeCase();
+                }}
+              >
+                <Trash size={16} /> Delete case
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </ReadOnlyContext.Provider>
   );
 }

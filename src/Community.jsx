@@ -41,36 +41,6 @@ const statusText = (publication) =>
         ? "Shared with Community: your target price only."
         : "Shared with Community. Members see your saved changes as you make them.";
 
-// Toolbar button: whether this case is private or shared. It takes you to
-// the sharing section at the end of the model.
-export function PublishStatus({ known, failed, publication, onOpen }) {
-  const visible = publication?.visible;
-  const label = !known
-    ? "Share"
-    : !publication
-      ? "Share"
-      : visible
-        ? "Shared"
-        : "Hidden";
-  const hint = !known
-    ? failed
-      ? "Couldn’t check whether this case is shared."
-      : "Checking whether this case is shared…"
-    : statusText(publication);
-  return (
-    <button
-      type="button"
-      className="publish-button"
-      onClick={onOpen}
-      title={hint}
-      aria-label={`${label}. ${hint} Go to sharing settings.`}
-    >
-      <span className={visible ? "published-dot" : "private-dot"} />
-      {label}
-    </button>
-  );
-}
-
 function Check({ checked, onChange, title, hint, disabled }) {
   return (
     <label className="check-row">
