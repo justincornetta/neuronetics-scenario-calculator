@@ -1031,8 +1031,9 @@ function CloudWorkspace({ session }) {
         onCasesChange={changed}
         cloudStatus={status}
         accountBar={accountBar}
-        publishControl={(c) => (
+        publishControl={(c, variant) => (
           <PublishStatus
+            variant={variant}
             known={publications && publications !== "error"}
             failed={publications === "error"}
             publication={publications?.[c.id]}

@@ -21,6 +21,7 @@ import {
   Calculator,
   Note,
   NotePencil,
+  Plus,
 } from "@phosphor-icons/react";
 import {
   YEARS,
@@ -836,6 +837,35 @@ function MetricRow({
     </>
   );
 }
+function FinishSection({ c, publishControl, onDuplicate, onNewCase }) {
+  return (
+    <>
+      {publishControl && (
+        <section id="share" className="model-section finish-section">
+          <SectionTitle
+            title="8. Share with the community"
+            subtitle="Your model is saved to your account. Share it with other members, or keep it private."
+          />
+          {publishControl(c, "cta")}
+        </section>
+      )}
+      <section id="another" className="model-section finish-section">
+        <SectionTitle
+          title={`${publishControl ? 9 : 8}. Create another model`}
+          subtitle="Optional. Build more cases for different scenarios, such as a bull or bear case. Start from a copy of this one, or from scratch."
+        />
+        <div className="finish-actions">
+          <button onClick={onDuplicate}>
+            <Copy size={17} /> Copy this case
+          </button>
+          <button onClick={onNewCase}>
+            <Plus size={17} /> Start from scratch
+          </button>
+        </div>
+      </section>
+    </>
+  );
+}
 function SectionTitle({ number, title, subtitle, children }) {
   return (
     <header className="section-heading">
@@ -1208,18 +1238,33 @@ const setupSteps = [
   ],
   [
     "combined",
-    "Review combined earnings",
-    "Check unallocated G&A, interest, taxes and minority owners’ profit.",
+    "Set consolidated earnings assumptions",
+    "Enter FY2027 and FY2028 consolidated unallocated G&A, D&A, interest, and other expense estimates",
   ],
   [
     "shares",
-    "Check shares & EPS",
-    "Set share counts to turn shareholder profit into earnings per share.",
+    "Set share count assumptions",
+    "Enter FY2027 and FY2028 outstanding/FD share count estimates",
   ],
   [
     "valuation",
-    "Estimate a share value",
-    "Choose a multiple and valuation date. Review valuation shares, cash and debt.",
+    "Choose a metric, multiple, and year",
+    "Choose from revenue, operating profit, EBITDA, net income, or EPS; choose a year and select a multiple to get your share price target",
+  ],
+  [
+    "peers",
+    "Get your price target & compare with peers",
+    "Review your price target and see how it compares with peers",
+  ],
+  [
+    "share",
+    "Share with the community or keep private",
+    "Select share with community if you would like to share with the community. Choose how much you share.",
+  ],
+  [
+    "another",
+    "Create another model (optional)",
+    "Option to create multiple models for different scenarios; build from scratch or create from a copy",
   ],
 ];
 function SetupGuide() {
@@ -1228,7 +1273,7 @@ function SetupGuide() {
       <div className="setup-heading">
         <div>
           <span className="eyebrow">BUILD YOUR CASE</span>
-          <h2 id="setup-title">Six steps to your scenario</h2>
+          <h2 id="setup-title">Nine steps to your scenario</h2>
         </div>
       </div>
       <p className="setup-intro">
@@ -1257,9 +1302,8 @@ function SetupGuide() {
         ))}
       </ol>
       <p className="setup-tip">
-        Want to test another idea? <strong>Duplicate</strong> your case, change
-        assumptions, then <strong>Compare</strong> to see what moved the
-        results. Click any result to open or hide its calculation.
+        Click any result to open or hide its calculation. To see what moved
+        between two cases, use <strong>Compare</strong>.
       </p>
     </section>
   );
@@ -3811,6 +3855,22 @@ export function App({
     setActive(copy.id);
     setNotice("Case duplicated. Your original is unchanged.");
   }
+  function startFresh() {
+    if (cases.length >= 50) {
+      setNotice(
+        onCasesChange
+          ? "You can save up to 50 cases. Remove one to make room."
+          : "You can save up to 50 cases. Download a backup to keep an archive.",
+      );
+      return;
+    }
+    const fresh = newCase(`Case ${cases.length + 1}`);
+    setCases([...cases, fresh]);
+    setActive(fresh.id);
+    setExpanded({});
+    setNotice("New case started from scratch. Your other cases are unchanged.");
+    document.getElementById("baseline")?.scrollIntoView({ behavior: "smooth" });
+  }
   function exportCases() {
     try {
       cases.forEach(validateCase);
@@ -4090,6 +4150,13 @@ export function App({
             ["shares", "Shares & EPS"],
             ["valuation", "Valuation"],
             ["peers", "Peers"],
+            ...(readOnly
+              ? []
+              : [
+                  publishControl ? ["share", "Share"] : null,
+                  ["another", "More cases"],
+                ]
+            ).filter(Boolean),
           ].map(([id, label]) => (
             <a
               className={nav === id ? "active" : ""}
@@ -4113,6 +4180,14 @@ export function App({
           <Shares {...commonProps} />
           <Valuation c={c} results={results} update={update} />
           <Peers c={c} results={results} />
+          {!readOnly && (
+            <FinishSection
+              c={c}
+              publishControl={publishControl}
+              onDuplicate={duplicate}
+              onNewCase={startFresh}
+            />
+          )}
           <footer>
             Neuronetics scenario workspace{" "}
             <span>Built for thoughtful assumptions.</span>

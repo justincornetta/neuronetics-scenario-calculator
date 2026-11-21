@@ -2768,6 +2768,30 @@ select:disabled {
   align-items: center;
   gap: 8px;
 }
+.share-cta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.share-cta p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.finish-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .private-dot,
 .published-dot {
   width: 8px;

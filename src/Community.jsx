@@ -32,30 +32,68 @@ function TagPill({ tag }) {
   return <span className={`tag-pill tag-${tag}`}>{TAGS[tag]}</span>;
 }
 
-// Toolbar button: shows whether this case is private or published, and opens
-// the publish settings.
-export function PublishStatus({ known, failed, publication, onOpen, onRetry }) {
+// Whether this case is private or published, with a way into the publish
+// settings. "cta" is the larger version at the end of the model.
+export function PublishStatus({
+  known,
+  failed,
+  publication,
+  onOpen,
+  onRetry,
+  variant,
+}) {
+  const cta = variant === "cta";
   if (!known)
-    return failed ? (
-      <button
-        type="button"
-        className="publish-button"
-        onClick={onRetry}
-        title="Couldn’t check whether this case is published. Try again."
-      >
-        <span className="private-dot" /> Publish · retry
-      </button>
-    ) : (
-      <button type="button" className="publish-button" disabled>
-        <span className="private-dot" /> Publish
-      </button>
+    return (
+      <div className={cta ? "share-cta" : "publish-status"}>
+        <button
+          type="button"
+          className={cta ? "primary publish-button" : "publish-button"}
+          onClick={failed ? onRetry : undefined}
+          disabled={!failed}
+          title={
+            failed
+              ? "Couldn’t check whether this case is published. Try again."
+              : undefined
+          }
+        >
+          <span className="private-dot" />{" "}
+          {failed
+            ? "Publish · retry"
+            : cta
+              ? "Share with Community"
+              : "Publish"}
+        </button>
+        {cta && (
+          <p role={failed ? "alert" : undefined}>
+            {failed
+              ? "Couldn’t check whether this case is published."
+              : "Checking whether this case is published…"}
+          </p>
+        )}
+      </div>
     );
   const visible = publication?.visible;
   const hint = !publication
-    ? "Only you can see this case. Publish it to Community."
+    ? "Only you can see this case."
     : visible
       ? "Published to Community. Members see your saved changes as you make them."
       : "Hidden from Community. Your publish settings are kept.";
+  if (cta)
+    return (
+      <div className="share-cta">
+        <button
+          type="button"
+          className={publication ? "publish-button" : "primary publish-button"}
+          onClick={onOpen}
+        >
+          {publication ? "Sharing settings" : "Share with Community"}
+        </button>
+        <p>
+          <span className={visible ? "published-dot" : "private-dot"} /> {hint}
+        </p>
+      </div>
+    );
   return (
     <button
       type="button"
