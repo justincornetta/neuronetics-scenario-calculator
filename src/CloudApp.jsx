@@ -11,7 +11,7 @@ import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
 import {
   CommunityPage,
-  PublishDialog,
+  SharePanel,
   PublishStatus,
   ViewingBanner,
 } from "./Community.jsx";
@@ -731,8 +731,7 @@ function CloudWorkspace({ session }) {
     // null until loaded; "error" if it could not be checked. Never assume
     // a case is private when its status is unknown.
     [publications, setPublications] = useState(null),
-    [pubAttempt, setPubAttempt] = useState(0),
-    [publishing, setPublishing] = useState(null);
+    [pubAttempt, setPubAttempt] = useState(0);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -1017,53 +1016,54 @@ function CloudWorkspace({ session }) {
         }
       />
     );
-  const publishCase =
-    publishing && publications && publications !== "error"
-      ? current.current.cases.find((c) => c.id === publishing)
-      : null;
+  const known = !!publications && publications !== "error";
+  const retryPublications = () => {
+    setPublications(null);
+    setPubAttempt((n) => n + 1);
+  };
   return (
-    <>
-      <App
-        key={appKey}
-        initialCases={current.current?.cases || loaded.cases}
-        initialActive={activeCase}
-        onActiveCaseChange={setActiveCase}
-        onCasesChange={changed}
-        cloudStatus={status}
-        accountBar={accountBar}
-        publishControl={(c, variant) => (
-          <PublishStatus
-            variant={variant}
-            known={publications && publications !== "error"}
+    <App
+      key={appKey}
+      initialCases={current.current?.cases || loaded.cases}
+      initialActive={activeCase}
+      onActiveCaseChange={setActiveCase}
+      onCasesChange={changed}
+      cloudStatus={status}
+      accountBar={accountBar}
+      publishControl={(c, variant) =>
+        variant === "cta" ? (
+          <SharePanel
+            key={`${c.id}-${known}`}
+            c={c}
+            known={known}
             failed={publications === "error"}
             publication={publications?.[c.id]}
-            onOpen={() => setPublishing(c.id)}
-            onRetry={() => {
-              setPublications(null);
-              setPubAttempt((n) => n + 1);
-            }}
+            username={username}
+            saved={saved}
+            onRetry={retryPublications}
+            onChange={(p) =>
+              setPublications((all) => {
+                const next = { ...all };
+                if (p) next[c.id] = p;
+                else delete next[c.id];
+                return next;
+              })
+            }
           />
-        )}
-      />
-      {publishCase && (
-        <PublishDialog
-          c={publishCase}
-          publication={publications?.[publishCase.id]}
-          username={username}
-          saved={saved}
-          onClose={() => setPublishing(null)}
-          onChange={(p) => {
-            setPublications((all) => {
-              const next = { ...all };
-              if (p) next[publishCase.id] = p;
-              else delete next[publishCase.id];
-              return next;
-            });
-            setPublishing(null);
-          }}
-        />
-      )}
-    </>
+        ) : (
+          <PublishStatus
+            known={known}
+            failed={publications === "error"}
+            publication={publications?.[c.id]}
+            onOpen={() =>
+              document
+                .getElementById("share")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          />
+        )
+      }
+    />
   );
 }
 

@@ -3,7 +3,7 @@ import { parseBackup, newCase } from '../../../src/model.js';
 import {
   INVITE_DAYS, emailProblem, isInviteCode, normalizeEmail, normalizeUsername, passwordProblem, usernameProblem,
 } from '../../../src/accounts.js';
-import { canonical, normalizePublishSettings, publishProblem, refreshPublished } from '../../../src/community.js';
+import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' };
@@ -58,7 +58,8 @@ async function join(body: any) {
   return reply({ email, username });
 }
 
-const ownPublication = (r: any) => ({ caseId: r.case_id, visible: r.visible, alias: r.alias || '', tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at });
+const PUB_COLUMNS = 'case_id,visible,alias,tag,notes,hide_name,hide_notes,hide_numbers,published_at,updated_at';
+const ownPublication = (r: any) => ({ caseId: r.case_id, visible: r.visible, alias: r.alias || '', tag: r.tag || '', notes: r.notes || '', hideName: !!r.hide_name, hideNotes: !!r.hide_notes, hideNumbers: !!r.hide_numbers, publishedAt: r.published_at, updatedAt: r.updated_at });
 
 const caseHashes = async (cases: any[]) => Object.fromEntries(await Promise.all(cases.map(async (c) => [c.id, await hash(canonical(c))])));
 
@@ -109,7 +110,7 @@ Deno.serve(async (req) => {
       return reply(row);
     }
     if (action === 'publications') {
-      const rows = check(await db.from('scenario_publications').select('case_id,visible,alias,tag,notes,published_at,updated_at').eq('owner_id', uid));
+      const rows = check(await db.from('scenario_publications').select(PUB_COLUMNS).eq('owner_id', uid));
       const saved = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).maybeSingle());
       const ids = new Set((saved?.document.cases || []).map((c: any) => c.id));
       return reply({ publications: rows.filter((r: any) => ids.has(r.case_id)).map(ownPublication) });
@@ -126,10 +127,10 @@ Deno.serve(async (req) => {
       const contentHash = await hash(canonical(snapshot));
       const existing = check(await db.from('scenario_publications').select('content_hash').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
       const now = new Date().toISOString();
-      const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, content_hash: contentHash, workspace_revision: saved.revision };
+      const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, hide_name: settings.hideName, hide_notes: settings.hideNotes, hide_numbers: settings.hideNumbers, content_hash: contentHash, workspace_revision: saved.revision };
       if (!existing) fields.published_at = now;
       if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
-      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select('case_id,visible,alias,tag,notes,published_at,updated_at').single());
+      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(PUB_COLUMNS).single());
       return reply({ publication: ownPublication(row) });
     }
     if (action === 'unpublish') {
@@ -139,7 +140,7 @@ Deno.serve(async (req) => {
     if (action === 'community') {
       const people = check(await db.from('app_members').select('user_id,username').eq('active', true));
       const nameOf = Object.fromEntries(people.map((m: any) => [m.user_id, m.username]));
-      const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));
+      const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,hide_name,hide_notes,hide_numbers,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));
       // Read each case from its owner's saved workspace: always current, and a
       // deleted case is simply not there.
       const owners = [...new Set(rows.map((r: any) => r.owner_id))];
@@ -148,11 +149,15 @@ Deno.serve(async (req) => {
       const live = rows.filter((r: any) => caseOf.has(`${r.owner_id}|${r.case_id}`));
       const entries = await Promise.all(live.map(async (r: any) => {
         const snapshot = caseOf.get(`${r.owner_id}|${r.case_id}`);
-        const shownAs = r.alias || nameOf[r.owner_id] || 'Member';
-        // An opaque key per person and shown name, so an alias is never linked to a username.
-        const person = (await hash(`${r.owner_id}|${shownAs}`)).slice(0, 16);
+        const shownAs = r.hide_name ? ANONYMOUS : r.alias || nameOf[r.owner_id] || 'Member';
+        // An opaque key per person and shown name, so an alias is never linked
+        // to a username. Each anonymous case gets its own key, so anonymous
+        // cases can't be tied to each other or to the member.
+        const person = (await hash(r.hide_name ? `anonymous|${r.id}` : `${r.owner_id}|${shownAs}`)).slice(0, 16);
         const mine = r.owner_id === uid;
-        return { id: r.id, person, shownAs, mine, ...(mine ? { caseId: r.case_id } : {}), name: snapshot.name, tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at, snapshot };
+        // Hidden notes and numbers are removed here, before anything is sent.
+        const view = sharedView(snapshot, { hideName: r.hide_name, hideNotes: r.hide_notes, hideNumbers: r.hide_numbers });
+        return { id: r.id, person, shownAs, mine, ...(mine ? { caseId: r.case_id } : {}), name: snapshot.name, tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at, ...view };
       }));
       return reply({ entries });
     }

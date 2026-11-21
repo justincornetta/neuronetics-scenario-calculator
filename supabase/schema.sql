@@ -75,6 +75,10 @@ create table public.scenario_publications (
   alias text check (alias is null or char_length(alias) between 2 and 40),
   tag text check (tag is null or tag in ('base','bull','bear')),
   notes text check (notes is null or char_length(notes) <= 1000),
+  -- Sharing choices, applied by scenario-api before anything is sent.
+  hide_name boolean not null default false,
+  hide_notes boolean not null default false,
+  hide_numbers boolean not null default false,
   -- The case itself is read from the owner's workspace, so a deleted case can
   -- never stay visible. content_hash tracks when it last changed, and
   -- workspace_revision keeps an older save from overwriting a newer one.

@@ -9,7 +9,9 @@ import {
   normalizePublishSettings,
   publishProblem,
   refreshPublished,
+  sharedView,
 } from "../src/community.js";
+import { seedNotes } from "../src/seedNotes.js";
 
 test("publish settings are cleaned and checked", () => {
   assert.deepEqual(
@@ -19,7 +21,15 @@ test("publish settings are cleaned and checked", () => {
       notes: " hi\r\nthere ",
       extra: 1,
     }),
-    { visible: true, alias: "Clinic watcher", tag: "", notes: "hi\nthere" },
+    {
+      visible: true,
+      alias: "Clinic watcher",
+      tag: "",
+      notes: "hi\nthere",
+      hideName: false,
+      hideNotes: false,
+      hideNumbers: false,
+    },
   );
   assert.equal(normalizePublishSettings({ visible: false }).visible, false);
   assert.equal(publishProblem({ alias: "", tag: "bull" }), null);
@@ -101,4 +111,67 @@ test("discounted-target cases have no FY2026 implied price, like the summary bar
   c.valuation.mode = "future";
   assert.equal(caseMetrics(c, 2026).price, null);
   assert.ok(Number.isFinite(caseMetrics(c, 2028).price));
+});
+
+test("hide choices are applied before anything is shared", () => {
+  const c = newCase();
+  const seedKey = Object.keys(seedNotes)[0];
+  c.notes = {
+    ...c.notes,
+    [seedKey]: "my private take",
+    "my-own-row": "secret",
+  };
+  assert.equal(
+    normalizePublishSettings({ hideName: "yes" }).hideName,
+    false,
+    "only a real true hides",
+  );
+
+  const full = sharedView(c, {});
+  assert.equal(full.snapshot.notes["my-own-row"], "secret");
+
+  const noNotes = sharedView(c, { hideNotes: true });
+  assert.equal(noNotes.snapshot.notes[seedKey], seedNotes[seedKey]);
+  assert.equal(noNotes.snapshot.notes["my-own-row"], undefined);
+  assert.ok(!JSON.stringify(noNotes).includes("secret"));
+  assert.ok(!JSON.stringify(noNotes).includes("my private take"));
+  assert.equal(
+    c.notes["my-own-row"],
+    "secret",
+    "the owner's case is untouched",
+  );
+
+  const priceOnly = sharedView(c, { hideNumbers: true });
+  assert.equal(priceOnly.snapshot, undefined);
+  assert.equal(priceOnly.numbersHidden, true);
+  assert.deepEqual(Object.keys(priceOnly.prices), ["2026", "2027", "2028"]);
+  assert.equal(priceOnly.prices[2028], caseMetrics(c, 2028).price);
+  assert.ok(!JSON.stringify(priceOnly).includes("secret"));
+});
+
+test("price-only cases show a price and count only toward the price median", () => {
+  const c = newCase();
+  const full = {
+    id: "a",
+    person: "p1",
+    shownAs: "A",
+    updatedAt: "2026-11-20T00:00:00Z",
+    ...sharedView(c, {}),
+  };
+  const priceOnly = {
+    id: "b",
+    person: "p2",
+    shownAs: "Anonymous member",
+    updatedAt: "2026-11-21T00:00:00Z",
+    prices: { 2028: 5 },
+  };
+  const t = communityTable([full, priceOnly], 2028);
+  const row = t.groups.flatMap((g) => g.rows).find((r) => r.id === "b");
+  assert.deepEqual(row.metrics, {
+    revenue: null,
+    op: null,
+    eps: null,
+    price: 5,
+  });
+  assert.equal(t.medians.revenue, caseMetrics(c, 2028).revenue);
 });

@@ -10,7 +10,7 @@ import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { newCase } from "../src/model.js";
-import { canonical, normalizePublishSettings, publishProblem, refreshPublished } from "../src/community.js";
+import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from "../src/community.js";
 import { createHash } from "node:crypto";
 import {
   INVITE_DAYS,
@@ -57,13 +57,14 @@ function seedPublished(id, c, settings, daysAgo) {
   const a = accounts.get(id);
   a.workspace.document.cases.push(c);
   const at = new Date(Date.now() - daysAgo * 864e5).toISOString();
-  publications.push({ id: crypto.randomUUID(), ownerId: id, caseId: c.id, visible: true, alias: "", tag: "", notes: "", ...settings, hash: hashOf(c), publishedAt: at, updatedAt: at });
+  publications.push({ id: crypto.randomUUID(), ownerId: id, caseId: c.id, visible: true, alias: "", tag: "", notes: "", hideName: false, hideNotes: false, hideNumbers: false, ...settings, hash: hashOf(c), publishedAt: at, updatedAt: at });
 }
 const mariaId = addAccount("maria_k@example.com", "maria_k", "fixture-pass");
 seedPublished(mariaId, tweak(newCase(), "TMS adoption keeps climbing", 18, 9, 24), { tag: "bull", notes: "Assumes NeuroStar utilisation recovers in 2027 as the adolescent label and SPRAVATO pairing drive new systems." }, 1);
 seedPublished(mariaId, tweak(newCase(), "Steady state", 8, 6, 18), { tag: "base" }, 3);
 const samId = addAccount("sam@example.com", "sam_p", "fixture-pass");
 seedPublished(samId, tweak(newCase(), "Clinic margins stall", 2, 1, 12), { tag: "bear", alias: "Clinic watcher", notes: "Greenbrook SG&A stays sticky; no operating leverage before 2028." }, 2);
+seedPublished(samId, tweak(newCase(), "Quiet upside", 12, 7, 20), { hideName: true, hideNumbers: true }, 4);
 
 invites.push({ id: crypto.randomUUID(), code: "b".repeat(64), label: "QA invite", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(), usedAt: null, usedBy: null, revoked: false, createdBy: ownerId });
 
@@ -113,7 +114,7 @@ function api(b, me) {
     for (const id of removed) publications.splice(publications.findIndex((p) => p.ownerId === me.id && p.caseId === id), 1);
     return [200, { revision: me.workspace.revision, updated_at: me.workspace.updated_at }];
   }
-  const own = (p) => ({ caseId: p.caseId, visible: p.visible, alias: p.alias, tag: p.tag, notes: p.notes, publishedAt: p.publishedAt, updatedAt: p.updatedAt });
+  const own = (p) => ({ caseId: p.caseId, visible: p.visible, alias: p.alias, tag: p.tag, notes: p.notes, hideName: p.hideName, hideNotes: p.hideNotes, hideNumbers: p.hideNumbers, publishedAt: p.publishedAt, updatedAt: p.updatedAt });
   if (b.action === "publications" && process.env.FIXTURE_FAIL_PUBLICATIONS) return [500, { error: "Fixture: publications unavailable" }];
   if (b.action === "publications") return [200, { publications: publications.filter((p) => p.ownerId === me.id && caseIn(me, p.caseId)).map(own) }];
   if (b.action === "publish") {
@@ -140,9 +141,10 @@ function api(b, me) {
         .filter((p) => p.visible && accounts.get(p.ownerId)?.active && caseIn(accounts.get(p.ownerId), p.caseId))
         .map((p) => {
           const snapshot = caseIn(accounts.get(p.ownerId), p.caseId);
-          const shownAs = p.alias || accounts.get(p.ownerId).username;
+          const shownAs = p.hideName ? ANONYMOUS : p.alias || accounts.get(p.ownerId).username;
           const mine = p.ownerId === me.id;
-          return { id: p.id, person: createHash("sha256").update(`${p.ownerId}|${shownAs}`).digest("hex").slice(0, 16), shownAs, mine, ...(mine ? { caseId: p.caseId } : {}), name: snapshot.name, tag: p.tag, notes: p.notes, publishedAt: p.publishedAt, updatedAt: p.updatedAt, snapshot };
+          const person = createHash("sha256").update(p.hideName ? `anonymous|${p.id}` : `${p.ownerId}|${shownAs}`).digest("hex").slice(0, 16);
+          return { id: p.id, person, shownAs, mine, ...(mine ? { caseId: p.caseId } : {}), name: snapshot.name, tag: p.tag, notes: p.notes, publishedAt: p.publishedAt, updatedAt: p.updatedAt, ...sharedView(snapshot, p) };
         }),
     }];
   if (me.role !== "owner") return [403, { error: "Only the owner can manage invites." }];

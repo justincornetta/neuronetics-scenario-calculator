@@ -2768,20 +2768,6 @@ select:disabled {
   align-items: center;
   gap: 8px;
 }
-.share-cta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-}
-.share-cta p {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
 .finish-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2803,40 +2789,51 @@ select:disabled {
 .published-dot {
   background: #4f7a3a;
 }
-.publish-modal {
-  max-width: 520px;
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
+.share-panel {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
-.publish-modal h2 {
-  margin-bottom: 4px;
+.share-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.publish-case {
-  font-weight: 600;
-  margin-bottom: 10px;
+.share-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 .publish-explainer {
+  margin: 0;
   font-size: 13px;
   color: var(--ink-soft);
   background: var(--soft);
   border-radius: 6px;
   padding: 10px 12px;
 }
-.publish-modal fieldset {
+.share-panel fieldset {
   border: 0;
   padding: 0;
-  margin: 0 0 16px;
+  margin: 0;
 }
-.publish-modal legend {
+.share-panel legend {
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
-.publish-modal label.check-row {
+.share-panel label.check-row {
   flex-direction: row;
   align-items: flex-start;
   gap: 10px;
   padding: 4px 0;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+}
+.share-panel label.check-row input {
+  margin-top: 3px;
 }
 .check-row small {
   display: block;
@@ -2857,12 +2854,30 @@ select:disabled {
 .tag-choice button {
   min-width: 64px;
 }
-.publish-modal textarea {
+.share-panel textarea {
   min-height: 80px;
 }
-.publish-modal .unpublish {
-  margin-right: auto;
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.share-actions .unpublish {
   color: var(--danger);
+}
+.share-done {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4f7a3a;
+}
+.case-name {
+  font-weight: 600;
+}
+.price-only {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 .tag-pill {
   display: inline-block;
@@ -3098,4 +3113,21 @@ select:disabled {
     padding: 14px 16px;
     gap: 10px;
   }
+}
+.rename-intro {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.hidden-value {
+  font-size: 12px;
+  color: var(--muted);
+}
+.share-private {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.share-private p {
+  margin: 0;
 }

@@ -3,6 +3,7 @@
 // owner's workspace refreshes the published copy, and deleting the case
 // unpublishes it.
 import { calculate, valueCase } from "./model.js";
+import { seedNotes } from "./seedNotes.js";
 
 export const TAGS = { base: "Base", bull: "Bull", bear: "Bear" };
 export const ALIAS_MAX = 40;
@@ -24,6 +25,39 @@ export function normalizePublishSettings(input = {}) {
     notes: String(input.notes ?? "")
       .replace(/\r\n/g, "\n")
       .trim(),
+    hideName: input.hideName === true,
+    hideNotes: input.hideNotes === true,
+    hideNumbers: input.hideNumbers === true,
+  };
+}
+
+export const ANONYMOUS = "Anonymous member";
+
+// Row notes with the member's own writing removed: notes they added are
+// dropped and edited starter notes go back to the shared starter text.
+export function starterNotesOnly(notes = {}) {
+  return Object.fromEntries(
+    Object.keys(notes)
+      .filter((k) => Object.hasOwn(seedNotes, k))
+      .map((k) => [k, seedNotes[k]]),
+  );
+}
+
+// What members receive for one published case, applying the owner's hide
+// choices. Runs on the server, so hidden parts never leave it.
+export function sharedView(snapshot, settings) {
+  const s = normalizePublishSettings(settings);
+  if (s.hideNumbers)
+    return {
+      numbersHidden: true,
+      prices: Object.fromEntries(
+        COMMUNITY_YEARS.map((y) => [y, caseMetrics(snapshot, y).price]),
+      ),
+    };
+  return {
+    snapshot: s.hideNotes
+      ? { ...snapshot, notes: starterNotesOnly(snapshot.notes) }
+      : snapshot,
   };
 }
 
@@ -124,7 +158,9 @@ export function median(values) {
 export function communityTable(entries, year) {
   const rows = entries.map((e) => ({
     ...e,
-    metrics: caseMetrics(e.snapshot, year),
+    metrics: e.snapshot
+      ? caseMetrics(e.snapshot, year)
+      : { revenue: null, op: null, eps: null, price: e.prices?.[year] ?? null },
   }));
   const medians = Object.fromEntries(
     COMMUNITY_METRICS.map(({ key }) => [

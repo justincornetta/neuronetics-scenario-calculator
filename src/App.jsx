@@ -3769,6 +3769,7 @@ export function App({
     [nav, setNav] = useState("baseline"),
     [summaryYear, setSummaryYear] = useState(2028),
     [rename, setRename] = useState(false),
+    [renameIntro, setRenameIntro] = useState(""),
     [name, setName] = useState(""),
     [notice, setNotice] = useState(""),
     [removed, setRemoved] = useState(null);
@@ -3851,9 +3852,21 @@ export function App({
       id: crypto.randomUUID(),
       name: `${c.name.slice(0, 85)} copy`,
     };
-    setCases([...cases, copy]);
-    setActive(copy.id);
-    setNotice("Case duplicated. Your original is unchanged.");
+    openNewCase(
+      copy,
+      `This is a copy of “${c.name}”. Your original is unchanged. Give the copy its own name.`,
+    );
+  }
+  // A new case opens at the top with its name ready to change, so it's clear
+  // which case you're now editing.
+  function openNewCase(next, intro) {
+    setCases([...cases, next]);
+    setActive(next.id);
+    setExpanded({});
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setName(next.name);
+    setRenameIntro(intro);
+    setRename(true);
   }
   function startFresh() {
     if (cases.length >= 50) {
@@ -3865,11 +3878,10 @@ export function App({
       return;
     }
     const fresh = newCase(`Case ${cases.length + 1}`);
-    setCases([...cases, fresh]);
-    setActive(fresh.id);
-    setExpanded({});
-    setNotice("New case started from scratch. Your other cases are unchanged.");
-    document.getElementById("baseline")?.scrollIntoView({ behavior: "smooth" });
+    openNewCase(
+      fresh,
+      "This is a new case with the starting assumptions. Your other cases are unchanged. Give it a name.",
+    );
   }
   function exportCases() {
     try {
@@ -3965,6 +3977,7 @@ export function App({
                 className="icon-button"
                 onClick={() => {
                   setName(c.name);
+                  setRenameIntro("");
                   setRename(true);
                 }}
                 aria-label="Rename current case"
@@ -4230,11 +4243,15 @@ export function App({
               }
             }}
           >
-            <h2 id="rename-title">Name this case</h2>
+            <h2 id="rename-title">
+              {renameIntro ? "Name your new case" : "Name this case"}
+            </h2>
+            {renameIntro && <p className="rename-intro">{renameIntro}</p>}
             <label>
               Scenario name
               <ModelInput
                 autoFocus
+                onFocus={(e) => e.target.select()}
                 maxLength={100}
                 value={name}
                 onChange={(e) => setName(e.target.value)}

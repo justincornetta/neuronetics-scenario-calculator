@@ -32,281 +32,352 @@ function TagPill({ tag }) {
   return <span className={`tag-pill tag-${tag}`}>{TAGS[tag]}</span>;
 }
 
-// Whether this case is private or published, with a way into the publish
-// settings. "cta" is the larger version at the end of the model.
-export function PublishStatus({
-  known,
-  failed,
-  publication,
-  onOpen,
-  onRetry,
-  variant,
-}) {
-  const cta = variant === "cta";
-  if (!known)
-    return (
-      <div className={cta ? "share-cta" : "publish-status"}>
-        <button
-          type="button"
-          className={cta ? "primary publish-button" : "publish-button"}
-          onClick={failed ? onRetry : undefined}
-          disabled={!failed}
-          title={
-            failed
-              ? "Couldn’t check whether this case is published. Try again."
-              : undefined
-          }
-        >
-          <span className="private-dot" />{" "}
-          {failed
-            ? "Publish · retry"
-            : cta
-              ? "Share with Community"
-              : "Publish"}
-        </button>
-        {cta && (
-          <p role={failed ? "alert" : undefined}>
-            {failed
-              ? "Couldn’t check whether this case is published."
-              : "Checking whether this case is published…"}
-          </p>
-        )}
-      </div>
-    );
-  const visible = publication?.visible;
-  const hint = !publication
+const statusText = (publication) =>
+  !publication
     ? "Only you can see this case."
-    : visible
-      ? "Published to Community. Members see your saved changes as you make them."
-      : "Hidden from Community. Your publish settings are kept.";
-  if (cta)
-    return (
-      <div className="share-cta">
-        <button
-          type="button"
-          className={publication ? "publish-button" : "primary publish-button"}
-          onClick={onOpen}
-        >
-          {publication ? "Sharing settings" : "Share with Community"}
-        </button>
-        <p>
-          <span className={visible ? "published-dot" : "private-dot"} /> {hint}
-        </p>
-      </div>
-    );
+    : !publication.visible
+      ? "Hidden from Community. Your sharing settings are kept."
+      : publication.hideNumbers
+        ? "Shared with Community: your target price only."
+        : "Shared with Community. Members see your saved changes as you make them.";
+
+// Toolbar button: whether this case is private or shared. It takes you to
+// the sharing section at the end of the model.
+export function PublishStatus({ known, failed, publication, onOpen }) {
+  const visible = publication?.visible;
+  const label = !known
+    ? "Share"
+    : !publication
+      ? "Share"
+      : visible
+        ? "Shared"
+        : "Hidden";
+  const hint = !known
+    ? failed
+      ? "Couldn’t check whether this case is shared."
+      : "Checking whether this case is shared…"
+    : statusText(publication);
   return (
     <button
       type="button"
       className="publish-button"
       onClick={onOpen}
       title={hint}
-      aria-label={`${!publication ? "Publish" : visible ? "Published" : "Hidden"}. ${hint}`}
+      aria-label={`${label}. ${hint} Go to sharing settings.`}
     >
       <span className={visible ? "published-dot" : "private-dot"} />
-      {!publication ? "Publish" : visible ? "Published" : "Hidden"}
+      {label}
     </button>
   );
 }
 
-function trapTab(e) {
-  if (e.key !== "Tab") return;
-  const nodes = [
-    ...e.currentTarget.querySelectorAll("input,button,textarea"),
-  ].filter((n) => !n.disabled);
-  const first = nodes[0],
-    last = nodes.at(-1);
-  if (e.shiftKey && document.activeElement === first) {
-    e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault();
-    first.focus();
-  }
+function Check({ checked, onChange, title, hint, disabled }) {
+  return (
+    <label className="check-row">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>
+        {title}
+        {hint && <small>{hint}</small>}
+      </span>
+    </label>
+  );
 }
 
-export function PublishDialog({
+// Section 8: share this case with Community, choosing what to hide. The
+// server enforces every hide choice; nothing hidden is sent to members.
+export function SharePanel({
   c,
+  known,
+  failed,
   publication,
   username,
   saved,
-  onClose,
+  onRetry,
   onChange,
 }) {
-  const [visible, setVisible] = useState(publication?.visible ?? true),
+  const [mode, setMode] = useState(publication?.visible ? "public" : "private"),
     [useAlias, setUseAlias] = useState(!!publication?.alias),
     [alias, setAlias] = useState(publication?.alias || ""),
     [tag, setTag] = useState(publication?.tag || ""),
     [notes, setNotes] = useState(publication?.notes || ""),
+    [hideName, setHideName] = useState(!!publication?.hideName),
+    [hideNotes, setHideNotes] = useState(!!publication?.hideNotes),
+    [hideNumbers, setHideNumbers] = useState(!!publication?.hideNumbers),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(null);
-  async function run(task) {
+    [error, setError] = useState(null),
+    [done, setDone] = useState("");
+  if (!known)
+    return (
+      <div className="share-panel" role={failed ? "alert" : undefined}>
+        <p className="share-status">
+          <span className="private-dot" />
+          {failed
+            ? "Couldn’t check whether this case is shared."
+            : "Checking whether this case is shared…"}
+        </p>
+        {failed && (
+          <button type="button" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  async function run(task, message) {
     setBusy(true);
     setError(null);
+    setDone("");
     try {
       await task();
+      setDone(message);
     } catch (e) {
       setError({ message: e.message, field: e.field });
-      setBusy(false);
     }
+    setBusy(false);
   }
   const aliasError = error?.field === "alias" ? error.message : "";
+  const shownAs = hideName
+    ? "Anonymous member"
+    : useAlias
+      ? alias.trim() || "your chosen name"
+      : username;
+  const sees = hideNumbers
+    ? `Members see your target price for each year, under ${shownAs}. Your assumptions, results and notes stay private.`
+    : `Members can open this case read-only, under ${shownAs}, and expand every calculation${hideNotes ? ". Your row notes stay private" : ", including your row notes"}. It stays live: they see your saved changes. Nobody else can edit it.`;
   return (
-    <div className="modal-backdrop" onClick={busy ? undefined : onClose}>
-      <form
-        className="modal publish-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="publish-title"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && !busy) onClose();
-          trapTab(e);
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
+    <form
+      className="share-panel"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(
+          async () => {
             const { publication: next } = await cloudCall("publish", {
               caseId: c.id,
               settings: {
-                visible,
-                alias: useAlias ? alias : "",
+                visible: true,
+                alias: useAlias && !hideName ? alias : "",
                 tag,
                 notes,
+                hideName,
+                hideNotes,
+                hideNumbers,
               },
             });
             onChange(next);
-          });
-        }}
-      >
-        <h2 id="publish-title">
-          {publication ? "Publish settings" : "Publish to Community"}
-        </h2>
-        <p className="publish-case">“{c.name}”</p>
-        <p className="publish-explainer">
-          Members can open this case read-only and expand every calculation,
-          including your row notes. It stays live: when you edit the case, they
-          see the saved changes. Nobody else can edit it.
-        </p>
-        {publication && (
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={visible}
-              onChange={(e) => setVisible(e.target.checked)}
-            />
-            <span>
-              Show in Community
-              <small>Untick to hide it for now and keep these settings.</small>
-            </span>
-          </label>
-        )}
-        <fieldset>
-          <legend>Show my name as</legend>
-          <label className="check-row">
-            <input
-              type="radio"
-              name="shown-as"
-              checked={!useAlias}
-              onChange={() => setUseAlias(false)}
-            />
-            <span>My username ({username})</span>
-          </label>
-          <label className="check-row">
-            <input
-              type="radio"
-              name="shown-as"
-              checked={useAlias}
-              onChange={() => setUseAlias(true)}
-            />
-            <span>A different name</span>
-          </label>
-          {useAlias && (
-            <label className="alias-field">
-              <span className="sr-only">Name to show</span>
-              <input
-                autoFocus
-                maxLength={ALIAS_MAX}
-                value={alias}
-                placeholder="For example, Clinic watcher"
-                aria-invalid={aliasError ? true : undefined}
-                onChange={(e) => setAlias(e.target.value)}
-              />
-              {aliasError ? (
-                <small className="field-error">{aliasError}</small>
-              ) : (
-                <small className="field-hint">
-                  Cases you publish under this name are grouped together.
-                </small>
-              )}
-            </label>
-          )}
-        </fieldset>
-        <fieldset>
-          <legend>Label (optional)</legend>
-          <div className="segmented tag-choice">
-            {[["", "None"], ...Object.entries(TAGS)].map(([k, l]) => (
-              <button
-                type="button"
-                key={k || "none"}
-                aria-pressed={tag === k}
-                onClick={() => setTag(k)}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <label>
-          Note for viewers (optional)
-          <textarea
-            maxLength={PUBLISH_NOTES_MAX}
-            value={notes}
-            placeholder="What is the main idea behind this case?"
-            onChange={(e) => setNotes(e.target.value)}
+          },
+          publication ? "Sharing settings saved." : "Shared with Community.",
+        );
+      }}
+    >
+      <fieldset>
+        <legend>Who can see this case?</legend>
+        <label className="check-row">
+          <input
+            type="radio"
+            name="share-mode"
+            checked={mode === "private"}
+            onChange={() => {
+              setMode("private");
+              setDone("");
+            }}
           />
-          <small className="field-hint">
-            {notes.length} / {PUBLISH_NOTES_MAX}
-          </small>
+          <span>
+            Private
+            <small>Only you can see it.</small>
+          </span>
         </label>
-        {error && !aliasError && (
-          <p className="field-error" role="alert">
-            {error.message}
+        <label className="check-row">
+          <input
+            type="radio"
+            name="share-mode"
+            checked={mode === "public"}
+            onChange={() => {
+              setMode("public");
+              setDone("");
+            }}
+          />
+          <span>
+            Share with Community
+            <small>Members can see it. You choose how much.</small>
+          </span>
+        </label>
+      </fieldset>
+      {mode === "private" ? (
+        <div className="share-private">
+          {publication?.visible ? (
+            <>
+              <p>
+                This case is currently shared with Community. Make it private to
+                remove it from Community.
+              </p>
+              <div className="share-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await cloudCall("unpublish", { caseId: c.id });
+                      onChange(null);
+                    }, "")
+                  }
+                >
+                  {busy ? "Saving…" : "Make private"}
+                </button>
+              </div>
+              {error && (
+                <p className="field-error" role="alert">
+                  {error.message}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="share-status" role="status">
+              <span className="private-dot" />
+              This case is private. Only you can see it. No one else, including
+              other members, can see your model, numbers or notes.
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
+          <p className="share-status" role="status">
+            <span
+              className={publication?.visible ? "published-dot" : "private-dot"}
+            />
+            {publication?.visible
+              ? statusText(publication)
+              : "Not shared yet. Choose what to share, then select Share with Community."}
           </p>
-        )}
-        {!saved && (
-          <p className="field-hint" role="status">
-            Waiting for your latest changes to save…
-          </p>
-        )}
-        <div>
-          {publication && (
+          <fieldset>
+            <legend>Choose what you share</legend>
+            <Check
+              checked={hideName}
+              onChange={setHideName}
+              title="Hide my name"
+              hint="Shown as “Anonymous member”."
+            />
+            <Check
+              checked={hideNotes || hideNumbers}
+              disabled={hideNumbers}
+              onChange={setHideNotes}
+              title="Hide my notes"
+              hint="Your row notes stay private. The starter guidance notes still show."
+            />
+            <Check
+              checked={hideNumbers}
+              onChange={setHideNumbers}
+              title="Hide my numbers"
+              hint="Only show my target price. Members can’t open the model."
+            />
+          </fieldset>
+          {!hideName && (
+            <fieldset>
+              <legend>Show my name as</legend>
+              <label className="check-row">
+                <input
+                  type="radio"
+                  name="shown-as"
+                  checked={!useAlias}
+                  onChange={() => setUseAlias(false)}
+                />
+                <span>My username ({username})</span>
+              </label>
+              <label className="check-row">
+                <input
+                  type="radio"
+                  name="shown-as"
+                  checked={useAlias}
+                  onChange={() => setUseAlias(true)}
+                />
+                <span>A different name</span>
+              </label>
+              {useAlias && (
+                <label className="alias-field">
+                  <span className="sr-only">Name to show</span>
+                  <input
+                    maxLength={ALIAS_MAX}
+                    value={alias}
+                    placeholder="For example, Clinic watcher"
+                    aria-invalid={aliasError ? true : undefined}
+                    onChange={(e) => setAlias(e.target.value)}
+                  />
+                  {aliasError ? (
+                    <small className="field-error">{aliasError}</small>
+                  ) : (
+                    <small className="field-hint">
+                      Cases you share under this name are grouped together.
+                    </small>
+                  )}
+                </label>
+              )}
+            </fieldset>
+          )}
+          <fieldset>
+            <legend>Label (optional)</legend>
+            <div className="segmented tag-choice">
+              {[["", "None"], ...Object.entries(TAGS)].map(([k, l]) => (
+                <button
+                  type="button"
+                  key={k || "none"}
+                  aria-pressed={tag === k}
+                  onClick={() => setTag(k)}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="share-note">
+            Note for viewers (optional)
+            <textarea
+              maxLength={PUBLISH_NOTES_MAX}
+              value={notes}
+              placeholder="What is the main idea behind this case?"
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <small className="field-hint">
+              {notes.length} / {PUBLISH_NOTES_MAX}
+            </small>
+          </label>
+          <p className="publish-explainer">{sees}</p>
+          {error && !aliasError && (
+            <p className="field-error" role="alert">
+              {error.message}
+            </p>
+          )}
+          {!saved && (
+            <p className="field-hint" role="status">
+              Waiting for your latest changes to save…
+            </p>
+          )}
+          {done && !error && (
+            <p className="share-done" role="status">
+              {done}
+            </p>
+          )}
+          <div className="share-actions">
             <button
-              type="button"
-              className="unpublish"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await cloudCall("unpublish", { caseId: c.id });
-                  onChange(null);
-                })
+              className="primary"
+              type="submit"
+              disabled={
+                busy || !saved || (useAlias && !hideName && !alias.trim())
               }
             >
-              Unpublish
+              {busy
+                ? "Saving…"
+                : publication
+                  ? "Save sharing settings"
+                  : "Share with Community"}
             </button>
-          )}
-          <button type="button" disabled={busy} onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="primary"
-            type="submit"
-            disabled={busy || !saved || (useAlias && !alias.trim())}
-          >
-            {busy ? "Saving…" : publication ? "Save settings" : "Publish"}
-          </button>
-        </div>
-      </form>
-    </div>
+          </div>
+        </>
+      )}
+    </form>
   );
 }
 
@@ -314,6 +385,7 @@ export function PublishDialog({
 // a backup is upgraded, and leave out any that no longer validate.
 function upgrade(entries) {
   return entries.flatMap((e) => {
+    if (!e.snapshot) return [e];
     try {
       const [snapshot] = parseBackup(
         JSON.stringify({ version: 1, cases: [e.snapshot] }),
@@ -346,9 +418,13 @@ export function CommunityPage({ onView, onOpenMine }) {
     () => (entries ? communityTable(entries, year) : null),
     [entries, year],
   );
-  const cell = (r, m) => (
+  const cell = (r, m, hidden) => (
     <td key={m.key} className="num">
-      {format(r[m.key], m.unit)}
+      {hidden && m.key !== "price" ? (
+        <span className="hidden-value">Hidden</span>
+      ) : (
+        format(r[m.key], m.unit)
+      )}
     </td>
   );
   return (
@@ -359,7 +435,7 @@ export function CommunityPage({ onView, onOpenMine }) {
             Community scenarios
           </h1>
           <p>
-            Cases that members have published. Open one to see its full model,
+            Cases that members have shared. Open one to see its full model,
             read-only. Numbers update when their owners save changes.
           </p>
         </div>
@@ -395,9 +471,9 @@ export function CommunityPage({ onView, onOpenMine }) {
         <div className="community-empty">
           <h2>Nothing published yet</h2>
           <p>
-            Open one of your cases and choose{" "}
-            <strong>Publish to Community</strong> below the summary numbers. It
-            will show up here for every member.
+            Open one of your cases and go to{" "}
+            <strong>8. Share with the community</strong> at the end of the
+            model. It will show up here for every member.
           </p>
           <button className="primary" onClick={onOpenMine}>
             Go to my scenarios
@@ -452,26 +528,36 @@ export function CommunityPage({ onView, onOpenMine }) {
                 {g.rows.map((r) => (
                   <tr key={r.id} className="case-row">
                     <th scope="row">
-                      <button
-                        type="button"
-                        className="case-link"
-                        onClick={() => onView(r)}
-                      >
-                        {r.name}
-                      </button>
+                      {r.snapshot ? (
+                        <button
+                          type="button"
+                          className="case-link"
+                          onClick={() => onView(r)}
+                        >
+                          {r.name}
+                        </button>
+                      ) : (
+                        <span className="case-name">{r.name}</span>
+                      )}
                       <TagPill tag={r.tag} />
                       {r.notes && <p className="case-note">{r.notes}</p>}
                     </th>
-                    {COMMUNITY_METRICS.map((m) => cell(r.metrics, m))}
+                    {COMMUNITY_METRICS.map((m) =>
+                      cell(r.metrics, m, !r.snapshot),
+                    )}
                     <td className="updated">{whenUpdated(r.updatedAt)}</td>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => onView(r)}
-                        aria-label={`View ${r.name}`}
-                      >
-                        View
-                      </button>
+                      {r.snapshot ? (
+                        <button
+                          type="button"
+                          onClick={() => onView(r)}
+                          aria-label={`View ${r.name}`}
+                        >
+                          View
+                        </button>
+                      ) : (
+                        <span className="price-only">Target price only</span>
+                      )}
                     </td>
                   </tr>
                 ))}
