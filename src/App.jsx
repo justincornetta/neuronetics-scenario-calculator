@@ -3797,7 +3797,9 @@ export function App({
   function duplicate() {
     if (cases.length >= 50) {
       setNotice(
-        "You can save up to 50 cases. Download a backup to keep an archive.",
+        onCasesChange
+          ? "You can save up to 50 cases. Remove one to make room."
+          : "You can save up to 50 cases. Download a backup to keep an archive.",
       );
       return;
     }
@@ -4015,29 +4017,31 @@ export function App({
             All dollars and shares in millions, except per-share values
           </span>
         </div>
-        <div className="backup-actions" hidden={readOnly}>
-          <button
-            className="backup-button"
-            onClick={exportCases}
-            aria-describedby={
-              !readOnly && !onCasesChange ? "backup-help" : undefined
-            }
-          >
-            <DownloadSimple size={18} /> Download backup
-          </button>
-          {!readOnly && (
-            <button onClick={() => upload.current?.click()}>
-              <UploadSimple size={18} /> Restore backup
+        {!readOnly && !onCasesChange && (
+          <div className="backup-actions">
+            <button
+              className="backup-button"
+              onClick={exportCases}
+              aria-describedby={
+                !readOnly && !onCasesChange ? "backup-help" : undefined
+              }
+            >
+              <DownloadSimple size={18} /> Download backup
             </button>
-          )}
-          <ModelInput
-            hidden
-            ref={upload}
-            type="file"
-            accept=".json,application/json"
-            onChange={importCases}
-          />
-        </div>
+            {!readOnly && (
+              <button onClick={() => upload.current?.click()}>
+                <UploadSimple size={18} /> Restore backup
+              </button>
+            )}
+            <ModelInput
+              hidden
+              ref={upload}
+              type="file"
+              accept=".json,application/json"
+              onChange={importCases}
+            />
+          </div>
+        )}
       </div>
       {warning && (
         <div className="status-banner" role="alert">
