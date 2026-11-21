@@ -170,7 +170,7 @@ h4 {
   padding: 14px 30px;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 20px;
   border-bottom: 1px solid var(--line);
 }
@@ -232,12 +232,13 @@ h4 {
 .case-name-input,
 .case-name-text {
   min-width: 0;
-  flex: 1;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #1b1714;
 }
 .case-name-input {
+  field-sizing: content;
+  max-width: 380px;
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
@@ -255,7 +256,7 @@ h4 {
   background: var(--surface);
   outline: none;
 }
-.summary-year select.case-switch {
+select.case-switch {
   flex: none;
   width: 26px;
   height: 26px;
@@ -268,7 +269,7 @@ h4 {
   border-radius: 5px;
   cursor: pointer;
 }
-.summary-year select.case-switch:hover {
+select.case-switch:hover {
   border-color: var(--line);
   background-color: var(--surface);
 }
@@ -285,7 +286,7 @@ h4 {
 }
 .case-menu-list {
   position: absolute;
-  right: 0;
+  left: 0;
   top: calc(100% + 6px);
   z-index: 30;
   min-width: 210px;
@@ -1358,13 +1359,7 @@ footer {
   .summary-year {
     flex-wrap: wrap;
   }
-  .summary-year .case-picker {
-    flex-basis: 100%;
-  }
-  .case-menu-list {
-    left: 0;
-    right: auto;
-  }
+
   .summary-metric {
     border: 0;
     padding: 0;

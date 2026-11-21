@@ -4057,6 +4057,48 @@ export function App({
         Skip to calculator
       </a>
       <header className="app-header">
+        <div className="case-picker">
+          {readOnly ? (
+            <strong className="case-name-text">{c.name}</strong>
+          ) : (
+            <input
+              ref={nameInput}
+              className="case-name-input"
+              aria-label="Case name"
+              title="Click to rename this case"
+              maxLength={100}
+              size={Math.max(6, name.length)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Escape") {
+                  setName(c.name);
+                  requestAnimationFrame(() => e.target.blur());
+                }
+              }}
+            />
+          )}
+          {cases.length > 1 && (
+            <ModelSelect
+              className="case-switch"
+              aria-label="Switch case"
+              title="Switch case"
+              value={c.id}
+              onChange={(e) => {
+                setActive(e.target.value);
+                setExpanded({});
+              }}
+            >
+              {cases.map((x) => (
+                <option value={x.id} key={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </ModelSelect>
+          )}
+        </div>
         <div className="case-toolbar">
           {!readOnly && (
             <>
@@ -4096,47 +4138,6 @@ export function App({
       </header>
       <div className="summary-bar">
         <div className="summary-year">
-          <div className="case-picker">
-            {readOnly ? (
-              <strong className="case-name-text">{c.name}</strong>
-            ) : (
-              <input
-                ref={nameInput}
-                className="case-name-input"
-                aria-label="Case name"
-                title="Click to rename this case"
-                maxLength={100}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onBlur={commitName}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                  if (e.key === "Escape") {
-                    setName(c.name);
-                    requestAnimationFrame(() => e.target.blur());
-                  }
-                }}
-              />
-            )}
-            {cases.length > 1 && (
-              <ModelSelect
-                className="case-switch"
-                aria-label="Switch case"
-                title="Switch case"
-                value={c.id}
-                onChange={(e) => {
-                  setActive(e.target.value);
-                  setExpanded({});
-                }}
-              >
-                {cases.map((x) => (
-                  <option value={x.id} key={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </ModelSelect>
-            )}
-          </div>
           <ModelSelect
             aria-label="Summary year"
             value={summaryYear}
