@@ -276,52 +276,45 @@ select.case-switch:hover {
 .case-switch option {
   color: #1b1714;
 }
-.case-menu {
-  position: relative;
-}
-.case-menu > button {
-  display: inline-flex;
-  align-items: center;
+.case-actions {
+  display: flex;
   gap: 6px;
 }
-.case-menu-list {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 30;
-  min-width: 210px;
-  display: flex;
-  flex-direction: column;
-  padding: 5px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px #1b17141f;
+.icon-action {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
 }
-.case-menu-list button {
-  justify-content: flex-start;
-  gap: 9px;
-  border: 0;
-  background: transparent;
-  padding: 8px 10px;
-  font-size: 13px;
-  text-align: left;
-}
-.case-menu-list button:hover:not(:disabled),
-.case-menu-list button:focus-visible {
-  background: var(--soft);
-}
-.case-menu-list button:disabled {
+.icon-action[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.case-menu-list hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 4px 2px;
-}
-.case-menu-list .danger-item {
+.danger-action {
   color: var(--danger);
+}
+.icon-action::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #1b1714;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.icon-action:hover::after,
+.icon-action:focus-visible::after {
+  opacity: 1;
 }
 .danger-button {
   background: var(--danger);

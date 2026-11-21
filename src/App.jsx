@@ -801,89 +801,37 @@ function MetricRow({
     </>
   );
 }
-// The case menu: the actions you use now and then, kept out of the way of
-// Compare. Opens with click or keyboard; Escape or a click outside closes it.
-function CaseMenu({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef(null),
-    trigger = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e) => {
-      if (!wrap.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    requestAnimationFrame(() =>
-      wrap.current?.querySelector('[role="menuitem"]:not(:disabled)')?.focus(),
-    );
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
-  const choose = (action) => () => {
-    setOpen(false);
-    trigger.current?.focus();
-    action();
-  };
+// Case actions as icon buttons; each shows its name on hover or focus.
+function CaseActions({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
   const items = [
-    ["new", <Plus size={16} />, "New blank case", onNew],
-    ["dup", <Copy size={16} />, "Duplicate", onDuplicate],
-    onShare && [
-      "share",
-      <ShareNetwork size={16} />,
-      "Sharing settings",
-      onShare,
-    ],
+    ["New blank case", <Plus size={18} />, onNew],
+    ["Duplicate", <Copy size={18} />, onDuplicate],
+    onShare && ["Sharing settings", <ShareNetwork size={18} />, onShare],
   ].filter(Boolean);
   return (
-    <div
-      className="case-menu"
-      ref={wrap}
-      onKeyDown={(e) => {
-        if (!open) return;
-        if (e.key === "Escape") {
-          setOpen(false);
-          trigger.current?.focus();
-        }
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-          e.preventDefault();
-          const all = [
-            ...wrap.current.querySelectorAll(
-              '[role="menuitem"]:not(:disabled)',
-            ),
-          ];
-          const i = all.indexOf(document.activeElement);
-          all[
-            (i + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length
-          ]?.focus();
-        }
-      }}
-    >
+    <div className="case-actions" role="group" aria-label="Case actions">
+      {items.map(([label, icon, action]) => (
+        <button
+          key={label}
+          type="button"
+          className="icon-action"
+          aria-label={label}
+          data-tip={label}
+          onClick={action}
+        >
+          {icon}
+        </button>
+      ))}
       <button
-        ref={trigger}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        type="button"
+        className="icon-action danger-action"
+        aria-label="Delete case"
+        data-tip={canDelete ? "Delete case" : "You need at least one case"}
+        aria-disabled={!canDelete || undefined}
+        onClick={() => canDelete && onDelete()}
       >
-        Case <CaretDown size={14} />
+        <Trash size={18} />
       </button>
-      {open && (
-        <div className="case-menu-list" role="menu" aria-label="Case actions">
-          {items.map(([key, icon, label, action]) => (
-            <button key={key} role="menuitem" onClick={choose(action)}>
-              {icon} {label}
-            </button>
-          ))}
-          <hr />
-          <button
-            role="menuitem"
-            className="danger-item"
-            disabled={!canDelete}
-            title={canDelete ? undefined : "You need at least one case."}
-            onClick={choose(onDelete)}
-          >
-            <Trash size={16} /> Delete case
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -1358,10 +1306,10 @@ function SetupGuide() {
           <div>
             <dt>Creating a new model</dt>
             <dd>
-              Open <strong>Case</strong> at the top. Choose{" "}
-              <strong>New blank case</strong> to start from scratch, or{" "}
-              <strong>Duplicate</strong> to start from a copy of this one. Use
-              the arrow next to the case name to switch between your models.
+              Use the buttons next to the case name: <strong>+</strong> starts a
+              new blank case, and the copy button duplicates this one. Hover
+              over a button to see what it does. Use the arrow next to the case
+              name to switch between your models.
             </dd>
           </div>
           <div>
@@ -3705,7 +3653,7 @@ export function App({
         <div className="case-toolbar">
           {!readOnly && (
             <>
-              <CaseMenu
+              <CaseActions
                 onNew={startFresh}
                 onDuplicate={duplicate}
                 onShare={
