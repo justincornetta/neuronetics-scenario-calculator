@@ -1008,7 +1008,6 @@ function CloudWorkspace({ session }) {
       <App
         key={`view-${viewing.id}`}
         readOnly
-        readOnlyLabel="Read-only · published case"
         initialCases={[viewing.snapshot]}
         accountBar={
           <>

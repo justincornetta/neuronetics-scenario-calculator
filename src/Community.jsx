@@ -32,39 +32,41 @@ function TagPill({ tag }) {
   return <span className={`tag-pill tag-${tag}`}>{TAGS[tag]}</span>;
 }
 
-// One line under the save status: is this case private or published?
+// Toolbar button: shows whether this case is private or published, and opens
+// the publish settings.
 export function PublishStatus({ known, failed, publication, onOpen, onRetry }) {
   if (!known)
-    return (
-      <div className="publish-line" role={failed ? "alert" : undefined}>
-        <span className="private-dot" />
-        <span>
-          {failed
-            ? "Couldn’t check whether this case is published."
-            : "Checking whether this case is published…"}
-        </span>
-        {failed && (
-          <button type="button" className="link-button" onClick={onRetry}>
-            Try again
-          </button>
-        )}
-      </div>
+    return failed ? (
+      <button
+        type="button"
+        className="publish-button"
+        onClick={onRetry}
+        title="Couldn’t check whether this case is published. Try again."
+      >
+        <span className="private-dot" /> Publish · retry
+      </button>
+    ) : (
+      <button type="button" className="publish-button" disabled>
+        <span className="private-dot" /> Publish
+      </button>
     );
-  const text = !publication
-    ? "Only you can see this case."
-    : publication.visible
+  const visible = publication?.visible;
+  const hint = !publication
+    ? "Only you can see this case. Publish it to Community."
+    : visible
       ? "Published to Community. Members see your saved changes as you make them."
       : "Hidden from Community. Your publish settings are kept.";
   return (
-    <div className="publish-line">
-      <span
-        className={publication?.visible ? "published-dot" : "private-dot"}
-      />
-      <span>{text}</span>
-      <button type="button" className="link-button" onClick={onOpen}>
-        {publication ? "Publish settings" : "Publish to Community"}
-      </button>
-    </div>
+    <button
+      type="button"
+      className="publish-button"
+      onClick={onOpen}
+      title={hint}
+      aria-label={`${!publication ? "Publish" : visible ? "Published" : "Hidden"}. ${hint}`}
+    >
+      <span className={visible ? "published-dot" : "private-dot"} />
+      {!publication ? "Publish" : visible ? "Published" : "Hidden"}
+    </button>
   );
 }
 

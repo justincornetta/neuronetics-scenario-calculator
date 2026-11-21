@@ -3705,7 +3705,6 @@ export function App({
   cloudStatus,
   accountBar,
   readOnly = false,
-  readOnlyLabel = "Read-only snapshot",
   initialActive,
   onActiveCaseChange,
   publishControl,
@@ -3915,6 +3914,7 @@ export function App({
               <button onClick={duplicate}>
                 <Copy size={17} /> Duplicate
               </button>
+              {publishControl?.(c)}
               <button
                 className="primary"
                 onClick={() => {
@@ -3951,6 +3951,7 @@ export function App({
           <span>
             {summaryYear === 2025 ? "Historical reference" : "Scenario results"}
           </span>
+          <span className="units-note">$ in millions, except per share</span>
         </div>
         {[
           [
@@ -3998,51 +3999,55 @@ export function App({
           </small>
         </a>
       </div>
-      <div className="utility-bar">
-        <div className="save-details">
-          <strong className="save-state" role="status">
-            <Check size={16} />
-            {readOnly ? readOnlyLabel : cloudStatus || saveStatus}
-          </strong>
-          {publishControl?.(c)}
-          {!readOnly && !onCasesChange && (
-            <p id="backup-help">
-              {saveStatus === "Saved on this browser"
-                ? "Changes save automatically. Come back using this same browser and device. "
-                : "Browser saving is unavailable. Download a backup to keep your work. "}
-              Keep a backup before clearing browser data or switching devices.
-            </p>
-          )}
-          <span className="units-note">
-            All dollars and shares in millions, except per-share values
-          </span>
+      {cloudStatus === "Not saved" && (
+        <div className="status-banner" role="alert">
+          Your latest changes aren’t saved to your account yet. Keep this tab
+          open; they’ll save when the connection is back.
         </div>
-        {!readOnly && !onCasesChange && (
-          <div className="backup-actions">
-            <button
-              className="backup-button"
-              onClick={exportCases}
-              aria-describedby={
-                !readOnly && !onCasesChange ? "backup-help" : undefined
-              }
-            >
-              <DownloadSimple size={18} /> Download backup
-            </button>
-            {!readOnly && (
-              <button onClick={() => upload.current?.click()}>
-                <UploadSimple size={18} /> Restore backup
-              </button>
+      )}
+      {!readOnly && !onCasesChange && (
+        <div className="utility-bar">
+          <div className="save-details">
+            <strong className="save-state" role="status">
+              <Check size={16} />
+              {saveStatus}
+            </strong>
+            {!readOnly && !onCasesChange && (
+              <p id="backup-help">
+                {saveStatus === "Saved on this browser"
+                  ? "Changes save automatically. Come back using this same browser and device. "
+                  : "Browser saving is unavailable. Download a backup to keep your work. "}
+                Keep a backup before clearing browser data or switching devices.
+              </p>
             )}
-            <ModelInput
-              hidden
-              ref={upload}
-              type="file"
-              accept=".json,application/json"
-              onChange={importCases}
-            />
           </div>
-        )}
-      </div>
+          {!readOnly && !onCasesChange && (
+            <div className="backup-actions">
+              <button
+                className="backup-button"
+                onClick={exportCases}
+                aria-describedby={
+                  !readOnly && !onCasesChange ? "backup-help" : undefined
+                }
+              >
+                <DownloadSimple size={18} /> Download backup
+              </button>
+              {!readOnly && (
+                <button onClick={() => upload.current?.click()}>
+                  <UploadSimple size={18} /> Restore backup
+                </button>
+              )}
+              <ModelInput
+                hidden
+                ref={upload}
+                type="file"
+                accept=".json,application/json"
+                onChange={importCases}
+              />
+            </div>
+          )}
+        </div>
+      )}
       {warning && (
         <div className="status-banner" role="alert">
           {warning}
