@@ -399,10 +399,13 @@ export function CommunityPage({ onView, onOpenMine }) {
   );
   return (
     <main className="community-page" id="main">
+      <button type="button" className="back-link" onClick={onOpenMine}>
+        ← Back to my model
+      </button>
       <header className="community-head">
         <div>
           <h1 ref={heading} tabIndex={-1}>
-            Community scenarios
+            Community targets
           </h1>
           <p>
             Cases that members have shared. Open one to see its full model,
@@ -439,14 +442,14 @@ export function CommunityPage({ onView, onOpenMine }) {
         <p className="table-note">Loading published scenarios…</p>
       ) : !table.count ? (
         <div className="community-empty">
-          <h2>Nothing published yet</h2>
+          <h2>Nothing shared yet</h2>
           <p>
             Open one of your cases and go to{" "}
             <strong>8. Share with the community</strong> at the end of the
             model. It will show up here for every member.
           </p>
           <button className="primary" onClick={onOpenMine}>
-            Go to my scenarios
+            Go to my model
           </button>
         </div>
       ) : (

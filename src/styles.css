@@ -442,6 +442,35 @@ h4 {
   color: #1b1714;
   font-weight: 600;
 }
+.section-nav .community-link {
+  margin-top: 14px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.section-nav .community-link:hover {
+  background: #74500f;
+}
+.back-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  margin-bottom: 14px;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
 main {
   min-width: 0;
 }
@@ -1393,6 +1422,12 @@ footer {
     border-bottom: 2px solid transparent;
     border-radius: 0;
   }
+  .section-nav .community-link {
+    margin: 4px 0 4px 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    flex: none;
+  }
   .section-nav a.active {
     border-bottom-color: var(--accent);
     background: transparent;
@@ -1911,6 +1946,7 @@ footer {
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
+  margin-left: auto;
 }
 .account-actions .link-button {
   min-height: 0;

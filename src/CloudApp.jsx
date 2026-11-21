@@ -888,17 +888,6 @@ function CloudWorkspace({ session }) {
   const accountBar = (
     <>
       <div className="account-bar">
-        <nav className="view-tabs" aria-label="Workspace">
-          <button aria-pressed={view === "mine"} onClick={() => go("mine")}>
-            My scenarios
-          </button>
-          <button
-            aria-pressed={view !== "mine"}
-            onClick={() => go("community")}
-          >
-            Community
-          </button>
-        </nav>
         <div className="account-actions">
           <button className="link-button" onClick={() => openPanel("account")}>
             Account
@@ -1028,6 +1017,7 @@ function CloudWorkspace({ session }) {
       onCasesChange={changed}
       cloudStatus={status}
       accountBar={accountBar}
+      onOpenCommunity={() => go("community")}
       publishControl={(c) => (
         <SharePanel
           key={`${c.id}-${known}`}

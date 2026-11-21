@@ -23,6 +23,7 @@ import {
   NotePencil,
   Plus,
   ShareNetwork,
+  UsersThree,
   Trash,
 } from "@phosphor-icons/react";
 import {
@@ -3836,6 +3837,7 @@ export function App({
   onCasesChange,
   cloudStatus,
   accountBar,
+  onOpenCommunity,
   readOnly = false,
   initialActive,
   onActiveCaseChange,
@@ -4306,6 +4308,15 @@ export function App({
               {label}
             </a>
           ))}
+          {onOpenCommunity && !readOnly && (
+            <button
+              type="button"
+              className="community-link"
+              onClick={onOpenCommunity}
+            >
+              <UsersThree size={16} /> Community targets
+            </button>
+          )}
         </nav>
         <main id="main">
           {compare && (
