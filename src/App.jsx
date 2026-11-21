@@ -16,7 +16,6 @@ import {
   UploadSimple,
   X,
   Check,
-  ArrowsLeftRight,
   Info,
   Calculator,
   Note,
@@ -47,8 +46,6 @@ import {
   consolidatedRows,
   shareRows,
   formula,
-  differences,
-  contributions,
   parseBackup,
   validateCase,
   costMethod,
@@ -78,42 +75,6 @@ function ModelSelect(props) {
 export const STORAGE = "neuronetics-scenarios-v1";
 const segNames = { ns: "NeuroStar", gb: "Greenbrook" };
 const yearLabel = (y) => `FY${y}${y > 2025 ? "E" : ""}`;
-const shortLabel = {
-  base: "2026 baseline",
-  forecast: "Forecast",
-  ns: "NeuroStar",
-  gb: "Greenbrook",
-  revenue: "sales",
-  revenueGrowth: "sales growth",
-  cogs: "direct costs",
-  costGrowth: "direct-cost growth",
-  sga: "SG&A",
-  sgaGrowth: "SG&A growth",
-  rd: "research",
-  rdGrowth: "research growth",
-  margin: "gross margin",
-  costMethods: "Cost assumptions",
-  mode: "input method",
-  basis: "cost entry",
-  corporate: "unallocated G&A",
-  corporateGrowth: "unallocated G&A growth",
-  interest: "interest",
-  other: "other income",
-  debtLoss: "debt retirement loss",
-  tax: "tax expense",
-  taxMode: "tax method",
-  taxRate: "tax rate",
-  basic: "basic shares",
-  diluted: "diluted shares",
-  nci: "minority owners’ profit",
-  adjustment: "reconciliation adjustment",
-};
-function fieldLabel(path) {
-  return path
-    .split(".")
-    .map((p) => shortLabel[p] || p)
-    .join(" · ");
-}
 function initial() {
   try {
     const s = localStorage.getItem(STORAGE);
@@ -1384,29 +1345,35 @@ function SetupGuide() {
           </li>
         ))}
       </ol>
-      <div className="compare-howto">
-        <h3>How to compare two cases</h3>
-        <ol>
-          <li>
-            Make a second case: open <strong>Case</strong> and choose{" "}
-            <strong>Duplicate</strong> (or <strong>New blank case</strong>),
-            then change the assumptions you want to test.
-          </li>
-          <li>
-            Select <strong>Compare</strong> at the top. Pick Case A and Case B,
-            and the year you want explained.
-          </li>
-          <li>
-            Keep <strong>Use Case A’s valuation settings for both cases</strong>{" "}
-            ticked to see only the effect of your operating assumptions. Untick
-            it to compare each case’s own price target.
-          </li>
-          <li>
-            Read the results side by side, then open{" "}
-            <strong>What moved shareholder profit?</strong> to see which
-            assumptions drove the difference.
-          </li>
-        </ol>
+      <div className="extra-help">
+        <h3>Additional instructions</h3>
+        <dl>
+          <div>
+            <dt>Naming your model</dt>
+            <dd>
+              Click the case name at the top of the page (for example “Base
+              case”) and type a new one. Press Enter or click away to save.
+            </dd>
+          </div>
+          <div>
+            <dt>Creating a new model</dt>
+            <dd>
+              Open <strong>Case</strong> at the top. Choose{" "}
+              <strong>New blank case</strong> to start from scratch, or{" "}
+              <strong>Duplicate</strong> to start from a copy of this one. Use
+              the arrow next to the case name to switch between your models.
+            </dd>
+          </div>
+          <div>
+            <dt>Seeing other members’ models and targets</dt>
+            <dd>
+              Select <strong>Community targets</strong> in the menu on the left.
+              You’ll see every shared case’s price target, grouped by member,
+              with the community median on top. Choose <strong>View</strong> to
+              open a full model, read-only.
+            </dd>
+          </div>
+        </dl>
         <p className="setup-tip">
           Tip: click any result in the model to open or hide its calculation.
         </p>
@@ -3469,386 +3436,6 @@ function Peers({ c, results }) {
     </section>
   );
 }
-function valuationFormula(c, v, year) {
-  const calc = valueCase(c, v, year);
-  if (calc.reason) return calc.reason;
-  if (v.mode === "sotp")
-    return `Sum of the parts: ${calc.parts
-      .map((x) => `${segNames[x.s]} ${format(x.value)}`)
-      .join(
-        " + ",
-      )} − ${format(calc.corporateValue)} capitalised unallocated G&A = ${format(calc.ev)} EV; − ${format(calc.netClaims)} net debt and other claims = ${format(calc.equity)} equity; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")}.`;
-  const p = calc.pick,
-    metric = VALUATION_METRICS[p.metric],
-    mm = (n) => format(n, "money"),
-    head = `${p.metric === "pe" ? format(calc.amount, "eps") : mm(calc.amount)} ${metricWord(metric.label)} × ${p.multiple}`;
-  const body =
-    p.metric === "pe"
-      ? `${head} = ${format(calc.price, "price")} per share.`
-      : p.base === "ev"
-        ? `${head} = ${mm(calc.ev)} EV; − ${mm(calc.netClaims)} net debt and other claims = ${mm(calc.equity)} equity; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")}.`
-        : `${head} = ${mm(calc.equity)} market cap; ÷ ${format(calc.shares, "shares")} shares = ${format(calc.price, "price")}.`;
-  return v.mode === "future"
-    ? `${body} ÷ (1 + ${format(v.discount, "pct")})^${calc.years.toFixed(2)} years = ${format(calc.present, "price")} today.`
-    : body;
-}
-function Compare({ cases, c, onClose }) {
-  const [aId, setA] = useState(cases.find((x) => x.id !== c.id)?.id || c.id),
-    [bId, setB] = useState(c.id),
-    [year, setYear] = useState(2028),
-    [match, setMatch] = useState(true),
-    [onlyChanges, setOnlyChanges] = useState(true),
-    [openResult, setOpenResult] = useState(null);
-  const a = cases.find((x) => x.id === aId) || cases[0],
-    b = cases.find((x) => x.id === bId) || c,
-    A = calculate(a),
-    B = calculate(b),
-    va = a.valuation,
-    vb = match ? a.valuation : b.valuation,
-    yearFor = (v) => (v.mode === "future" && year < 2027 ? 2027 : year),
-    av = valueCase(a, va, yearFor(va)),
-    bv = valueCase(b, vb, yearFor(vb)),
-    diffs = differences(a, b),
-    bridge = contributions(a, b, year);
-  const rows = [
-    ["ns.revenue", "NeuroStar sales", "money"],
-    ["ns.profit", "NeuroStar profit", "money"],
-    ["gb.revenue", "Greenbrook sales", "money"],
-    ["gb.profit", "Greenbrook profit", "money"],
-    ["op", "Income (loss) from operations", "money"],
-    ["pretax", "Income (loss) before income taxes", "money"],
-    ["net", "Net income (loss)", "money"],
-    ["common", "Common shareholder profit", "money"],
-    ["basicEPS", "Basic EPS", "eps"],
-    ["eps", "Diluted EPS", "eps"],
-  ];
-  return (
-    <section id="comparison" className="comparison">
-      <SectionTitle
-        number="COMPARE / TWO CASES"
-        title="See what changed"
-        subtitle="Keep valuation settings matched to isolate the operating assumptions."
-      >
-        <button onClick={onClose}>
-          <X size={16} /> Close comparison
-        </button>
-      </SectionTitle>
-      <div className="compare-selectors">
-        <label>
-          Case A
-          <ModelSelect value={a.id} onChange={(e) => setA(e.target.value)}>
-            {cases.map((x) => (
-              <option value={x.id} key={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </ModelSelect>
-        </label>
-        <ArrowsLeftRight size={22} />
-        <label>
-          Case B
-          <ModelSelect value={b.id} onChange={(e) => setB(e.target.value)}>
-            {cases.map((x) => (
-              <option value={x.id} key={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </ModelSelect>
-        </label>
-        <label>
-          Explain changes in
-          <ModelSelect
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-          >
-            <option value={2027}>FY2027E</option>
-            <option value={2028}>FY2028E</option>
-          </ModelSelect>
-        </label>
-      </div>
-      {cases.length === 1 && (
-        <p className="note-box">
-          Open <strong>Case</strong> and choose <strong>Duplicate</strong>,
-          change a few assumptions, then return here to compare them.
-        </p>
-      )}
-      <label className="check-label">
-        <ModelInput
-          type="checkbox"
-          checked={match}
-          onChange={(e) => setMatch(e.target.checked)}
-        />{" "}
-        Use Case A’s valuation settings for both cases
-      </label>
-      <p className="table-note">
-        {match
-          ? `Both use ${va.multiple}× ${va.metric === "pe" ? "P/E" : va.metric === "ev" ? "operating profit" : "common earnings"}, ${va.mode === "today" ? "without discounting" : "discounted to " + va.asOf}, and the same capital structure.`
-          : "Each case uses its own valuation method, multiple, capital structure and discount settings."}
-      </p>
-      <TableScroll>
-        <table className="model-table compare-table">
-          <thead>
-            <tr>
-              <th>Result</th>
-              <th className="history">
-                FY2025<small>Reference</small>
-              </th>
-              {[2027, 2028].map((y) => (
-                <React.Fragment key={y}>
-                  <th>
-                    {a.name}
-                    <small>{yearLabel(y)}</small>
-                  </th>
-                  <th>
-                    {b.name}
-                    <small>{yearLabel(y)}</small>
-                  </th>
-                  <th>
-                    Change<small>B − A</small>
-                  </th>
-                </React.Fragment>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(([k, l, u]) => (
-              <React.Fragment key={k}>
-                <tr className="metric-row">
-                  <th>
-                    <button
-                      className="metric-name"
-                      aria-expanded={openResult === k}
-                      onClick={() => setOpenResult(openResult === k ? null : k)}
-                    >
-                      <strong>{l}</strong>
-                      <span className="calc-affordance">
-                        <CaretDown />
-                        <span>{openResult === k ? "Hide" : "Explain"}</span>
-                      </span>
-                    </button>
-                  </th>
-                  <td className="history">{format(getAt(A[2025], k), u)}</td>
-                  {[2027, 2028].map((y) => (
-                    <React.Fragment key={y}>
-                      <td>{format(getAt(A[y], k), u)}</td>
-                      <td>{format(getAt(B[y], k), u)}</td>
-                      <td className="delta">
-                        {format(getAt(B[y], k) - getAt(A[y], k), u)}
-                      </td>
-                    </React.Fragment>
-                  ))}
-                </tr>
-                {openResult === k && (
-                  <tr className="calculation-row">
-                    <td colSpan={8}>
-                      <h3>
-                        {l} · {yearLabel(year)}
-                      </h3>
-                      {[
-                        [a, A],
-                        [b, B],
-                      ].map(([item, calc]) => {
-                        const parts = k.split(".");
-                        return (
-                          <p key={item === a ? "a" : "b"}>
-                            <strong>{item.name}: </strong>
-                            {formula(
-                              item,
-                              calc,
-                              parts.length === 2 ? parts[0] : "",
-                              parts.at(-1),
-                              year,
-                            )}
-                          </p>
-                        );
-                      })}
-                      <p>
-                        Change: {format(getAt(B[year], k), u)} − (
-                        {format(getAt(A[year], k), u)}) ={" "}
-                        {format(getAt(B[year], k) - getAt(A[year], k), u)}.
-                      </p>
-                      <p>
-                        FY2025 reference:{" "}
-                        {formula(
-                          a,
-                          A,
-                          k.includes(".") ? k.split(".")[0] : "",
-                          k.split(".").at(-1),
-                          2025,
-                        )}
-                      </p>
-                    </td>
-                  </tr>
-                )}
-              </React.Fragment>
-            ))}
-            <tr className="total-row metric-row">
-              <th>
-                <button
-                  className="metric-name"
-                  aria-expanded={openResult === "price"}
-                  onClick={() =>
-                    setOpenResult(openResult === "price" ? null : "price")
-                  }
-                >
-                  Implied share price
-                  <span className="calc-affordance">
-                    <CaretDown />
-                    <span>Explain</span>
-                  </span>
-                </button>
-              </th>
-              <td className="history">N/M</td>
-              {[2027, 2028].map((y) => {
-                const x = valueCase(a, va, y).present,
-                  z = valueCase(b, vb, y).present;
-                return (
-                  <React.Fragment key={y}>
-                    <td>{format(x, "price")}</td>
-                    <td>{format(z, "price")}</td>
-                    <td>
-                      {format(x === null || z === null ? null : z - x, "price")}
-                    </td>
-                  </React.Fragment>
-                );
-              })}
-            </tr>
-            {openResult === "price" && (
-              <tr className="calculation-row">
-                <td colSpan={8}>
-                  <h3>Implied share price · {yearLabel(year)}</h3>
-                  {[
-                    [a, va, av],
-                    [b, vb, bv],
-                  ].map(([item, settings], i) => (
-                    <p key={i}>
-                      <strong>{item.name}: </strong>
-                      {valuationFormula(item, settings, yearFor(settings))}
-                    </p>
-                  ))}
-                  <p>FY2025: N/M because earnings were negative.</p>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </TableScroll>
-      <details open>
-        <summary>
-          What moved shareholder profit in {year}? <CaretDown />
-        </summary>
-        <p className="table-note">
-          An exact bridge using B − A. Sales add to profit; cost increases
-          reduce it. These are changes in calculated dollars, so growth
-          interactions are included once.
-        </p>
-        <div className="profit-bridge">
-          <div>
-            <span>Start · {a.name}</span>
-            <strong>{format(A[year].common)}</strong>
-          </div>
-          {bridge
-            .filter((x) => Math.abs(x.delta) > 1e-9)
-            .map((x) => (
-              <div key={x.label}>
-                <span>{x.label}</span>
-                <strong>
-                  {x.delta > 0 ? "+" : ""}
-                  {format(x.delta)}
-                </strong>
-              </div>
-            ))}
-          <div className="bridge-end">
-            <span>Finish · {b.name}</span>
-            <strong>{format(B[year].common)}</strong>
-          </div>
-        </div>
-        <p className="table-note">
-          EPS earnings effect:{" "}
-          {format(
-            (B[year].common - A[year].common) / A[year].effectiveDiluted,
-            "eps",
-            6,
-          )}
-          . Share-count effect:{" "}
-          {format(
-            B[year].eps - B[year].common / A[year].effectiveDiluted,
-            "eps",
-            6,
-          )}
-          . Together: {format(B[year].eps - A[year].eps, "eps")}.
-        </p>
-        <p className="table-note">
-          Share value: {format(av.present, "price")} →{" "}
-          {format(bv.present, "price")}.{" "}
-          {match
-            ? "With matched valuation settings, this reflects earnings changes and the EPS share effect (for P/E)."
-            : "Both operating and valuation assumptions can contribute; match settings to isolate operations."}
-        </p>
-      </details>
-      <details>
-        <summary>
-          Assumptions behind the change <CaretDown />
-        </summary>
-        <label className="check-label">
-          <ModelInput
-            type="checkbox"
-            checked={onlyChanges}
-            onChange={(e) => setOnlyChanges(e.target.checked)}
-          />{" "}
-          Changed assumptions only
-        </label>
-        {diffs.length === 0 && <p>No operating assumptions differ.</p>}
-        <TableScroll>
-          <table className="model-table">
-            <thead>
-              <tr>
-                <th>Assumption</th>
-                <th>{a.name}</th>
-                <th>{b.name}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(onlyChanges ? diffs : allAssumptions(a, b)).map((d) => (
-                <tr key={d.path}>
-                  <th>{fieldLabel(d.path)}</th>
-                  <td>
-                    {typeof d.a === "number"
-                      ? d.a.toLocaleString("en-US", {
-                          maximumFractionDigits: 6,
-                        })
-                      : d.a}
-                  </td>
-                  <td>
-                    {typeof d.b === "number"
-                      ? d.b.toLocaleString("en-US", {
-                          maximumFractionDigits: 6,
-                        })
-                      : d.b}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
-      </details>
-    </section>
-  );
-}
-function allAssumptions(a, b) {
-  const out = [];
-  function walk(x, y, path) {
-    for (const k of Object.keys(x)) {
-      if (["id", "name", "valuation", "setup", "notes"].includes(k) && !path)
-        continue;
-      const p = path ? `${path}.${k}` : k;
-      if (x[k] && typeof x[k] === "object") walk(x[k], y[k], p);
-      else out.push({ path: p, a: x[k], b: y[k] });
-    }
-  }
-  walk(a, b, "");
-  return out;
-}
 export function App({
   initialCases,
   onCasesChange,
@@ -3872,7 +3459,6 @@ export function App({
     [warning, setWarning] = useState(loaded.warning),
     [saveStatus, setSaveStatus] = useState("Saved on this browser"),
     [expanded, setExpanded] = useState({}),
-    [compare, setCompare] = useState(false),
     [nav, setNav] = useState("baseline"),
     [summaryYear, setSummaryYear] = useState(2028),
     [name, setName] = useState(""),
@@ -3926,7 +3512,7 @@ export function App({
     );
     document.querySelectorAll("section[id]").forEach((n) => obs.observe(n));
     return () => obs.disconnect();
-  }, [compare]);
+  }, []);
   function update(path, value) {
     if (readOnly) return;
     setCases((all) =>
@@ -4133,22 +3719,6 @@ export function App({
                 onDelete={() => setConfirmDelete(true)}
                 canDelete={cases.length > 1}
               />
-              <button
-                className="primary"
-                onClick={() => {
-                  setCompare(!compare);
-                  if (!compare)
-                    setTimeout(
-                      () =>
-                        document
-                          .getElementById("comparison")
-                          ?.scrollIntoView({ behavior: "smooth" }),
-                      50,
-                    );
-                }}
-              >
-                <ArrowsLeftRight size={17} /> Compare
-              </button>
             </>
           )}
         </div>
@@ -4334,9 +3904,6 @@ export function App({
           )}
         </nav>
         <main id="main">
-          {compare && (
-            <Compare cases={cases} c={c} onClose={() => setCompare(false)} />
-          )}
           {!readOnly && <SetupGuide />}
           <Baseline c={c} update={update} results={results} />
           <SegmentSection s="ns" {...commonProps} />

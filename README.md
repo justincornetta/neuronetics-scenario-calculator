@@ -14,7 +14,7 @@ Builds without `VITE_ENABLE_CLOUD=true` (for example a plain local `npm run dev`
 
 **Publish to Community** (under the summary numbers) shares the selected case with every member. You choose how your name shows (your username or a different name), an optional Base / Bull / Bear label and an optional note for viewers. A published case is live: members see your saved edits as you make them, and deleting the case unpublishes it. **Publish settings** lets you hide it for a while or unpublish it.
 
-The **Community** tab lists published cases grouped by the name they are shown under, most recently updated first, with a community median row on top. Pick FY2026E, FY2027E or FY2028E to compare revenue, operating income, EPS and implied price (each case's own valuation method). **View** opens the full model read-only: every calculation still expands, but nothing can be edited, downloaded or copied into your own workspace.
+**Community targets** (the button under the section menu) lists shared cases grouped by the name they are shown under, most recently updated first, with a community median row on top. Pick FY2026E, FY2027E or FY2028E to compare revenue, operating income, EPS and implied price (each case's own valuation method). **View** opens the full model read-only: every calculation still expands, but nothing can be edited, downloaded or copied into your own workspace.
 
 ## Run and verify
 
@@ -31,14 +31,14 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 
 ## Using the calculator
 
-1. Follow the six setup steps. Each step links to its section. There are no review checkboxes; older cases and backups keep their saved check flags unused, and those flags never affect results or comparison.
+1. Follow the nine steps under **Steps to build your model**. Each step links to its section. **Additional instructions** below them cover naming a model, creating a new one and seeing Community targets. Older cases and backups keep their saved check flags unused; they never affect results.
 2. Complete the FY2026 starting point by editing Q4. One table shows FY2025 actuals and your FY2026 total. Click the + beside FY2025 or Q4 2026E to expand that year's historical quarters. Each Q4 and FY2026 figure shows its YoY change, each Q4 input has its own $m / % YoY toggle for entering growth from Q4 2025 (where Q4 2025 was positive), and each business ends with a read-only Segment profit (loss) row; only Q4 2026 is editable. Full-year 2026 is fixed Q1–Q3 actuals plus your Q4 estimate. Share inputs are set separately in section 5; they are never added across quarters.
 3. Change each business's FY2027 and FY2028 assumptions in its single table. Enter revenue, costs, SG&A and R&D in $m or % YoY; the $ / % toggle on Cost of revenues switches FY2027–FY2028 between cost and gross-margin inputs. FY2028 compounds from the same case's FY2027 results. Every value shows its YoY change, and each row has an optional note.
 4. Hover or focus a result and click its label or year value. The row opens to show the actual numbers in its calculation. Click again to close it. The year tabs let you inspect the FY2025 historical reference too.
 5. Review combined earnings, taxes and shares, then choose a valuation method and multiple. Distinguish a forward-multiple value today from a future target discounted to today.
-6. Duplicate and name a case, change assumptions, and compare both forecast years. Match valuation settings to isolate operating changes. The profit bridge reconciles the difference in common earnings.
-7. Look for “Saved to your account” before leaving or signing out. Use Download backup for an independent copy, and Restore backup to reopen that file.
-8. The owner can use **Invites** to create single-use invite links. Copy and send a link yourself; the app sends no invite email. Each member has a separate private workspace.
+6. Click the case name at the top to rename it. **Case** holds New blank case, Duplicate, Sharing settings and Delete case (with a confirmation and undo); the arrow beside the name switches cases. The side-by-side Compare view was removed on Nov 21, 2026.
+7. Signed-in cases save automatically; a banner appears only if a save fails. Download / Restore backup appear only in browser-only mode.
+8. Section 8 asks Private or Share with Community; sharing lets you hide your name, your row notes, or every number except the target price (enforced by the server). The owner reaches **Invites** through **Account → Invite people** to create single-use invite links. Copy and send a link yourself; the app sends no invite email. Each member has a separate private workspace.
 
 Dollar amounts and shares use millions, except EPS and price. Inputs, results and calculation disclosures display rounded values; calculations preserve full precision internally. Editing an input replaces its full stored value with the entered number.
 

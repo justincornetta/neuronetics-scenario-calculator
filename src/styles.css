@@ -879,8 +879,7 @@ main {
 .date-controls label,
 .reference-quote label,
 .wide-field,
-.date-field label,
-.compare-selectors label {
+.date-field label {
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1061,37 +1060,6 @@ summary::-webkit-details-marker {
   font-size: 12px;
   margin-top: 20px;
 }
-.comparison {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  padding: 22px;
-  margin-bottom: 25px;
-  border-radius: 7px;
-  scroll-margin-top: 130px;
-}
-.comparison h2 {
-  font-size: 27px;
-}
-.comparison .section-heading {
-  align-items: flex-start;
-}
-.comparison .section-heading > button {
-  font-size: 11px;
-  white-space: nowrap;
-}
-.compare-selectors {
-  display: flex;
-  gap: 15px;
-  align-items: center;
-  margin: 20px 0;
-}
-.compare-selectors label {
-  flex: 1;
-  min-width: 0;
-}
-.compare-selectors select {
-  font-size: 12px;
-}
 .check-label {
   display: flex;
   gap: 8px;
@@ -1099,27 +1067,8 @@ summary::-webkit-details-marker {
   font-size: 12px;
   margin: 15px 0;
 }
-.compare-table {
-  min-width: 740px;
-  font-size: 12px;
-}
-.compare-table th:first-child {
-  width: 25%;
-}
-.compare-table th {
-  font-size: 11px !important;
-  overflow-wrap: anywhere;
-}
-.compare-table td {
-  font-size: 12px;
-}
 .delta {
   font-weight: 600;
-}
-.comparison details {
-  margin-top: 22px;
-  padding-top: 17px;
-  border-top: 1px solid var(--line);
 }
 .profit-bridge {
   font-size: 12px;
@@ -1504,28 +1453,6 @@ footer {
   .results-heading span {
     font-size: 9px;
   }
-  .comparison {
-    margin-top: 20px;
-    padding: 15px;
-  }
-  .comparison .section-heading {
-    display: block;
-  }
-  .comparison .section-heading > button {
-    margin-top: 12px;
-  }
-  .compare-selectors {
-    flex-wrap: wrap;
-  }
-  .compare-selectors label {
-    flex: 1 0 40%;
-  }
-  .compare-selectors > svg {
-    display: none;
-  }
-  .comparison .model-table {
-    min-width: 680px;
-  }
   .status-banner {
     padding: 10px 16px;
   }
@@ -1579,30 +1506,6 @@ footer {
 .setup-tip {
   font-size: 14px;
   line-height: 1.6;
-}
-.compare-howto {
-  margin-top: 22px;
-  padding: 16px 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.compare-howto h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-}
-.compare-howto ol {
-  margin: 0;
-  padding-left: 20px;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.compare-howto li + li {
-  margin-top: 4px;
-}
-.compare-howto .setup-tip {
-  margin: 10px 0 0;
-  color: var(--ink-soft);
 }
 .setup-steps {
   display: grid;
@@ -2392,9 +2295,9 @@ select:disabled {
 .model-table td {
   vertical-align: top;
 }
-/* Every year table matches the baseline: a 235px label column, toggles
-   beside inputs, and value columns sized to their content. */
-.model-table:not(.compare-table) th:first-child {
+/* Every year table matches the baseline: a 235px label column,
+toggles
+   beside inputs {
   width: 235px;
   min-width: 235px;
 }
@@ -3301,4 +3204,42 @@ select:disabled {
 }
 .share-private p {
   margin: 0;
+}
+.extra-help {
+  margin-top: 22px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.extra-help h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.extra-help dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+.extra-help dt {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.extra-help dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+.extra-help .setup-tip {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+@media (max-width: 760px) {
+  .extra-help dl {
+    grid-template-columns: 1fr;
+  }
 }
