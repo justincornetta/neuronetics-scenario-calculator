@@ -1360,14 +1360,8 @@ function SetupGuide() {
   return (
     <section id="setup" className="setup-guide" aria-labelledby="setup-title">
       <div className="setup-heading">
-        <div>
-          <span className="eyebrow">BUILD YOUR CASE</span>
-          <h2 id="setup-title">Nine steps to your scenario</h2>
-        </div>
+        <h2 id="setup-title">Steps to build your model</h2>
       </div>
-      <p className="setup-intro">
-        Work through the steps in order. Click a step to jump to its section.
-      </p>
       <ol className="setup-steps">
         {setupSteps.map(([id, title, description], index) => (
           <li key={id}>

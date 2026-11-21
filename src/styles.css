@@ -1573,16 +1573,12 @@ footer {
   gap: 20px;
 }
 .setup-heading h2 {
-  margin: 8px 0 0;
+  margin: 0 0 16px;
   font-size: 26px;
 }
-.setup-intro,
 .setup-tip {
   font-size: 14px;
   line-height: 1.6;
-}
-.setup-intro {
-  margin: 12px 0 20px;
 }
 .setup-steps {
   display: grid;
