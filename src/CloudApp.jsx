@@ -10,6 +10,12 @@ import {
 import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
 import {
+  CommunityPage,
+  PublishDialog,
+  PublishStatus,
+  ViewingBanner,
+} from "./Community.jsx";
+import {
   INVITE_DAYS,
   PASSWORD_MIN,
   emailProblem,
@@ -25,8 +31,7 @@ const backup = (cases) => ({ version: 1, cases });
 const today = () => new Date().toISOString().slice(0, 10);
 
 function download(data, name = "neuronetics-recovery.json") {
-  const text =
-    typeof data === "string" ? data : JSON.stringify(data, null, 2);
+  const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
   const url = URL.createObjectURL(
     new Blob([text], {
       type: typeof data === "string" ? "text/plain" : "application/json",
@@ -222,7 +227,9 @@ function Join({ code }) {
       clearUrl();
       const { error } = await signIn(result.email, password);
       if (error)
-        setMessage("Your account is ready. Sign in with your email and password.");
+        setMessage(
+          "Your account is ready. Sign in with your email and password.",
+        );
     } catch (err) {
       if (err.field) setErrors({ [err.field]: err.message });
       else setMessage(err.message);
@@ -312,7 +319,9 @@ function ForgotPassword({ onBack, linkError }) {
         </p>
       ) : (
         <>
-          <p>Enter your email and we’ll send you a link to choose a new password.</p>
+          <p>
+            Enter your email and we’ll send you a link to choose a new password.
+          </p>
           <form onSubmit={submit} noValidate>
             <EmailField
               value={email}
@@ -715,7 +724,12 @@ function CloudWorkspace({ session }) {
     [saveError, setSaveError] = useState(null),
     [panel, setPanel] = useState(""),
     [recovery, setRecovery] = useState(null),
-    [moveOffer, setMoveOffer] = useState(null);
+    [moveOffer, setMoveOffer] = useState(null),
+    [view, setView] = useState("mine"),
+    [viewing, setViewing] = useState(null),
+    [activeCase, setActiveCase] = useState(undefined),
+    [publications, setPublications] = useState({}),
+    [publishing, setPublishing] = useState(null);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -779,6 +793,17 @@ function CloudWorkspace({ session }) {
           setMoveOffer(browser);
         setRecovery(local);
         setLoaded({ ...data, cases });
+        cloudCall("publications")
+          .then(
+            (d) =>
+              live &&
+              setPublications(
+                Object.fromEntries(d.publications.map((p) => [p.caseId, p])),
+              ),
+          )
+          .catch(() => {
+            /* Publishing status shows as private until the next load. */
+          });
         setStatus("Saved to your account");
       })
       .catch((e) => {
@@ -791,6 +816,14 @@ function CloudWorkspace({ session }) {
   const changed = useCallback(
     (cases) => {
       const document = backup(cases);
+      setPublications((all) => {
+        const ids = new Set(cases.map((c) => c.id));
+        return Object.keys(all).every((id) => ids.has(id))
+          ? all
+          : Object.fromEntries(
+              Object.entries(all).filter(([id]) => ids.has(id)),
+            );
+      });
       current.current = document;
       if (JSON.stringify(document) === lastSaved.current) return;
       writeStorage(
@@ -820,6 +853,12 @@ function CloudWorkspace({ session }) {
       panelHeading.current?.scrollIntoView({ block: "start" });
     });
   }
+  function go(next, entry = null) {
+    setPanel("");
+    setView(next);
+    setViewing(entry);
+    window.scrollTo(0, 0);
+  }
   function closePanel() {
     setPanel("");
     requestAnimationFrame(() => panelTrigger.current?.focus());
@@ -840,8 +879,23 @@ function CloudWorkspace({ session }) {
       <div className="account-bar">
         <div>
           <strong>{username || "My scenarios"}</strong>
-          <span>Private to you · saves automatically</span>
+          <span>
+            {view === "mine"
+              ? "Your cases save automatically"
+              : "Published cases are read-only"}
+          </span>
         </div>
+        <nav className="view-tabs" aria-label="Workspace">
+          <button aria-pressed={view === "mine"} onClick={() => go("mine")}>
+            My scenarios
+          </button>
+          <button
+            aria-pressed={view !== "mine"}
+            onClick={() => go("community")}
+          >
+            Community
+          </button>
+        </nav>
         <div className="account-actions">
           {loaded.role === "owner" && (
             <button onClick={() => openPanel("invites")}>Invites</button>
@@ -901,6 +955,7 @@ function CloudWorkspace({ session }) {
               `neuronetics-account-backup-${today()}.json`,
             );
             writeStorage(movedKey(uid), "moved");
+            current.current = backup(moveOffer);
             setLoaded({ ...loaded, cases: moveOffer });
             setAppKey((k) => k + 1);
             setMoveOffer(null);
@@ -929,14 +984,70 @@ function CloudWorkspace({ session }) {
       )}
     </>
   );
+  if (view === "community")
+    return (
+      <>
+        {accountBar}
+        <CommunityPage
+          onView={(entry) => go("viewing", entry)}
+          onOpenMine={() => go("mine")}
+        />
+      </>
+    );
+  if (view === "viewing" && viewing)
+    return (
+      <App
+        key={`view-${viewing.id}`}
+        readOnly
+        readOnlyLabel="Read-only · published case"
+        initialCases={[viewing.snapshot]}
+        accountBar={
+          <>
+            {accountBar}
+            <ViewingBanner entry={viewing} onBack={() => go("community")} />
+          </>
+        }
+      />
+    );
+  const publishCase = publishing
+    ? current.current.cases.find((c) => c.id === publishing)
+    : null;
   return (
-    <App
-      key={appKey}
-      initialCases={loaded.cases}
-      onCasesChange={changed}
-      cloudStatus={status}
-      accountBar={accountBar}
-    />
+    <>
+      <App
+        key={appKey}
+        initialCases={current.current?.cases || loaded.cases}
+        initialActive={activeCase}
+        onActiveCaseChange={setActiveCase}
+        onCasesChange={changed}
+        cloudStatus={status}
+        accountBar={accountBar}
+        publishControl={(c) => (
+          <PublishStatus
+            publication={publications[c.id]}
+            onOpen={() => setPublishing(c.id)}
+          />
+        )}
+      />
+      {publishCase && (
+        <PublishDialog
+          c={publishCase}
+          publication={publications[publishCase.id]}
+          username={username}
+          saved={saved}
+          onClose={() => setPublishing(null)}
+          onChange={(p) => {
+            setPublications((all) => {
+              const next = { ...all };
+              if (p) next[publishCase.id] = p;
+              else delete next[publishCase.id];
+              return next;
+            });
+            setPublishing(null);
+          }}
+        />
+      )}
+    </>
   );
 }
 

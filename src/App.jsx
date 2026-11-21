@@ -1370,10 +1370,10 @@ function Baseline({ c, update, results }) {
         <div className="baseline-body">
           <p className="table-note">
             {readOnly
-              ? "This baseline combines the shared Q4 2026 estimates with reported Q1–Q3 actuals."
-              : "Fill in your Q4 2026 results to calculate the FY2026 baseline."}{" "}
-            We add your Q4 estimates to reported Q1–Q3 actuals. All figures
-            below are in millions of dollars, except gross margin (%).
+              ? "This baseline adds the published Q4 2026 estimates to reported Q1–Q3 actuals."
+              : "Fill in your Q4 2026 results to calculate the FY2026 baseline. We add your Q4 estimates to reported Q1–Q3 actuals."}{" "}
+            All figures below are in millions of dollars, except gross margin
+            (%).
           </p>
           <p className="baseline-scroll-hint">
             Swipe across to edit Q4 and see the full-year total →
@@ -1414,7 +1414,7 @@ function Baseline({ c, update, results }) {
                       Q4 2026E
                     </span>
                     <small>
-                      {readOnly ? "Shared estimate" : "Your estimate · edit"}
+                      {readOnly ? "Published estimate" : "Your estimate · edit"}
                     </small>
                   </th>
                   <th scope="col" className="annual-column">
@@ -3705,12 +3705,20 @@ export function App({
   cloudStatus,
   accountBar,
   readOnly = false,
+  readOnlyLabel = "Read-only snapshot",
+  initialActive,
+  onActiveCaseChange,
+  publishControl,
 }) {
   const [loaded] = useState(() =>
       initialCases ? { cases: initialCases, warning: "" } : initial(),
     ),
     [cases, setCases] = useState(loaded.cases),
-    [active, setActive] = useState(loaded.cases[0].id),
+    [active, setActive] = useState(() =>
+      loaded.cases.some((x) => x.id === initialActive)
+        ? initialActive
+        : loaded.cases[0].id,
+    ),
     [warning, setWarning] = useState(loaded.warning),
     [saveStatus, setSaveStatus] = useState("Saved on this browser"),
     [expanded, setExpanded] = useState({}),
@@ -3748,6 +3756,9 @@ export function App({
       setSaveStatus("Could not save · download a backup");
     }
   }, [cases, warning, readOnly, onCasesChange]);
+  useEffect(() => {
+    onActiveCaseChange?.(c.id);
+  }, [c.id, onActiveCaseChange]);
   useEffect(() => {
     const obs = new IntersectionObserver(
       (entries) => {
@@ -3992,8 +4003,9 @@ export function App({
         <div className="save-details">
           <strong className="save-state" role="status">
             <Check size={16} />
-            {readOnly ? "Read-only snapshot" : cloudStatus || saveStatus}
+            {readOnly ? readOnlyLabel : cloudStatus || saveStatus}
           </strong>
+          {publishControl?.(c)}
           {!readOnly && !onCasesChange && (
             <p id="backup-help">
               {saveStatus === "Saved on this browser"
@@ -4006,7 +4018,7 @@ export function App({
             All dollars and shares in millions, except per-share values
           </span>
         </div>
-        <div className="backup-actions">
+        <div className="backup-actions" hidden={readOnly}>
           <button
             className="backup-button"
             onClick={exportCases}

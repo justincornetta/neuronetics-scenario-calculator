@@ -6,7 +6,15 @@ Current state (November 18, 2026):
 - **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
 - **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
 - **Reset emails** go through Resend from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>` (domain verified; DNS on Vercel). Delivery to an outside address confirmed Nov 18.
-- **Next:** Phase 3 community publishing (community table, Publish, read-only view).
+- **Phase 3 community publishing is built and in review** on branch `claude/project-thread-002ooj` (pull request, not merged or deployed). Live rollout steps are in CLOUD-SETUP.md.
+- **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`.
+- **Next:** Justin reviews Phase 3 screenshots, then UX fine-tuning (easy to read, use and understand), then the Phase 3 live rollout.
+
+## Last session — November 21, 2026, README fix, PR workflow, Phase 3 built
+
+- README rewritten for live accounts (it still described browser-only saving and share links). AGENTS.md records the branch-and-PR workflow.
+- Phase 3: `scenario_publications` table (service-only, migration `20261121120000_community_publishing.sql`), `scenario-api` actions `publications`, `publish`, `unpublish`, `community`, and live refresh on `save`. Shared rules in `src/community.js`; UI in `src/Community.jsx` and `CloudApp.jsx`; App gained `initialActive`, `onActiveCaseChange`, `publishControl`, `readOnlyLabel`.
+- Verify: 47 tests (new community tests; security test covers the new table), lint, build, 4 Sites tests, Deno check, esbuild bundle. Fixture QA (`node scripts/qa-cloud.mjs` now seeds two members with published cases): publish, taken alias refused, label/note, community grouping and median, year switch, read-only view (no editable inputs, no backup buttons), live refresh after an edit, hide, unpublish, deleting a case unpublishes, phone width 390px with no sideways page scroll. Screenshots in project files `phase3-community/`.
 
 ## Last session — November 18, 2026, switch to email + password sign-in (LIVE, including Resend reset emails — see CLOUD-SETUP.md)
 

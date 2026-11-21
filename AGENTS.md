@@ -149,3 +149,11 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Joining still needs a single-use invite link; the person enters email, username and password. No confirmation email: the invite proves the invitation, so accounts are created with the email confirmed.
 - Forgot your password sends a Supabase Auth reset email through Resend (custom SMTP) from a subdomain of Justin's existing justincornetta.com. The link opens a "Choose a new password" screen, then the workspace. Replies never reveal whether an email has an account.
 - Justin creates the Resend account and pastes the API key into Supabase SMTP settings himself (credentials are never entered by an agent).
+
+## November 21 Phase 3: community publishing
+
+- Two workspace tabs in the account bar: My scenarios and Community. The publish status sits under the save status ("Only you can see this case. Publish to Community" / "Published to Community…" / "Hidden from Community…").
+- Publish dialog: Show in Community (once published), Show my name as (username or a different name, 2–40 characters, never another member's username), optional Base / Bull / Bear label, optional note for viewers (1,000 characters). Publishing uses the saved copy on the server, so it waits for autosave.
+- Published cases are live: each save refreshes the published copy and its "updated" time; deleting a case unpublishes it. Row notes are published with the case (the dialog says so).
+- Community table: community median row on top, then groups by shown name (an opaque key per person + name, so an alias is not linked to a username), most recently updated first; nobody is pinned. Year switch FY2026E–FY2028E; columns Revenue, Operating income, EPS, Implied price (each case's own valuation settings; discounted-target cases show N/M for FY2026E like the summary bar), Updated, View.
+- View opens the full calculator read-only with a banner (Back to Community, name, label, author, updated, note). Download/Restore backup are hidden there; no copy-to-workspace.

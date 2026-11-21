@@ -1,5 +1,14 @@
 # Invite-only cloud setup
 
+## Phase 3 community publishing — built November 21, 2026, not live
+
+**Rollout (each step needs Justin's go-ahead; backend first, because the current site ignores the new table and actions)**
+1. Fresh private export of the owner workspace to `qa-artifacts/`.
+2. Apply `supabase/migrations/20261121120000_community_publishing.sql` to `vnrsnssftgatproudqiv`; run advisors (expect the usual "RLS enabled, no policies" notice for the service-only table).
+3. Bundle and deploy `scenario-api` the same way as Phase 2 (esbuild, entrypoint `index.js`, `verify_jwt:false`). It now imports `src/community.js`.
+4. Merge the pull request; wait for the Vercel production build.
+5. Live checks with a throwaway member: publish (taken alias refused), community list from both accounts, read-only view, edit → updated copy, hide, unpublish, delete case → unpublished, removed member's cases disappear, REST access to `scenario_publications` denied. Delete the throwaway account, invite and publications.
+
 ## Email + password sign-in — LIVE November 18, 2026 (reset emails via Resend)
 
 **Rollout status (Nov 18, 2026, ~22:50 UTC)**

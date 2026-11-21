@@ -3,6 +3,7 @@ import { parseBackup, newCase } from '../../../src/model.js';
 import {
   INVITE_DAYS, emailProblem, isInviteCode, normalizeEmail, normalizeUsername, passwordProblem, usernameProblem,
 } from '../../../src/accounts.js';
+import { normalizePublishSettings, publishProblem, refreshPublished } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' };
@@ -57,6 +58,19 @@ async function join(body: any) {
   return reply({ email, username });
 }
 
+const ownPublication = (r: any) => ({ caseId: r.case_id, visible: r.visible, alias: r.alias || '', tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at });
+
+// Published cases are live: refresh their copies after every save, and
+// unpublish cases that were deleted from the workspace.
+async function syncPublished(uid: string, cases: any[]) {
+  const rows = check(await db.from('scenario_publications').select('case_id,snapshot').eq('owner_id', uid));
+  if (!rows.length) return;
+  const { changed, removed } = refreshPublished(rows.map((r: any) => ({ caseId: r.case_id, snapshot: r.snapshot })), cases);
+  const now = new Date().toISOString();
+  for (const c of changed) check(await db.from('scenario_publications').update({ snapshot: c.snapshot, updated_at: now }).eq('owner_id', uid).eq('case_id', c.caseId));
+  if (removed.length) check(await db.from('scenario_publications').delete().eq('owner_id', uid).in('case_id', removed));
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
@@ -87,7 +101,47 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(body.revision) || body.revision < 1) return reply({ error: 'Invalid revision' }, 400);
       const row = check(await db.from('scenario_workspaces').update({ document: { version: 1, cases }, revision: body.revision + 1, updated_at: new Date().toISOString() }).eq('owner_id', uid).eq('revision', body.revision).select('revision,updated_at').maybeSingle());
       if (!row) return reply({ error: 'Another tab or device saved a newer version. Download your current edits before reloading the saved copy.', conflict: true }, 409);
+      // The save itself succeeded; a failed refresh is retried on the next save.
+      try { await syncPublished(uid, cases); } catch (error) { console.error('publication refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
       return reply(row);
+    }
+    if (action === 'publications') {
+      const rows = check(await db.from('scenario_publications').select('case_id,visible,alias,tag,notes,published_at,updated_at').eq('owner_id', uid));
+      return reply({ publications: rows.map(ownPublication) });
+    }
+    if (action === 'publish') {
+      const settings = normalizePublishSettings(body.settings);
+      const others = check(await db.from('app_members').select('username').neq('user_id', uid));
+      const problem = publishProblem(settings, others.map((m: any) => m.username).filter(Boolean));
+      if (problem) return reply(problem, 400);
+      // Publish what is saved, not what the browser sends.
+      const saved = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).single());
+      const snapshot = saved.document.cases.find((c: any) => c.id === body.caseId);
+      if (!snapshot) return reply({ error: 'Save this case first, then publish it.' }, 409);
+      const existing = check(await db.from('scenario_publications').select('snapshot').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
+      const now = new Date().toISOString();
+      const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, snapshot };
+      if (!existing) fields.published_at = now;
+      if (!existing || JSON.stringify(existing.snapshot) !== JSON.stringify(snapshot)) fields.updated_at = now;
+      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select('case_id,visible,alias,tag,notes,published_at,updated_at').single());
+      return reply({ publication: ownPublication(row) });
+    }
+    if (action === 'unpublish') {
+      check(await db.from('scenario_publications').delete().eq('owner_id', uid).eq('case_id', String(body.caseId || '')));
+      return reply({ ok: true });
+    }
+    if (action === 'community') {
+      const people = check(await db.from('app_members').select('user_id,username').eq('active', true));
+      const nameOf = Object.fromEntries(people.map((m: any) => [m.user_id, m.username]));
+      const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,snapshot,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));
+      const entries = await Promise.all(rows.map(async (r: any) => {
+        const shownAs = r.alias || nameOf[r.owner_id] || 'Member';
+        // An opaque key per person and shown name, so an alias is never linked to a username.
+        const person = (await hash(`${r.owner_id}|${shownAs}`)).slice(0, 16);
+        const mine = r.owner_id === uid;
+        return { id: r.id, person, shownAs, mine, ...(mine ? { caseId: r.case_id } : {}), name: r.snapshot.name, tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at, snapshot: r.snapshot };
+      }));
+      return reply({ entries });
     }
 
     if (member.role !== 'owner') return reply({ error: 'Only the owner can manage invites.' }, 403);

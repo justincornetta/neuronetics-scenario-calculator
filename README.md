@@ -10,6 +10,12 @@ Your scenarios save to your account automatically and are private to you unless 
 
 Builds without `VITE_ENABLE_CLOUD=true` (for example a plain local `npm run dev`) run in browser-only mode: no sign-in, and scenarios save in that browser only.
 
+## Community
+
+**Publish to Community** (under the summary numbers) shares the selected case with every member. You choose how your name shows (your username or a different name), an optional Base / Bull / Bear label and an optional note for viewers. A published case is live: members see your saved edits as you make them, and deleting the case unpublishes it. **Publish settings** lets you hide it for a while or unpublish it.
+
+The **Community** tab lists published cases grouped by the name they are shown under, most recently updated first, with a community median row on top. Pick FY2026E, FY2027E or FY2028E to compare revenue, operating income, EPS and implied price (each case's own valuation method). **View** opens the full model read-only: every calculation still expands, but nothing can be edited, downloaded or copied into your own workspace.
+
 ## Run and verify
 
 Node 22+ recommended. From this directory:
@@ -77,7 +83,7 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 ## Implementation and status
 
-React + Vite frontend, pure calculations in `src/model.js`, account rules in `src/accounts.js`. Signed-in workspaces are stored in Supabase through the `scenario-api` Edge Function, which validates every save with the same model code. Live since November 18, 2026: invite-only email + password accounts, private autosaved workspaces, and password-reset emails sent through Resend from `no-reply@mail.justincornetta.com`. Read-only share links and one-time recovery codes were retired. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
+React + Vite frontend, pure calculations in `src/model.js`, account rules in `src/accounts.js`. Signed-in workspaces are stored in Supabase through the `scenario-api` Edge Function, which validates every save with the same model code. Live since November 18, 2026: invite-only email + password accounts, private autosaved workspaces, and password-reset emails sent through Resend from `no-reply@mail.justincornetta.com`. Read-only share links and one-time recovery codes were retired. Community publishing (Phase 3) is built in `src/community.js`, `src/Community.jsx` and migration `20261121120000_community_publishing.sql`; see CLOUD-SETUP.md for its rollout. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
 See [CHECKPOINT.md](CHECKPOINT.md) for the latest status and [CLOUD-SETUP.md](CLOUD-SETUP.md) for rollout steps and live test records.
 

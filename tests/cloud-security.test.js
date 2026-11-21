@@ -26,6 +26,7 @@ test("database denies anonymous access, cross-account reads, direct writes and i
       "scenario_shares",
       "app_settings",
       "invites",
+      "scenario_publications",
     ])
       await assert.rejects(
         db.query(`select * from public.${table}`),
@@ -77,14 +78,15 @@ test("database denies anonymous access, cross-account reads, direct writes and i
     );
     // Invite codes are service-only, even for the owner who created them.
     await db.exec(
-      `reset role;insert into public.invites(code_hash,created_by,expires_at) values ('y','${alice}',now()+interval '7 days');set role authenticated;select set_config('request.jwt.claim.sub','${alice}',false);`,
+      `reset role;insert into public.invites(code_hash,created_by,expires_at) values ('y','${alice}',now()+interval '7 days');insert into public.scenario_publications(owner_id,case_id,snapshot) values ('${bob}','b1','{"name":"Bob published"}');set role authenticated;select set_config('request.jwt.claim.sub','${alice}',false);`,
     );
     // A member sees only their own row, so other people's emails stay hidden.
     assert.deepEqual(
       (await db.query("select email from public.app_members")).rows,
       [{ email: "alice@example.com" }],
     );
-    for (const table of ["invites"]) {
+    // Published cases are read only through scenario-api, which checks membership.
+    for (const table of ["invites", "scenario_publications"]) {
       await assert.rejects(
         db.query(`select * from public.${table}`),
         /permission denied/,
@@ -94,6 +96,12 @@ test("database denies anonymous access, cross-account reads, direct writes and i
         /permission denied/,
       );
     }
+    await assert.rejects(
+      db.query(
+        `insert into public.scenario_publications(owner_id,case_id,snapshot) values ('${alice}','x','{}')`,
+      ),
+      /permission denied/,
+    );
     for (const change of ["username='mallory'", "email='mallory@example.com'"])
       await assert.rejects(
         db.query(`update public.app_members set ${change}`),
