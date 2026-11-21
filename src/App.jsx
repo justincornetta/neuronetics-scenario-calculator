@@ -3878,10 +3878,7 @@ export function App({
       </a>
       <header className="app-header">
         <div className="brand">
-          <span className="eyebrow">INVESTMENTS / SCENARIO WORKSPACE</span>
-          <h1>
-            Neuronetics<span>Build a case. Understand the numbers.</span>
-          </h1>
+          <h1>Neuronetics</h1>
         </div>
         <div className="case-toolbar">
           <label className="sr-only" htmlFor="case">

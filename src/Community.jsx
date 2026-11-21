@@ -315,7 +315,6 @@ export function CommunityPage({ onView, onOpenMine }) {
     <main className="community-page" id="main">
       <header className="community-head">
         <div>
-          <span className="eyebrow">INVESTMENTS / COMMUNITY</span>
           <h1 ref={heading} tabIndex={-1}>
             Community scenarios
           </h1>
