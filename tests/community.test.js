@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { newCase } from "../src/model.js";
 import {
+  canonical,
   caseMetrics,
   communityTable,
   median,
@@ -34,20 +35,23 @@ test("publish settings are cleaned and checked", () => {
 });
 
 test("saving refreshes changed published cases and drops deleted ones", () => {
-  const a = newCase("A"),
-    b = newCase("B"),
-    gone = newCase("Gone");
-  const edited = { ...a, name: "A edited" };
   const { changed, removed } = refreshPublished(
     [
-      { caseId: a.id, snapshot: a },
-      { caseId: b.id, snapshot: b },
-      { caseId: gone.id, snapshot: gone },
+      { caseId: "a", hash: "h1" },
+      { caseId: "b", hash: "h2" },
+      { caseId: "gone", hash: "h3" },
     ],
-    [edited, b],
+    { a: "h1-new", b: "h2", other: "h9" },
   );
-  assert.deepEqual(changed, [{ caseId: a.id, snapshot: edited }]);
-  assert.deepEqual(removed, [gone.id]);
+  assert.deepEqual(changed, [{ caseId: "a", hash: "h1-new" }]);
+  assert.deepEqual(removed, ["gone"]);
+});
+
+test("canonical form ignores key order, so reordered jsonb is not a change", () => {
+  const c = newCase();
+  const reordered = Object.fromEntries(Object.entries(c).reverse());
+  assert.equal(canonical(reordered), canonical(c));
+  assert.notEqual(canonical({ ...c, name: "Other" }), canonical(c));
 });
 
 test("median handles odd, even and missing values", () => {

@@ -9,7 +9,11 @@ create table public.scenario_publications (
   alias text check (alias is null or char_length(alias) between 2 and 40),
   tag text check (tag is null or tag in ('base','bull','bear')),
   notes text check (notes is null or char_length(notes) <= 1000),
-  snapshot jsonb not null check (jsonb_typeof(snapshot)='object' and octet_length(snapshot::text) < 200000),
+  -- The case itself is read from the owner's workspace, so a deleted case can
+  -- never stay visible. content_hash tracks when it last changed, and
+  -- workspace_revision keeps an older save from overwriting a newer one.
+  content_hash text not null check (content_hash ~ '^[0-9a-f]{64}$'),
+  workspace_revision integer not null default 0 check (workspace_revision >= 0),
   published_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (owner_id, case_id)

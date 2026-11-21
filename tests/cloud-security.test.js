@@ -78,7 +78,7 @@ test("database denies anonymous access, cross-account reads, direct writes and i
     );
     // Invite codes are service-only, even for the owner who created them.
     await db.exec(
-      `reset role;insert into public.invites(code_hash,created_by,expires_at) values ('y','${alice}',now()+interval '7 days');insert into public.scenario_publications(owner_id,case_id,snapshot) values ('${bob}','b1','{"name":"Bob published"}');set role authenticated;select set_config('request.jwt.claim.sub','${alice}',false);`,
+      `reset role;insert into public.invites(code_hash,created_by,expires_at) values ('y','${alice}',now()+interval '7 days');insert into public.scenario_publications(owner_id,case_id,content_hash) values ('${bob}','b1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');set role authenticated;select set_config('request.jwt.claim.sub','${alice}',false);`,
     );
     // A member sees only their own row, so other people's emails stay hidden.
     assert.deepEqual(
@@ -98,7 +98,7 @@ test("database denies anonymous access, cross-account reads, direct writes and i
     }
     await assert.rejects(
       db.query(
-        `insert into public.scenario_publications(owner_id,case_id,snapshot) values ('${alice}','x','{}')`,
+        `insert into public.scenario_publications(owner_id,case_id,content_hash) values ('${alice}','x','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')`,
       ),
       /permission denied/,
     );

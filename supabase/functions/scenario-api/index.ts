@@ -3,7 +3,7 @@ import { parseBackup, newCase } from '../../../src/model.js';
 import {
   INVITE_DAYS, emailProblem, isInviteCode, normalizeEmail, normalizeUsername, passwordProblem, usernameProblem,
 } from '../../../src/accounts.js';
-import { normalizePublishSettings, publishProblem, refreshPublished } from '../../../src/community.js';
+import { canonical, normalizePublishSettings, publishProblem, refreshPublished } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' };
@@ -60,15 +60,18 @@ async function join(body: any) {
 
 const ownPublication = (r: any) => ({ caseId: r.case_id, visible: r.visible, alias: r.alias || '', tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at });
 
-// Published cases are live: refresh their copies after every save, and
-// unpublish cases that were deleted from the workspace.
-async function syncPublished(uid: string, cases: any[]) {
-  const rows = check(await db.from('scenario_publications').select('case_id,snapshot').eq('owner_id', uid));
+const caseHashes = async (cases: any[]) => Object.fromEntries(await Promise.all(cases.map(async (c) => [c.id, await hash(canonical(c))])));
+
+// Published cases are live: Community reads them from the owner's workspace.
+// After a save, record which ones changed (for "updated") and drop deleted
+// ones. The revision guard stops a slower, older save from undoing a newer one.
+async function syncPublished(uid: string, cases: any[], revision: number) {
+  const rows = check(await db.from('scenario_publications').select('case_id,content_hash').eq('owner_id', uid));
   if (!rows.length) return;
-  const { changed, removed } = refreshPublished(rows.map((r: any) => ({ caseId: r.case_id, snapshot: r.snapshot })), cases);
+  const { changed, removed } = refreshPublished(rows.map((r: any) => ({ caseId: r.case_id, hash: r.content_hash })), await caseHashes(cases));
   const now = new Date().toISOString();
-  for (const c of changed) check(await db.from('scenario_publications').update({ snapshot: c.snapshot, updated_at: now }).eq('owner_id', uid).eq('case_id', c.caseId));
-  if (removed.length) check(await db.from('scenario_publications').delete().eq('owner_id', uid).in('case_id', removed));
+  for (const c of changed) check(await db.from('scenario_publications').update({ content_hash: c.hash, updated_at: now, workspace_revision: revision }).eq('owner_id', uid).eq('case_id', c.caseId).lt('workspace_revision', revision));
+  if (removed.length) check(await db.from('scenario_publications').delete().eq('owner_id', uid).in('case_id', removed).lt('workspace_revision', revision));
 }
 
 Deno.serve(async (req) => {
@@ -102,12 +105,14 @@ Deno.serve(async (req) => {
       const row = check(await db.from('scenario_workspaces').update({ document: { version: 1, cases }, revision: body.revision + 1, updated_at: new Date().toISOString() }).eq('owner_id', uid).eq('revision', body.revision).select('revision,updated_at').maybeSingle());
       if (!row) return reply({ error: 'Another tab or device saved a newer version. Download your current edits before reloading the saved copy.', conflict: true }, 409);
       // The save itself succeeded; a failed refresh is retried on the next save.
-      try { await syncPublished(uid, cases); } catch (error) { console.error('publication refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
+      try { await syncPublished(uid, cases, row.revision); } catch (error) { console.error('publication refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
       return reply(row);
     }
     if (action === 'publications') {
       const rows = check(await db.from('scenario_publications').select('case_id,visible,alias,tag,notes,published_at,updated_at').eq('owner_id', uid));
-      return reply({ publications: rows.map(ownPublication) });
+      const saved = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).maybeSingle());
+      const ids = new Set((saved?.document.cases || []).map((c: any) => c.id));
+      return reply({ publications: rows.filter((r: any) => ids.has(r.case_id)).map(ownPublication) });
     }
     if (action === 'publish') {
       const settings = normalizePublishSettings(body.settings);
@@ -115,14 +120,15 @@ Deno.serve(async (req) => {
       const problem = publishProblem(settings, others.map((m: any) => m.username).filter(Boolean));
       if (problem) return reply(problem, 400);
       // Publish what is saved, not what the browser sends.
-      const saved = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).single());
+      const saved = check(await db.from('scenario_workspaces').select('document,revision').eq('owner_id', uid).single());
       const snapshot = saved.document.cases.find((c: any) => c.id === body.caseId);
       if (!snapshot) return reply({ error: 'Save this case first, then publish it.' }, 409);
-      const existing = check(await db.from('scenario_publications').select('snapshot').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
+      const contentHash = await hash(canonical(snapshot));
+      const existing = check(await db.from('scenario_publications').select('content_hash').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
       const now = new Date().toISOString();
-      const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, snapshot };
+      const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, content_hash: contentHash, workspace_revision: saved.revision };
       if (!existing) fields.published_at = now;
-      if (!existing || JSON.stringify(existing.snapshot) !== JSON.stringify(snapshot)) fields.updated_at = now;
+      if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
       const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select('case_id,visible,alias,tag,notes,published_at,updated_at').single());
       return reply({ publication: ownPublication(row) });
     }
@@ -133,13 +139,20 @@ Deno.serve(async (req) => {
     if (action === 'community') {
       const people = check(await db.from('app_members').select('user_id,username').eq('active', true));
       const nameOf = Object.fromEntries(people.map((m: any) => [m.user_id, m.username]));
-      const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,snapshot,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));
-      const entries = await Promise.all(rows.map(async (r: any) => {
+      const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));
+      // Read each case from its owner's saved workspace: always current, and a
+      // deleted case is simply not there.
+      const owners = [...new Set(rows.map((r: any) => r.owner_id))];
+      const spaces = owners.length ? check(await db.from('scenario_workspaces').select('owner_id,document').in('owner_id', owners)) : [];
+      const caseOf = new Map<string, any>(spaces.flatMap((w: any) => w.document.cases.map((c: any) => [`${w.owner_id}|${c.id}`, c])));
+      const live = rows.filter((r: any) => caseOf.has(`${r.owner_id}|${r.case_id}`));
+      const entries = await Promise.all(live.map(async (r: any) => {
+        const snapshot = caseOf.get(`${r.owner_id}|${r.case_id}`);
         const shownAs = r.alias || nameOf[r.owner_id] || 'Member';
         // An opaque key per person and shown name, so an alias is never linked to a username.
         const person = (await hash(`${r.owner_id}|${shownAs}`)).slice(0, 16);
         const mine = r.owner_id === uid;
-        return { id: r.id, person, shownAs, mine, ...(mine ? { caseId: r.case_id } : {}), name: r.snapshot.name, tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at, snapshot: r.snapshot };
+        return { id: r.id, person, shownAs, mine, ...(mine ? { caseId: r.case_id } : {}), name: snapshot.name, tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at, snapshot };
       }));
       return reply({ entries });
     }

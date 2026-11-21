@@ -728,7 +728,10 @@ function CloudWorkspace({ session }) {
     [view, setView] = useState("mine"),
     [viewing, setViewing] = useState(null),
     [activeCase, setActiveCase] = useState(undefined),
-    [publications, setPublications] = useState({}),
+    // null until loaded; "error" if it could not be checked. Never assume
+    // a case is private when its status is unknown.
+    [publications, setPublications] = useState(null),
+    [pubAttempt, setPubAttempt] = useState(0),
     [publishing, setPublishing] = useState(null);
   const queue = useRef(null),
     current = useRef(null),
@@ -793,17 +796,6 @@ function CloudWorkspace({ session }) {
           setMoveOffer(browser);
         setRecovery(local);
         setLoaded({ ...data, cases });
-        cloudCall("publications")
-          .then(
-            (d) =>
-              live &&
-              setPublications(
-                Object.fromEntries(d.publications.map((p) => [p.caseId, p])),
-              ),
-          )
-          .catch(() => {
-            /* Publishing status shows as private until the next load. */
-          });
         setStatus("Saved to your account");
       })
       .catch((e) => {
@@ -813,10 +805,27 @@ function CloudWorkspace({ session }) {
       live = false;
     };
   }, [uid]);
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    cloudCall("publications")
+      .then(
+        (d) =>
+          live &&
+          setPublications(
+            Object.fromEntries(d.publications.map((p) => [p.caseId, p])),
+          ),
+      )
+      .catch(() => live && setPublications("error"));
+    return () => {
+      live = false;
+    };
+  }, [loaded, pubAttempt]);
   const changed = useCallback(
     (cases) => {
       const document = backup(cases);
       setPublications((all) => {
+        if (!all || all === "error") return all;
         const ids = new Set(cases.map((c) => c.id));
         return Object.keys(all).every((id) => ids.has(id))
           ? all
@@ -1009,9 +1018,10 @@ function CloudWorkspace({ session }) {
         }
       />
     );
-  const publishCase = publishing
-    ? current.current.cases.find((c) => c.id === publishing)
-    : null;
+  const publishCase =
+    publishing && publications && publications !== "error"
+      ? current.current.cases.find((c) => c.id === publishing)
+      : null;
   return (
     <>
       <App
@@ -1024,15 +1034,21 @@ function CloudWorkspace({ session }) {
         accountBar={accountBar}
         publishControl={(c) => (
           <PublishStatus
-            publication={publications[c.id]}
+            known={publications && publications !== "error"}
+            failed={publications === "error"}
+            publication={publications?.[c.id]}
             onOpen={() => setPublishing(c.id)}
+            onRetry={() => {
+              setPublications(null);
+              setPubAttempt((n) => n + 1);
+            }}
           />
         )}
       />
       {publishCase && (
         <PublishDialog
           c={publishCase}
-          publication={publications[publishCase.id]}
+          publication={publications?.[publishCase.id]}
           username={username}
           saved={saved}
           onClose={() => setPublishing(null)}

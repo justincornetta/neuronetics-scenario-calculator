@@ -10,7 +10,7 @@ import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { newCase } from "../src/model.js";
-import { normalizePublishSettings, publishProblem, refreshPublished } from "../src/community.js";
+import { canonical, normalizePublishSettings, publishProblem, refreshPublished } from "../src/community.js";
 import { createHash } from "node:crypto";
 import {
   INVITE_DAYS,
@@ -25,7 +25,9 @@ const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
 const accounts = new Map(); // user id -> account
 const invites = [];
 const resetMail = new Map(); // email -> account id of the last reset request
-const publications = []; // { id, ownerId, caseId, visible, alias, tag, notes, snapshot, publishedAt, updatedAt }
+const publications = []; // { id, ownerId, caseId, visible, alias, tag, notes, hash, publishedAt, updatedAt }
+const hashOf = (c) => createHash("sha256").update(canonical(c)).digest("hex");
+const caseIn = (a, id) => a.workspace.document.cases.find((c) => c.id === id);
 function addAccount(email, username, password, role = "member") {
   const id = crypto.randomUUID();
   accounts.set(id, {
@@ -55,7 +57,7 @@ function seedPublished(id, c, settings, daysAgo) {
   const a = accounts.get(id);
   a.workspace.document.cases.push(c);
   const at = new Date(Date.now() - daysAgo * 864e5).toISOString();
-  publications.push({ id: crypto.randomUUID(), ownerId: id, caseId: c.id, visible: true, alias: "", tag: "", notes: "", ...settings, snapshot: c, publishedAt: at, updatedAt: at });
+  publications.push({ id: crypto.randomUUID(), ownerId: id, caseId: c.id, visible: true, alias: "", tag: "", notes: "", ...settings, hash: hashOf(c), publishedAt: at, updatedAt: at });
 }
 const mariaId = addAccount("maria_k@example.com", "maria_k", "fixture-pass");
 seedPublished(mariaId, tweak(newCase(), "TMS adoption keeps climbing", 18, 9, 24), { tag: "bull", notes: "Assumes NeuroStar utilisation recovers in 2027 as the adolescent label and SPRAVATO pairing drive new systems." }, 1);
@@ -106,13 +108,14 @@ function api(b, me) {
     if (b.revision !== me.workspace.revision) return [409, { error: "Another tab or device saved a newer version. Download your current edits before reloading the saved copy.", conflict: true }];
     me.workspace = { document: b.document, revision: b.revision + 1, updated_at: new Date().toISOString() };
     const mine = publications.filter((p) => p.ownerId === me.id);
-    const { changed, removed } = refreshPublished(mine, b.document.cases);
-    for (const ch of changed) Object.assign(mine.find((p) => p.caseId === ch.caseId), { snapshot: ch.snapshot, updatedAt: me.workspace.updated_at });
+    const { changed, removed } = refreshPublished(mine, Object.fromEntries(b.document.cases.map((c) => [c.id, hashOf(c)])));
+    for (const ch of changed) Object.assign(mine.find((p) => p.caseId === ch.caseId), { hash: ch.hash, updatedAt: me.workspace.updated_at });
     for (const id of removed) publications.splice(publications.findIndex((p) => p.ownerId === me.id && p.caseId === id), 1);
     return [200, { revision: me.workspace.revision, updated_at: me.workspace.updated_at }];
   }
   const own = (p) => ({ caseId: p.caseId, visible: p.visible, alias: p.alias, tag: p.tag, notes: p.notes, publishedAt: p.publishedAt, updatedAt: p.updatedAt });
-  if (b.action === "publications") return [200, { publications: publications.filter((p) => p.ownerId === me.id).map(own) }];
+  if (b.action === "publications" && process.env.FIXTURE_FAIL_PUBLICATIONS) return [500, { error: "Fixture: publications unavailable" }];
+  if (b.action === "publications") return [200, { publications: publications.filter((p) => p.ownerId === me.id && caseIn(me, p.caseId)).map(own) }];
   if (b.action === "publish") {
     const settings = normalizePublishSettings(b.settings);
     const problem = publishProblem(settings, [...accounts.values()].filter((a) => a.id !== me.id).map((a) => a.username));
@@ -121,8 +124,8 @@ function api(b, me) {
     if (!snapshot) return [409, { error: "Save this case first, then publish it." }];
     const now = new Date().toISOString();
     let p = publications.find((x) => x.ownerId === me.id && x.caseId === b.caseId);
-    if (!p) publications.push((p = { id: crypto.randomUUID(), ownerId: me.id, caseId: b.caseId, publishedAt: now, updatedAt: now, snapshot }));
-    else if (JSON.stringify(p.snapshot) !== JSON.stringify(snapshot)) Object.assign(p, { snapshot, updatedAt: now });
+    if (!p) publications.push((p = { id: crypto.randomUUID(), ownerId: me.id, caseId: b.caseId, publishedAt: now, updatedAt: now, hash: hashOf(snapshot) }));
+    else if (p.hash !== hashOf(snapshot)) Object.assign(p, { hash: hashOf(snapshot), updatedAt: now });
     Object.assign(p, settings);
     return [200, { publication: own(p) }];
   }
@@ -134,11 +137,12 @@ function api(b, me) {
   if (b.action === "community")
     return [200, {
       entries: publications
-        .filter((p) => p.visible && accounts.get(p.ownerId)?.active)
+        .filter((p) => p.visible && accounts.get(p.ownerId)?.active && caseIn(accounts.get(p.ownerId), p.caseId))
         .map((p) => {
+          const snapshot = caseIn(accounts.get(p.ownerId), p.caseId);
           const shownAs = p.alias || accounts.get(p.ownerId).username;
           const mine = p.ownerId === me.id;
-          return { id: p.id, person: createHash("sha256").update(`${p.ownerId}|${shownAs}`).digest("hex").slice(0, 16), shownAs, mine, ...(mine ? { caseId: p.caseId } : {}), name: p.snapshot.name, tag: p.tag, notes: p.notes, publishedAt: p.publishedAt, updatedAt: p.updatedAt, snapshot: p.snapshot };
+          return { id: p.id, person: createHash("sha256").update(`${p.ownerId}|${shownAs}`).digest("hex").slice(0, 16), shownAs, mine, ...(mine ? { caseId: p.caseId } : {}), name: snapshot.name, tag: p.tag, notes: p.notes, publishedAt: p.publishedAt, updatedAt: p.updatedAt, snapshot };
         }),
     }];
   if (me.role !== "owner") return [403, { error: "Only the owner can manage invites." }];

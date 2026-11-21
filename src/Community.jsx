@@ -33,7 +33,23 @@ function TagPill({ tag }) {
 }
 
 // One line under the save status: is this case private or published?
-export function PublishStatus({ publication, onOpen }) {
+export function PublishStatus({ known, failed, publication, onOpen, onRetry }) {
+  if (!known)
+    return (
+      <div className="publish-line" role={failed ? "alert" : undefined}>
+        <span className="private-dot" />
+        <span>
+          {failed
+            ? "Couldn’t check whether this case is published."
+            : "Checking whether this case is published…"}
+        </span>
+        {failed && (
+          <button type="button" className="link-button" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
   const text = !publication
     ? "Only you can see this case."
     : publication.visible

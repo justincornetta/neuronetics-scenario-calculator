@@ -61,16 +61,27 @@ export function publishProblem(settings, takenNames = []) {
   return null;
 }
 
-// After a save: which published copies changed, and which cases are gone.
-export function refreshPublished(published, cases) {
-  const byId = new Map(cases.map((c) => [c.id, c]));
+// A stable text form of a case, independent of key order (Postgres jsonb
+// reorders keys), so a hash of it changes only when the case changes.
+export function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object")
+    return `{${Object.keys(value)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(value);
+}
+
+// After a save: which published cases changed (by content hash), and which
+// cases are gone. `hashes` maps case id -> hash of canonical(case).
+export function refreshPublished(published, hashes) {
   const changed = [],
     removed = [];
   for (const p of published) {
-    const c = byId.get(p.caseId);
-    if (!c) removed.push(p.caseId);
-    else if (JSON.stringify(c) !== JSON.stringify(p.snapshot))
-      changed.push({ caseId: p.caseId, snapshot: c });
+    if (!Object.hasOwn(hashes, p.caseId)) removed.push(p.caseId);
+    else if (hashes[p.caseId] !== p.hash)
+      changed.push({ caseId: p.caseId, hash: hashes[p.caseId] });
   }
   return { changed, removed };
 }
