@@ -1,23 +1,24 @@
 @font-face {
-  font-family: Hanken;
-  src: url("/fonts/HankenGrotesk-400.ttf") format("truetype");
+  font-family: Inter;
+  src: url("/fonts/Inter-400.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: Hanken;
-  src: url("/fonts/HankenGrotesk-600.ttf") format("truetype");
+  font-family: Inter;
+  src: url("/fonts/Inter-600.woff2") format("woff2");
   font-weight: 600;
   font-display: swap;
 }
 @font-face {
-  font-family: Bricolage;
-  src: url("/fonts/BricolageGrotesque-700.ttf") format("truetype");
+  font-family: Inter;
+  src: url("/fonts/Inter-700.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
 :root {
-  font-family: Hanken, Arial, sans-serif;
+  font-family: Inter, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
   color: #1b1714;
   background: #f6f4ef;
   font-synthesis: none;
@@ -132,7 +133,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: Bricolage, Hanken, sans-serif;
+  font-family: Inter, sans-serif;
 }
 h1 {
   font-size: 35px;
@@ -199,7 +200,7 @@ h4 {
   top: 0;
   z-index: 12;
   display: grid;
-  grid-template-columns: 140px repeat(4, 1fr);
+  grid-template-columns: 160px repeat(4, minmax(0, 1fr));
   padding: 17px 30px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
@@ -226,6 +227,7 @@ h4 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  text-align: left;
   justify-content: center;
   text-decoration: none;
   border: 0;
@@ -248,7 +250,7 @@ h4 {
   font-size: 29px;
   line-height: 1.1;
   letter-spacing: -0.8px;
-  font-family: Bricolage, sans-serif;
+  font-family: Inter, sans-serif;
 }
 .summary-metric small {
   font-size: 11px;
@@ -533,7 +535,7 @@ main {
   gap: 10px;
 }
 .results-heading h3 {
-  font-family: Hanken, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 14px;
   margin: 0;
   font-weight: 600;
@@ -688,7 +690,7 @@ main {
   margin-top: 23px;
 }
 .help-answer {
-  font-family: Bricolage, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 28px;
   margin: 18px 0;
 }
@@ -808,7 +810,7 @@ main {
   color: var(--muted);
 }
 .price-result > strong {
-  font-family: Bricolage, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 36px;
   margin-left: auto;
   margin-right: 20px;
@@ -826,7 +828,7 @@ main {
   border-left: 2px solid var(--accent);
 }
 .calculation-panel h3 {
-  font-family: Hanken, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 14px;
 }
 .history-valuation {
@@ -1126,7 +1128,7 @@ footer {
   }
   .summary-bar {
     padding: 16px 20px;
-    grid-template-columns: 100px repeat(4, 1fr);
+    grid-template-columns: 128px repeat(4, minmax(0, 1fr));
   }
   .summary-metric {
     padding: 0 17px;
@@ -1221,6 +1223,10 @@ footer {
   }
   .summary-year select {
     font-size: 13px;
+  }
+  .summary-year .units-note {
+    margin-left: auto;
+    text-align: right;
   }
   .summary-metric {
     border: 0;
@@ -2871,7 +2877,7 @@ select:disabled {
   margin-bottom: 22px;
 }
 .community-head h1 {
-  font-family: Bricolage, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 34px;
   letter-spacing: -0.8px;
   margin: 6px 0 8px;
@@ -2947,7 +2953,7 @@ select:disabled {
   border-bottom: 2px solid #d9c7a4;
 }
 .median-row td.num {
-  font-family: Bricolage, sans-serif;
+  font-family: Inter, sans-serif;
   font-size: 15px;
 }
 .person-row th {
