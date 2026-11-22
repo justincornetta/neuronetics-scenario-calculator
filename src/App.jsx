@@ -3487,22 +3487,53 @@ export function App({
     onActiveCaseChange?.(c.id);
   }, [c.id, onActiveCaseChange]);
   useEffect(() => setName(c.name), [c.id, c.name]);
+  const navItems = [
+    ["baseline", "Starting point"],
+    ["ns", "NeuroStar"],
+    ["gb", "Greenbrook"],
+    ["combined", "Consolidated"],
+    ["shares", "Shares & EPS"],
+    ["valuation", "Valuation"],
+    ["peers", "Peers"],
+    ...(readOnly
+      ? []
+      : [publishControl ? ["share", "Share"] : null, ["another", "More cases"]]
+    ).filter(Boolean),
+  ];
+  const navKey = navItems.map(([id]) => id).join(",");
+  // Highlight the last section whose top has scrolled past a line just
+  // below the sticky results strip; at the very bottom, the last section.
   useEffect(() => {
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting);
-        if (visible.length)
-          setNav(
-            visible.some((e) => e.target.id === "setup")
-              ? "baseline"
-              : visible[0].target.id,
-          );
-      },
-      { rootMargin: "-170px 0px -55% 0px" },
-    );
-    document.querySelectorAll("section[id]").forEach((n) => obs.observe(n));
-    return () => obs.disconnect();
-  }, []);
+    const ids = navKey.split(",");
+    let frame = 0;
+    const track = () => {
+      frame = 0;
+      const strip = document.querySelector(".summary-bar");
+      const line =
+        Math.max(strip?.getBoundingClientRect().bottom || 0, 0) +
+        Math.max(80, window.innerHeight * 0.25);
+      let current = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) current = id;
+      }
+      const atEnd =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 4;
+      setNav(atEnd ? ids.at(-1) : current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(track);
+    };
+    track();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [navKey]);
   function update(path, value) {
     if (readOnly) return;
     setCases((all) =>
@@ -3858,22 +3889,7 @@ export function App({
       )}
       <div className="workspace">
         <nav className="section-nav" aria-label="Calculator sections">
-          {[
-            ["baseline", "Starting point"],
-            ["ns", "NeuroStar"],
-            ["gb", "Greenbrook"],
-            ["combined", "Consolidated"],
-            ["shares", "Shares & EPS"],
-            ["valuation", "Valuation"],
-            ["peers", "Peers"],
-            ...(readOnly
-              ? []
-              : [
-                  publishControl ? ["share", "Share"] : null,
-                  ["another", "More cases"],
-                ]
-            ).filter(Boolean),
-          ].map(([id, label]) => (
+          {navItems.map(([id, label]) => (
             <a
               className={nav === id ? "active" : ""}
               href={`#${id}`}
