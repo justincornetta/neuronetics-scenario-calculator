@@ -842,7 +842,7 @@ function FinishSection({ c, publishControl }) {
         <section id="share" className="model-section finish-section">
           <SectionTitle
             title="8. Share with the community"
-            subtitle="Your model is saved to your account. Share it with other members, or keep it private."
+            subtitle="Your model saves to your account automatically. Choose whether to keep it private or share it with the community, and how much to show."
           />
           {publishControl(c)}
         </section>
@@ -1006,6 +1006,11 @@ function SegmentSection({ s, c, results, update, expanded, setExpanded }) {
     <section id={s} className="model-section">
       <SectionTitle
         title={`${s === "ns" ? "2. NeuroStar" : "3. Greenbrook"} Expenses & Results`}
+        subtitle={
+          s === "ns"
+            ? "Enter FY2027 and FY2028 revenue, cost of revenue (or gross margin %), SG&A and R&D for the NeuroStar device business. Use the toggle beside each input to type $m or % YoY."
+            : "Enter FY2027 and FY2028 revenue, cost of revenue (or gross margin %), SG&A and R&D for the Greenbrook clinics. Use the toggle beside each input to type $m or % YoY."
+        }
       />
       <TableScroll>
         <table className="model-table forecast-table">
@@ -1454,9 +1459,7 @@ function Baseline({ c, update, results }) {
             <p className="section-subtitle" onClick={(e) => e.preventDefault()}>
               {readOnly
                 ? "This baseline adds the published Q4 2026 estimates to reported Q1–Q3 actuals."
-                : "Fill in your Q4 2026 results to calculate the FY2026 baseline. We add your Q4 estimates to reported Q1–Q3 actuals."}{" "}
-              All figures below are in millions of dollars, except gross margin
-              (%).
+                : "Enter your Q4 2026 estimate for each line, in $m or % change from Q4 2025. We add it to reported Q1–Q3 actuals to set the FY2026 starting point."}
             </p>
           </div>
           <span className="summary-action">
@@ -2010,7 +2013,10 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
   }
   return (
     <section id="combined" className="model-section">
-      <SectionTitle title="4. Consolidated Expenses & Results" />
+      <SectionTitle
+        title="4. Consolidated Expenses & Results"
+        subtitle="Enter FY2027 and FY2028 unallocated G&A, D&A, interest, other expense, taxes and minority interest. These company-level costs turn segment profit into shareholder profit."
+      />
       <div className="results-heading">
         <h3>Consolidated income statement</h3>
         <span>Annual amounts · $m</span>
@@ -2063,7 +2069,10 @@ function Consolidated({ c, results, update, expanded, setExpanded }) {
 function Shares({ c, results, update, expanded, setExpanded }) {
   return (
     <section id="shares" className="model-section">
-      <SectionTitle title="5. Earnings per share" />
+      <SectionTitle
+        title="5. Earnings per share"
+        subtitle="Enter FY2027 and FY2028 basic and fully diluted share counts, in millions. Shareholder profit divided by these counts gives earnings per share."
+      />
       <TableScroll>
         <table className="model-table">
           <YearHead first="5. EPS · shares in m, EPS in $" shares notes />
@@ -2344,7 +2353,7 @@ function Valuation({ c, update, results }) {
     <section id="valuation" className="model-section">
       <SectionTitle
         title="6. Valuation"
-        subtitle="Estimate a share price with a forward multiple, a future target discounted to today, or a sum of the parts."
+        subtitle="Choose a method, metric, multiple and year to get your implied share price. It appears in the bar at the top."
       />
       <div className="valuation-panel market-today">
         <div className="panel-heading">
@@ -3135,7 +3144,7 @@ function Peers({ c, results }) {
     <section id="peers" className="model-section">
       <SectionTitle
         title="7. Peers"
-        subtitle="Analyst consensus and today’s valuation for BrainsWay and LifeStance, next to Neuronetics."
+        subtitle="See analyst consensus and today’s valuation for BrainsWay and LifeStance next to your Neuronetics forecast. Use it to check whether your growth and multiple look reasonable."
       />
       <div className="peer-toolbar">
         <span className="table-note">
