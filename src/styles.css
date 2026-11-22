@@ -1651,22 +1651,6 @@ summary::-webkit-details-marker {
 .baseline-table small {
   font-weight: 400;
 }
-.quarter-note {
-  font-size: 13px;
-  margin-top: 20px;
-}
-.baseline .quarter-note summary {
-  display: flex;
-  justify-content: flex-start;
-  gap: 10px;
-  font-weight: 600;
-  padding: 8px 0;
-}
-.baseline .quarter-note p {
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 12px 0;
-}
 @media (max-width: 1000px) {
   .setup-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1866,12 +1866,6 @@ function Baseline({ c, update, results }) {
               ))}
             </table>
           </TableScroll>
-          <p className="table-note">
-            Click + beside FY2025 or Q4 2026E to show that year’s quarters;
-            scroll across the table if needed. Historical figures stay fixed.
-            Share inputs are set in <a href="#shares">Shares & EPS</a>;
-            quarterly share counts are not added together.
-          </p>
           {c.base.taxMode === "rate" && (
             <p className="table-note">
               2026 tax currently uses your {format(c.base.taxRate, "pct")} rate
@@ -1879,39 +1873,6 @@ function Baseline({ c, update, results }) {
               2026 tax to a dollar amount.
             </p>
           )}
-          <details className="quarter-note">
-            <summary>
-              How the historical quarters are calculated <CaretDown />
-            </summary>
-            <p>
-              Q4 2025 is the reported full year minus the first three quarters.
-              Segment figures use the company’s recast reporting basis; Q1 is
-              derived from six-month totals minus Q2. Figures are converted from
-              thousands to millions. The reconciliation adjustment captures any
-              difference between segment costs plus unallocated G&A and reported
-              operating expenses.
-            </p>
-            <p>
-              Sources:{" "}
-              <a href={SOURCES.annual} target="_blank" rel="noreferrer">
-                2025 annual report
-              </a>
-              ,{" "}
-              <a
-                href="https://www.sec.gov/Archives/edgar/data/1227636/000110465926094078/stim-20260630x10q.htm"
-                target="_blank"
-                rel="noreferrer"
-              >
-                June 2026 report
-              </a>{" "}
-              and{" "}
-              <a href={SOURCES.quarterly} target="_blank" rel="noreferrer">
-                September 2026 report
-              </a>
-              . Starting Q4 estimates come from the read-only workbook; your
-              saved edits are kept.
-            </p>
-          </details>
         </div>
       </details>
     </section>
