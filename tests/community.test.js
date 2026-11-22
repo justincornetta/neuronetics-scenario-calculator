@@ -170,6 +170,8 @@ test("price-only cases show a price and count only toward the price median", () 
   assert.deepEqual(row.metrics, {
     revenue: null,
     op: null,
+    ebitda: null,
+    net: null,
     eps: null,
     price: 5,
   });

@@ -124,6 +124,8 @@ export const COMMUNITY_YEARS = [2026, 2027, 2028];
 export const COMMUNITY_METRICS = [
   { key: "revenue", label: "Revenue", unit: "money" },
   { key: "op", label: "Operating income", unit: "money" },
+  { key: "ebitda", label: "EBITDA", unit: "money" },
+  { key: "net", label: "Net income", unit: "money" },
   { key: "eps", label: "EPS", unit: "eps" },
   { key: "price", label: "Implied price", unit: "price" },
 ];
@@ -141,6 +143,9 @@ export function caseMetrics(c, year) {
   return {
     revenue: num(r.revenue),
     op: num(r.op),
+    ebitda: num(r.ebitda),
+    // Net income for common holders, the same figure as Shareholder profit.
+    net: num(r.common),
     eps: num(r.eps),
     price,
   };
@@ -160,7 +165,14 @@ export function communityTable(entries, year) {
     ...e,
     metrics: e.snapshot
       ? caseMetrics(e.snapshot, year)
-      : { revenue: null, op: null, eps: null, price: e.prices?.[year] ?? null },
+      : {
+          revenue: null,
+          op: null,
+          ebitda: null,
+          net: null,
+          eps: null,
+          price: e.prices?.[year] ?? null,
+        },
   }));
   const medians = Object.fromEntries(
     COMMUNITY_METRICS.map(({ key }) => [
