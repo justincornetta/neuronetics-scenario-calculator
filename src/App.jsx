@@ -1469,19 +1469,20 @@ function Baseline({ c, update, results }) {
         <summary>
           <div>
             <h2>1. 2026 Baseline</h2>
+            {/* Reading the description shouldn't collapse the table. */}
+            <p className="section-subtitle" onClick={(e) => e.preventDefault()}>
+              {readOnly
+                ? "This baseline adds the published Q4 2026 estimates to reported Q1–Q3 actuals."
+                : "Fill in your Q4 2026 results to calculate the FY2026 baseline. We add your Q4 estimates to reported Q1–Q3 actuals."}{" "}
+              All figures below are in millions of dollars, except gross margin
+              (%).
+            </p>
           </div>
           <span className="summary-action">
             Starting figures <CaretDown />
           </span>
         </summary>
         <div className="baseline-body">
-          <p className="table-note">
-            {readOnly
-              ? "This baseline adds the published Q4 2026 estimates to reported Q1–Q3 actuals."
-              : "Fill in your Q4 2026 results to calculate the FY2026 baseline. We add your Q4 estimates to reported Q1–Q3 actuals."}{" "}
-            All figures below are in millions of dollars, except gross margin
-            (%).
-          </p>
           <p className="baseline-scroll-hint">
             Swipe across to edit Q4 and see the full-year total →
           </p>

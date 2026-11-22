@@ -523,7 +523,15 @@ main {
   white-space: nowrap;
 }
 .baseline-body {
-  padding-top: 25px;
+  padding-top: 20px;
+}
+.section-subtitle {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 8px 0 0;
+  max-width: 720px;
+  cursor: text;
 }
 .segmented,
 .year-tabs {
