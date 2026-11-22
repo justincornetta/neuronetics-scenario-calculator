@@ -3258,17 +3258,57 @@ select:disabled {
 .firm-toggle:hover {
   color: var(--accent);
 }
-.peers-multiples tr.firm-row > * {
+.peers-multiples tr.firm-panel > td {
+  padding: 4px 12px 12px 26px;
   background: var(--surface);
-  font-size: 12px;
+  text-align: left;
+  white-space: normal;
 }
-.peers-multiples tr.firm-row th {
-  padding-left: 26px;
+.firm-table {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) minmax(130px, 1fr) minmax(
+      120px,
+      1fr
+    ) minmax(110px, 1fr) minmax(80px, 0.7fr) minmax(80px, 0.7fr);
+  font-size: 13px;
+}
+.firm-head,
+.firm-line {
+  display: contents;
+}
+.firm-head > span {
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.firm-line > span {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.firm-line:last-child > span {
+  border-bottom: 0;
+}
+.firm-line > span:first-child {
+  color: inherit;
   font-weight: 500;
 }
-.peers-multiples td.firm-detail {
-  text-align: left;
-  color: var(--ink-soft);
+.firm-line > span {
+  overflow-wrap: anywhere;
+}
+.firm-table .stale-tag {
+  display: table;
+  margin: 4px 0 0;
+}
+.firm-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.firm-table .strong {
+  color: inherit;
+  font-weight: 600;
 }
 .stale-tag {
   margin-left: 8px;

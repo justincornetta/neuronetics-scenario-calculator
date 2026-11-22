@@ -3388,31 +3388,68 @@ function Peers({ c, results, live }) {
                         )}
                       </td>
                     </tr>
-                    {open &&
-                      firms.map((f) => (
-                        <tr key={`${g.key}-${f.firm}`} className="firm-row">
-                          <th scope="row">{f.firm}</th>
-                          <td className="source-column">{f.rating || "—"}</td>
-                          <td colSpan={7} className="firm-detail">
-                            {f.action &&
-                            f.prior &&
-                            f.target &&
-                            f.prior !== f.target
-                              ? `${f.action === "Lowers" ? "Lowered" : "Raised"} target from ${format(f.prior, "price")}`
-                              : f.action === "Announces" ||
-                                  f.action === "Initiates"
-                                ? "Started coverage"
-                                : "Kept target"}{" "}
-                            · {shortDate(f.date)}
-                            {isStale(f.date) && (
-                              <span className="stale-tag">over a year old</span>
-                            )}
-                          </td>
-                          <td className="target-cell">
-                            {f.target ? format(f.target, "price") : "—"}
-                          </td>
-                        </tr>
-                      ))}
+                    {open && (
+                      <tr className="firm-panel">
+                        <td colSpan={10}>
+                          <div
+                            className="firm-table"
+                            role="table"
+                            aria-label={`${g.title}: each firm’s latest rating and price target`}
+                          >
+                            <div className="firm-head" role="row">
+                              <span role="columnheader">Firm</span>
+                              <span role="columnheader">Rating</span>
+                              <span role="columnheader">Last action</span>
+                              <span role="columnheader">Date</span>
+                              <span role="columnheader" className="num">
+                                Previous target
+                              </span>
+                              <span role="columnheader" className="num">
+                                Price target
+                              </span>
+                            </div>
+                            {firms.map((f) => {
+                              const moved =
+                                f.prior && f.target && f.prior !== f.target;
+                              return (
+                                <div
+                                  key={f.firm}
+                                  className="firm-line"
+                                  role="row"
+                                >
+                                  <span role="rowheader">{f.firm}</span>
+                                  <span role="cell">{f.rating || "—"}</span>
+                                  <span role="cell">
+                                    {moved
+                                      ? f.prior > f.target
+                                        ? "Lowered target"
+                                        : "Raised target"
+                                      : f.action === "Announces" ||
+                                          f.action === "Initiates"
+                                        ? "Started coverage"
+                                        : "Kept target"}
+                                  </span>
+                                  <span role="cell">
+                                    {shortDate(f.date)}
+                                    {isStale(f.date) && (
+                                      <span className="stale-tag">
+                                        over a year old
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span role="cell" className="num">
+                                    {moved ? format(f.prior, "price") : "—"}
+                                  </span>
+                                  <span role="cell" className="num strong">
+                                    {f.target ? format(f.target, "price") : "—"}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </React.Fragment>
                 );
               })}
