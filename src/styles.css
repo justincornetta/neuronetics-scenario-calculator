@@ -3266,10 +3266,9 @@ select:disabled {
 }
 .firm-table {
   display: grid;
-  grid-template-columns: minmax(150px, 1.5fr) minmax(130px, 1fr) minmax(
-      120px,
-      1fr
-    ) minmax(110px, 1fr) minmax(80px, 0.7fr) minmax(80px, 0.7fr);
+  grid-template-columns:
+    minmax(150px, 1.5fr) minmax(130px, 1fr) minmax(120px, 1fr)
+    minmax(110px, 1fr) minmax(80px, 0.7fr) minmax(80px, 0.7fr);
   font-size: 13px;
 }
 .firm-head,
@@ -3298,10 +3297,6 @@ select:disabled {
 .firm-line > span {
   overflow-wrap: anywhere;
 }
-.firm-table .stale-tag {
-  display: table;
-  margin: 4px 0 0;
-}
 .firm-table .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -3309,14 +3304,6 @@ select:disabled {
 .firm-table .strong {
   color: inherit;
   font-weight: 600;
-}
-.stale-tag {
-  margin-left: 8px;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--ink-soft);
-  font-size: 11px;
 }
 .peers-market-note {
   margin: 8px 0 24px;

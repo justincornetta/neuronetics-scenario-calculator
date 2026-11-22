@@ -56,7 +56,7 @@ import {
 } from "./model.js";
 import quarterly from "./quarterly.json";
 import peerSeed from "./peers.json";
-import { applyLiveConsensus, isStale } from "./analyst.js";
+import { applyLiveConsensus } from "./analyst.js";
 import { helpFor } from "./metricHelp.js";
 const ReadOnlyContext = createContext(false);
 function ModelInput(props) {
@@ -3429,14 +3429,7 @@ function Peers({ c, results, live }) {
                                         ? "Started coverage"
                                         : "Kept target"}
                                   </span>
-                                  <span role="cell">
-                                    {shortDate(f.date)}
-                                    {isStale(f.date) && (
-                                      <span className="stale-tag">
-                                        over a year old
-                                      </span>
-                                    )}
-                                  </span>
+                                  <span role="cell">{shortDate(f.date)}</span>
                                   <span role="cell" className="num">
                                     {moved ? format(f.prior, "price") : "—"}
                                   </span>
