@@ -298,11 +298,16 @@ select.case-switch:hover {
 }
 .summary-year .case-actions {
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 .summary-year .icon-action {
-  width: 24px;
-  height: 24px;
+  width: 19px;
+  height: 19px;
+  border-radius: 4px;
+}
+.summary-year .icon-action svg {
+  width: 12px;
+  height: 12px;
 }
 .summary-year .icon-action::after {
   top: 50%;
