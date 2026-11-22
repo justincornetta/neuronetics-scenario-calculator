@@ -115,6 +115,7 @@ function api(b, me) {
     return [200, { revision: me.workspace.revision, updated_at: me.workspace.updated_at }];
   }
   const own = (p) => ({ caseId: p.caseId, visible: p.visible, alias: p.alias, tag: p.tag, notes: p.notes, hideName: p.hideName, hideNotes: p.hideNotes, hideNumbers: p.hideNumbers, publishedAt: p.publishedAt, updatedAt: p.updatedAt });
+  if (b.action === "quote") return [200, { quote: { price: 1.31, date: "2026-11-20" } }];
   if (b.action === "publications" && process.env.FIXTURE_FAIL_PUBLICATIONS) return [500, { error: "Fixture: publications unavailable" }];
   if (b.action === "publications") return [200, { publications: publications.filter((p) => p.ownerId === me.id && caseIn(me, p.caseId)).map(own) }];
   if (b.action === "publish") {

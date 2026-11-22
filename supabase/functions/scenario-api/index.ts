@@ -3,6 +3,7 @@ import { parseBackup, newCase } from '../../../src/model.js';
 import {
   INVITE_DAYS, emailProblem, isInviteCode, normalizeEmail, normalizeUsername, passwordProblem, usernameProblem,
 } from '../../../src/accounts.js';
+import { previousClose, quoteUrl } from '../../../src/quote.js';
 import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -108,6 +109,22 @@ Deno.serve(async (req) => {
       // The save itself succeeded; a failed refresh is retried on the next save.
       try { await syncPublished(uid, cases, row.revision); } catch (error) { console.error('publication refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
       return reply(row);
+    }
+    // Previous trading day's close for the default share price. Cached in
+    // app_settings and refreshed at most every three hours; if Yahoo fails,
+    // the last cached close (or none) is returned and members can type one.
+    if (action === 'quote') {
+      const cached = check(await db.from('app_settings').select('value').eq('key', 'previous_close').maybeSingle())?.value;
+      if (cached && Date.now() - Date.parse(cached.fetchedAt) < 3 * 3600e3) return reply({ quote: { price: cached.price, date: cached.date } });
+      try {
+        const res = await fetch(quoteUrl(), { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+        const q = res.ok ? previousClose(await res.json()) : null;
+        if (q) {
+          check(await db.from('app_settings').upsert({ key: 'previous_close', value: { ...q, fetchedAt: new Date().toISOString() } }));
+          return reply({ quote: q });
+        }
+      } catch (error) { console.error('quote fetch failed', error instanceof Error ? error.message : 'Unknown error'); }
+      return reply({ quote: cached ? { price: cached.price, date: cached.date } : null });
     }
     if (action === 'publications') {
       const rows = check(await db.from('scenario_publications').select(PUB_COLUMNS).eq('owner_id', uid));

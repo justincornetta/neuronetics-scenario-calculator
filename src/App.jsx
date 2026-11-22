@@ -51,6 +51,7 @@ import {
   costMethod,
   baselineQuarter,
   updateCostInput,
+  linkShares,
   segment,
 } from "./model.js";
 import quarterly from "./quarterly.json";
@@ -2259,7 +2260,7 @@ function PickControls({ pick, years, prefix, update, results, v }) {
     </div>
   );
 }
-function Valuation({ c, update, results }) {
+function Valuation({ c, update, results, marketQuote, onUsePreviousClose }) {
   const v = c.valuation,
     cap = v.current,
     m = marketToday(v);
@@ -2318,7 +2319,7 @@ function Valuation({ c, update, results }) {
   return (
     <section id="valuation" className="model-section">
       <SectionTitle
-        title="6. Valuation"
+        title="6. Valuation & price targets"
         subtitle="Choose a method, metric, multiple and year to get your implied share price. It appears in the bar at the top."
       />
       <div className="valuation-panel market-today">
@@ -2381,6 +2382,24 @@ function Valuation({ c, update, results }) {
                     }
                   />
                 </span>
+                {marketQuote &&
+                  (v.quoteAuto ? (
+                    <small className="quote-source">
+                      Previous close, updated automatically. Type a price to use
+                      your own.
+                    </small>
+                  ) : (
+                    <small className="quote-source">
+                      Your price.{" "}
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={onUsePreviousClose}
+                      >
+                        Use previous close (${marketQuote.price.toFixed(2)})
+                      </button>
+                    </small>
+                  ))}
               </td>
               <td className="amount">
                 <NumberInput
@@ -3389,6 +3408,7 @@ export function App({
   cloudStatus,
   accountBar,
   onOpenCommunity,
+  marketQuote,
   readOnly = false,
   initialActive,
   onActiveCaseChange,
@@ -3444,6 +3464,49 @@ export function App({
     onActiveCaseChange?.(c.id);
   }, [c.id, onActiveCaseChange]);
   useEffect(() => setName(c.name), [c.id, c.name]);
+  // Cases on the automatic price take the previous close when it arrives.
+  useEffect(() => {
+    if (!marketQuote || readOnly) return;
+    setCases((all) => {
+      let changed = false;
+      const next = all.map((x) => {
+        const v = x.valuation;
+        if (
+          !v.quoteAuto ||
+          (v.quote === marketQuote.price && v.quoteDate === marketQuote.date)
+        )
+          return x;
+        changed = true;
+        return {
+          ...x,
+          valuation: {
+            ...v,
+            quote: marketQuote.price,
+            quoteDate: marketQuote.date,
+          },
+        };
+      });
+      return changed ? next : all;
+    });
+  }, [marketQuote, readOnly]);
+  function usePreviousClose() {
+    if (!marketQuote || readOnly) return;
+    setCases((all) =>
+      all.map((x) =>
+        x.id === c.id
+          ? {
+              ...x,
+              valuation: {
+                ...x.valuation,
+                quote: marketQuote.price,
+                quoteDate: marketQuote.date,
+                quoteAuto: true,
+              },
+            }
+          : x,
+      ),
+    );
+  }
   const navItems = [
     ["baseline", "2026 baseline"],
     ["ns", "NeuroStar"],
@@ -3505,6 +3568,27 @@ export function App({
           } else if (getAt(next, `${prefix}.diluted`) < value)
             next = setAt(next, `${prefix}.diluted`, value);
         }
+        // Today's valuation shares and section 5's FY2026E counts are one
+        // set of numbers: an edit in either place updates both.
+        if (
+          path === "valuation.current.basic" ||
+          path === "valuation.current.fullyDiluted"
+        ) {
+          next = setAt(next, "base.basic", next.valuation.current.basic);
+          next = setAt(
+            next,
+            "base.diluted",
+            next.valuation.current.fullyDiluted,
+          );
+        }
+        if (
+          path.startsWith("valuation.current.") ||
+          path === "base.basic" ||
+          path === "base.diluted"
+        )
+          next = linkShares(next);
+        if (path === "valuation.quote" || path === "valuation.quoteDate")
+          next = setAt(next, "valuation.quoteAuto", false);
         return next;
       }),
     );
@@ -3872,7 +3956,13 @@ export function App({
           <SegmentSection s="gb" {...commonProps} />
           <Consolidated {...commonProps} />
           <Shares {...commonProps} />
-          <Valuation c={c} results={results} update={update} />
+          <Valuation
+            c={c}
+            results={results}
+            update={update}
+            marketQuote={marketQuote}
+            onUsePreviousClose={usePreviousClose}
+          />
           <Peers c={c} results={results} />
           {!readOnly && <FinishSection c={c} publishControl={publishControl} />}
         </main>

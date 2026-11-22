@@ -736,7 +736,8 @@ function CloudWorkspace({ session }) {
     // null until loaded; "error" if it could not be checked. Never assume
     // a case is private when its status is unknown.
     [publications, setPublications] = useState(null),
-    [pubAttempt, setPubAttempt] = useState(0);
+    [pubAttempt, setPubAttempt] = useState(0),
+    [marketQuote, setMarketQuote] = useState(null);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -825,6 +826,17 @@ function CloudWorkspace({ session }) {
       live = false;
     };
   }, [loaded, pubAttempt]);
+  // Previous trading day's close, used as the default share price.
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    cloudCall("quote")
+      .then((d) => live && d.quote && setMarketQuote(d.quote))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
   const changed = useCallback(
     (cases) => {
       const document = backup(cases);
@@ -1036,6 +1048,7 @@ function CloudWorkspace({ session }) {
       cloudStatus={status}
       accountBar={accountBar}
       onOpenCommunity={() => go("community")}
+      marketQuote={marketQuote}
       publishControl={(c) => (
         <SharePanel
           key={`${c.id}-${known}`}

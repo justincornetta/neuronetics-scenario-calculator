@@ -3232,3 +3232,12 @@ select:disabled {
     padding-right: 16px;
   }
 }
+.quote-source {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.quote-source .link-button {
+  font-size: 11px;
+}
