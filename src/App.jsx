@@ -3324,9 +3324,7 @@ function Peers({ c, results, live }) {
                       <td className="source-column">
                         {g.kind === "model"
                           ? "Your estimates"
-                          : an?.target?.n
-                            ? `${an.target.n} analyst${an.target.n === 1 ? "" : "s"}’ estimates`
-                            : "Analyst estimates"}
+                          : "Analyst estimates"}
                       </td>
                       <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
                       <td>
