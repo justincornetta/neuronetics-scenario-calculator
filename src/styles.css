@@ -1190,7 +1190,7 @@ summary::-webkit-details-marker {
     padding-left: 17px;
   }
   .app-header {
-    padding: 23px 20px;
+    padding: 14px 20px;
   }
   .case-toolbar {
     gap: 5px;
@@ -3218,4 +3218,17 @@ select:disabled {
 .finish-section {
   border-bottom: 0;
   padding-bottom: 64px;
+}
+/* The title bar's side padding follows the page gutter at each width. */
+@media (max-width: 1250px) {
+  .account-bar {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 760px) {
+  .account-bar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }
