@@ -133,7 +133,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
 }
 h1 {
   font-size: 35px;
@@ -348,7 +348,7 @@ select.case-switch:hover {
   font-size: 29px;
   line-height: 1.1;
   letter-spacing: -0.8px;
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
 }
 .summary-metric small {
   font-size: 11px;
@@ -671,7 +671,7 @@ main {
   gap: 10px;
 }
 .results-heading h3 {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   font-size: 14px;
   margin: 0;
   font-weight: 600;
@@ -826,7 +826,7 @@ main {
   margin-top: 23px;
 }
 .help-answer {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   font-size: 28px;
   margin: 18px 0;
 }
@@ -945,7 +945,7 @@ main {
   color: var(--muted);
 }
 .price-result > strong {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   font-size: 36px;
   margin-left: auto;
   margin-right: 20px;
@@ -963,7 +963,7 @@ main {
   border-left: 2px solid var(--accent);
 }
 .calculation-panel h3 {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   font-size: 14px;
 }
 .history-valuation {
@@ -2949,7 +2949,7 @@ select:disabled {
   margin-bottom: 22px;
 }
 .community-head h1 {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   font-size: 34px;
   letter-spacing: -0.8px;
   margin: 6px 0 8px;
@@ -3025,7 +3025,7 @@ select:disabled {
   border-bottom: 2px solid #d9c7a4;
 }
 .median-row td.num {
-  font-family: Inter, sans-serif;
+  font-family: Inter, Arial, sans-serif;
   font-size: 15px;
 }
 .person-row th {
