@@ -200,7 +200,7 @@ h4 {
   top: 0;
   z-index: 12;
   display: grid;
-  grid-template-columns: 200px repeat(4, minmax(0, 1fr));
+  grid-template-columns: 240px repeat(4, minmax(0, 1fr));
   padding: 17px 30px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
@@ -278,12 +278,19 @@ select.case-switch:hover {
 }
 .case-actions {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+}
+.summary-year .case-picker {
+  margin-top: 2px;
+}
+.summary-year .case-name-input {
+  max-width: 200px;
 }
 .icon-action {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
   padding: 0;
   justify-content: center;
 }

@@ -806,9 +806,9 @@ function MetricRow({
 // Case actions as icon buttons; each shows its name on hover or focus.
 function CaseActions({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
   const items = [
-    ["New blank case", <Plus size={18} />, onNew],
-    ["Duplicate", <Copy size={18} />, onDuplicate],
-    onShare && ["Sharing settings", <ShareNetwork size={18} />, onShare],
+    ["New blank case", <Plus size={14} />, onNew],
+    ["Duplicate", <Copy size={14} />, onDuplicate],
+    onShare && ["Sharing settings", <ShareNetwork size={14} />, onShare],
   ].filter(Boolean);
   return (
     <div className="case-actions" role="group" aria-label="Case actions">
@@ -832,7 +832,7 @@ function CaseActions({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
         aria-disabled={!canDelete || undefined}
         onClick={() => canDelete && onDelete()}
       >
-        <Trash size={18} />
+        <Trash size={14} />
       </button>
     </div>
   );
@@ -3894,50 +3894,8 @@ export function App({
       <a className="skip-link" href="#main">
         Skip to calculator
       </a>
-      <header className="app-header">
-        <div className="case-picker">
-          {readOnly ? (
-            <strong className="case-name-text">{c.name}</strong>
-          ) : (
-            <input
-              ref={nameInput}
-              className="case-name-input"
-              aria-label="Case name"
-              title="Click to rename this case"
-              maxLength={100}
-              size={Math.max(6, name.length)}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-                if (e.key === "Escape") {
-                  setName(c.name);
-                  requestAnimationFrame(() => e.target.blur());
-                }
-              }}
-            />
-          )}
-          {cases.length > 1 && (
-            <ModelSelect
-              className="case-switch"
-              aria-label="Switch case"
-              title="Switch case"
-              value={c.id}
-              onChange={(e) => {
-                setActive(e.target.value);
-                setExpanded({});
-              }}
-            >
-              {cases.map((x) => (
-                <option value={x.id} key={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </ModelSelect>
-          )}
-        </div>
-        <div className="case-toolbar">
+      <div className="summary-bar">
+        <div className="summary-year">
           {!readOnly && (
             <>
               <CaseActions
@@ -3956,10 +3914,48 @@ export function App({
               />
             </>
           )}
-        </div>
-      </header>
-      <div className="summary-bar">
-        <div className="summary-year">
+          <div className="case-picker">
+            {readOnly ? (
+              <strong className="case-name-text">{c.name}</strong>
+            ) : (
+              <input
+                ref={nameInput}
+                className="case-name-input"
+                aria-label="Case name"
+                title="Click to rename this case"
+                maxLength={100}
+                size={Math.max(6, name.length)}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={commitName}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  if (e.key === "Escape") {
+                    setName(c.name);
+                    requestAnimationFrame(() => e.target.blur());
+                  }
+                }}
+              />
+            )}
+            {cases.length > 1 && (
+              <ModelSelect
+                className="case-switch"
+                aria-label="Switch case"
+                title="Switch case"
+                value={c.id}
+                onChange={(e) => {
+                  setActive(e.target.value);
+                  setExpanded({});
+                }}
+              >
+                {cases.map((x) => (
+                  <option value={x.id} key={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </ModelSelect>
+            )}
+          </div>
           <ModelSelect
             aria-label="Summary year"
             value={summaryYear}
@@ -3972,7 +3968,6 @@ export function App({
             ))}
           </ModelSelect>
           {summaryYear === 2025 && <span>Historical reference</span>}
-          <span className="units-note">$ in millions, except per share</span>
         </div>
         {[
           [
