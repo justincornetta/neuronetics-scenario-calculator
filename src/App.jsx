@@ -3688,14 +3688,14 @@ export function App({
     );
   }
   const navItems = [
-    ["baseline", "2026 baseline"],
-    ["ns", "NeuroStar"],
-    ["gb", "Greenbrook"],
-    ["combined", "Consolidated"],
-    ["shares", "Share count"],
-    ["valuation", "Price target"],
-    ["peers", "Peer comparisons"],
-    ...(readOnly ? [] : [publishControl ? ["share", "Share"] : null]).filter(
+    ["baseline", "1. 2026 baseline"],
+    ["ns", "2. NeuroStar"],
+    ["gb", "3. Greenbrook"],
+    ["combined", "4. Consolidated"],
+    ["shares", "5. Share count"],
+    ["valuation", "6. Price target"],
+    ["peers", "7. Peer comparisons"],
+    ...(readOnly ? [] : [publishControl ? ["share", "8. Share"] : null]).filter(
       Boolean,
     ),
   ];
