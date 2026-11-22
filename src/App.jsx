@@ -3900,10 +3900,6 @@ export function App({
           <Valuation c={c} results={results} update={update} />
           <Peers c={c} results={results} />
           {!readOnly && <FinishSection c={c} publishControl={publishControl} />}
-          <footer>
-            Neuronetics scenario workspace{" "}
-            <span>Built for thoughtful assumptions.</span>
-          </footer>
         </main>
       </div>
       {confirmDelete && (

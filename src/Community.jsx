@@ -73,7 +73,6 @@ export function SharePanel({
   const [mode, setMode] = useState(publication?.visible ? "public" : "private"),
     [useAlias, setUseAlias] = useState(!!publication?.alias),
     [alias, setAlias] = useState(publication?.alias || ""),
-    [tag, setTag] = useState(publication?.tag || ""),
     [notes, setNotes] = useState(publication?.notes || ""),
     [hideName, setHideName] = useState(!!publication?.hideName),
     [hideNotes, setHideNotes] = useState(!!publication?.hideNotes),
@@ -130,7 +129,7 @@ export function SharePanel({
               settings: {
                 visible: true,
                 alias: useAlias && !hideName ? alias : "",
-                tag,
+                tag: "",
                 notes,
                 hideName,
                 hideNotes,
@@ -287,21 +286,6 @@ export function SharePanel({
               )}
             </fieldset>
           )}
-          <fieldset>
-            <legend>Label (optional)</legend>
-            <div className="segmented tag-choice">
-              {[["", "None"], ...Object.entries(TAGS)].map(([k, l]) => (
-                <button
-                  type="button"
-                  key={k || "none"}
-                  aria-pressed={tag === k}
-                  onClick={() => setTag(k)}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </fieldset>
           <label className="share-note">
             Note for viewers (optional)
             <textarea
