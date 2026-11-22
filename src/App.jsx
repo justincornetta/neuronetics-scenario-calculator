@@ -1228,7 +1228,7 @@ const setupSteps = [
   [
     "shares",
     "Set share count assumptions",
-    "Enter FY2027 and FY2028 outstanding/FD share count estimates",
+    "Enter FY2027 and FY2028 basic and fully diluted share counts",
   ],
   [
     "valuation",
