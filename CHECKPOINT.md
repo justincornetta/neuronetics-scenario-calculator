@@ -6,7 +6,7 @@ Current state (November 18, 2026):
 - **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
 - **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
 - **Reset emails** go through Resend from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>` (domain verified; DNS on Vercel). Delivery to an outside address confirmed Nov 18.
-- **Phase 3 community publishing + UX pass is in PR 1** on branch `claude/project-thread-002ooj` (not merged; production site unchanged). Its backend is live: `scenario_publications` plus the Nov 21 hide options (migration `20261121180000_share_hide_options.sql`) and `scenario-api` v8 (v8 adds the `analysts` action: Yahoo analyst consensus for STIM, BWAY and LFST, cached in `app_settings.analyst_consensus` for 20 hours, falling back to the cache or seeded figures; v7: Community requires at least one shared case; v6 added the `quote` action: previous STIM close from Yahoo's free daily chart, cached in `app_settings.previous_close` for 3 hours).
+- **Phase 3 community publishing + UX pass is live** (PR 1 merged Nov 22, 2026, merge `d946b2a`; production deployment `dpl_6WTYCQPvQzaV91MPoLSfkMBL5zWf` READY at https://neuronetics-scenario-calculator.vercel.app). Its backend: `scenario_publications` plus the Nov 21 hide options (migration `20261121180000_share_hide_options.sql`) and `scenario-api` v8 (v8 adds the `analysts` action: Yahoo analyst consensus for STIM, BWAY and LFST, cached in `app_settings.analyst_consensus` for 20 hours, falling back to the cache or seeded figures; v7: Community requires at least one shared case; v6 added the `quote` action: previous STIM close from Yahoo's free daily chart, cached in `app_settings.previous_close` for 3 hours).
 - **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`. UX edits are made against a local copy on the live account (`npx vite --mode cloud --port 4179`, gitignored `.env.cloud.local`) and pushed to the PR in one batch.
 - **Next:** Justin reviews the PR preview (try sharing with each hide option), then merge to `main`.
 
@@ -265,20 +265,24 @@ Original localhost at http://127.0.0.1:4178/ is unchanged. Current import source
 
 ## Next steps
 
-1. Owner tests the public browser-local calculator. Use Download backup / Restore backup for backup or moving cases to another browser.
-2. Revisit accounts/cloud sharing only when the owner requests it; preserve private Supabase workspace and do not rerun bootstrap.
-3. Notify Cornbot of the milestone when Tin Can recovers. Relay peer remains offline; local tailnet is connected.
+1. Watch the daily analyst update (`scenario-api` `analysts`, cached 20 h). If Yahoo starts refusing the server, the app falls back to the last good copy, then the seeded figures; Finnhub is the candidate backup (test script `scripts/finnhub-test.mjs`; the key Justin saved in `.env.finnhub.local` was rejected as invalid on Nov 22, so it needs a fresh copy from the Finnhub dashboard).
+2. Possible follow-up: split each company's firm table into firms counted in the consensus target and older ratings, and label the market-table count as price targets (proposed Nov 22, not yet decided).
 
 ## Open decisions
 
-Authentication/cloud saving is deferred by the owner. There is no pending password handoff. No paid upgrades or custom domain authorized.
+- Round EPS to two decimals everywhere, or only in Community targets?
+- Exempt the owner from the Community share gate?
+- Delete the two inactive Nov 17 test accounts?
+
+No paid upgrades or custom domain authorized.
 
 ## Known issues and limits
 
-- Valuation capital snapshot predates the November offering. Reviewed 8-K describes expected closing; actual closing/option exercise/debt repayment was not confirmed. App labels this and all future capital entries explicitly. No live quote feed.
+- Valuation capital is a pro forma post-offering estimate (labelled in the app). The share price defaults to the previous STIM close from Yahoo.
 - FY2026 EPS uses explicitly labeled point-in-time post-offering scenario shares at the owner’s request; it is not a GAAP annual weighted-average EPS forecast. FY2027/FY2028 average shares remain editable workbook assumptions. Fully diluted counts are an award sum without exercise proceeds. NCI book equity is a proxy, not a market valuation.
 - Annual effective-rate taxes may differ from quarterly workbook taxes. No automatic loss tax benefit. No cash-flow/financing/covenant forecast.
-- Current hosted scenarios save only to this browser/device. Clearing site data removes them; keep JSON exports. Cloud saving and snapshot sharing are parked. Maximum 50 cases. Private Supabase backup is subject to Free-plan inactivity pauses.
+- Cases save to each member's account (Supabase Free; subject to inactivity pauses). Maximum 50 cases.
+- Peer operating income and EBITDA show reported FY2025 only: there is no free analyst forecast, and Justin chose blanks over our own estimates.
 - QA used the available in-app browser, not multiple browser engines or assistive-technology certification. Source AI boards have different aspect ratios and no authoritative CSS dimensions; design comparisons are structural/content-region comparisons, not pixel-perfect claims.
 - An earlier milestone reached Cornbot/Organizer, but the current relay is unavailable again. The latest P&L/share-count milestone sync is pending; no direct Notion writes were made.
 
