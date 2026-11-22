@@ -3470,13 +3470,13 @@ export function App({
   }, [c.id, onActiveCaseChange]);
   useEffect(() => setName(c.name), [c.id, c.name]);
   const navItems = [
-    ["baseline", "Starting point"],
+    ["baseline", "2026 baseline"],
     ["ns", "NeuroStar"],
     ["gb", "Greenbrook"],
     ["combined", "Consolidated"],
-    ["shares", "Shares & EPS"],
-    ["valuation", "Valuation"],
-    ["peers", "Peers"],
+    ["shares", "Share count"],
+    ["valuation", "Price target"],
+    ["peers", "Peer comparisons"],
     ...(readOnly ? [] : [publishControl ? ["share", "Share"] : null]).filter(
       Boolean,
     ),
