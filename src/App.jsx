@@ -2864,7 +2864,7 @@ function Peers({ c, results, live }) {
   const readOnly = useContext(ReadOnlyContext);
   const [stored, setData] = useState(readPeers);
   const [editing, setEditing] = useState(false);
-  const [mktYear, setMktYear] = useState(2027);
+  const [mktYear, setMktYear] = useState(2026);
   const [openFirms, setOpenFirms] = useState({});
   // The server's daily analyst update lays over the seeded figures unless
   // the user has edited them (then theirs stay until "Use latest consensus").
