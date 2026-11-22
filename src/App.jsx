@@ -56,6 +56,7 @@ import {
 } from "./model.js";
 import quarterly from "./quarterly.json";
 import peerSeed from "./peers.json";
+import { applyLiveConsensus, isStale } from "./analyst.js";
 import { helpFor } from "./metricHelp.js";
 const ReadOnlyContext = createContext(false);
 function ModelInput(props) {
@@ -2814,6 +2815,12 @@ function writePeers(data) {
   window.dispatchEvent(new Event("peers-updated"));
 }
 const PEER_YEARS = [2025, 2026, 2027, 2028];
+const shortDate = (d) =>
+  new Date(`${d}T12:00:00`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 const peerYearLabel = (y) => (y === 2025 ? "FY2025A" : `FY${y}E`);
 function peerMarket(p) {
   const marketCap = p.price > 0 && p.shares > 0 ? p.price * p.shares : null;
@@ -2824,11 +2831,23 @@ function peerMarket(p) {
   };
 }
 const ratio = (a, b) => (a > 0 && b > 0 ? a / b : null);
-function Peers({ c, results }) {
+// $1bn and over reads as "$5.25bn" so large peers fit the market table.
+const big = (m) =>
+  Number.isFinite(m) && Math.abs(m) >= 1000
+    ? `${m < 0 ? "−" : ""}$${(Math.abs(m) / 1000).toFixed(2)}bn`
+    : format(m);
+function Peers({ c, results, live }) {
   const readOnly = useContext(ReadOnlyContext);
-  const [data, setData] = useState(readPeers);
+  const [stored, setData] = useState(readPeers);
   const [editing, setEditing] = useState(false);
   const [mktYear, setMktYear] = useState(2027);
+  const [openFirms, setOpenFirms] = useState({});
+  // The server's daily analyst update lays over the seeded figures unless
+  // the user has edited them (then theirs stay until "Use latest consensus").
+  const useLive = !!live && !stored.manual;
+  const data = useLive ? applyLiveConsensus(stored, live) : stored;
+  const liveDay = useLive && data.live ? data.live : null;
+  const liveFor = (key) => (useLive ? live.companies?.[key] : null);
   useEffect(() => {
     const reload = () => setData(readPeers());
     window.addEventListener("peers-updated", reload);
@@ -2836,6 +2855,7 @@ function Peers({ c, results }) {
   }, []);
   const set = (path, value) => {
     const next = JSON.parse(JSON.stringify(data));
+    next.manual = true;
     const parts = path.split(".");
     let ref = next;
     for (const k of parts.slice(0, -1)) ref = ref[k];
@@ -2881,7 +2901,9 @@ function Peers({ c, results }) {
         priceDate: p.priceDate,
         capitalDate: p.capitalDate,
       },
-      estimateSource: "Yahoo Finance consensus, read Nov 18, 2026",
+      estimateSource: liveDay
+        ? `Yahoo Finance consensus, updated ${shortDate(liveDay)}`
+        : "Yahoo Finance consensus, read Nov 18, 2026",
       kind: "analyst",
       editable: true,
     })),
@@ -2898,7 +2920,9 @@ function Peers({ c, results }) {
       },
       price: v.quote,
       cap: stimCap,
-      estimateSource: "Yahoo Finance consensus, read Nov 18, 2026",
+      estimateSource: liveDay
+        ? `Yahoo Finance consensus, updated ${shortDate(liveDay)}`
+        : "Yahoo Finance consensus, read Nov 18, 2026",
       kind: "analyst",
       editable: true,
     },
@@ -3128,7 +3152,26 @@ function Peers({ c, results }) {
           onChange={(n) => set(`${g.path}.${y}.${k}`, n)}
         />
       );
-    return val === null || val === undefined ? "—" : format(val, unit);
+    if (val === null || val === undefined) return "—";
+    const est = liveFor(g.key)?.years?.[y]?.[k === "eps" ? "eps" : "revenue"];
+    const showRange =
+      g.kind === "analyst" &&
+      (k === "revenue" || k === "eps") &&
+      est &&
+      est.low != null &&
+      est.high != null;
+    return (
+      <>
+        {format(val, unit)}
+        {showRange && (
+          <small className="estimate-range">
+            {est.low === est.high
+              ? `${est.n ?? "?"} analyst${est.n === 1 ? "" : "s"}`
+              : `${format(est.low, unit)}–${format(est.high, unit)} · ${est.n} analyst${est.n === 1 ? "" : "s"}`}
+          </small>
+        )}
+      </>
+    );
   };
   return (
     <section id="peers" className="model-section">
@@ -3138,8 +3181,31 @@ function Peers({ c, results }) {
       />
       <div className="peer-toolbar">
         <span className="table-note">
-          Seeded {data.asOf === peerSeed.asOf ? "Nov 18, 2026" : "and edited"}{" "}
-          from public sources; coverage is thin.
+          {liveDay ? (
+            <>
+              Analyst consensus from Yahoo Finance, updated {shortDate(liveDay)}
+              ; coverage is thin.
+            </>
+          ) : stored.manual ? (
+            <>
+              Your edited figures.{" "}
+              {live && !readOnly && (
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    const fresh = JSON.parse(JSON.stringify(peerSeed));
+                    setData(fresh);
+                    writePeers(fresh);
+                  }}
+                >
+                  Use latest consensus
+                </button>
+              )}
+            </>
+          ) : (
+            <>Seeded Nov 18, 2026 from public sources; coverage is thin.</>
+          )}
           <HelpTip
             label="Peer sources"
             help={{
@@ -3169,7 +3235,7 @@ function Peers({ c, results }) {
                   writePeers(fresh);
                 }}
               >
-                Reset to seeded figures
+                {live ? "Use latest consensus" : "Reset to seeded figures"}
               </button>
             )}
           </span>
@@ -3223,12 +3289,15 @@ function Peers({ c, results }) {
                   </th>
                 ),
               )}
+              <th scope="col" className="target-head">
+                Price target
+              </th>
             </tr>
           </thead>
           {peerCategories.map(([cat, members]) => (
             <tbody key={cat}>
               <tr className="peer-category">
-                <th scope="rowgroup" colSpan={9}>
+                <th scope="rowgroup" colSpan={10}>
                   {cat}
                 </th>
               </tr>
@@ -3236,50 +3305,138 @@ function Peers({ c, results }) {
                 const yr = g.years[mktYear] || {};
                 const pe = (eps) =>
                   g.price > 0 && eps > 0 ? g.price / eps : null;
+                const an = g.kind === "analyst" ? liveFor(g.key) : null,
+                  firms = an?.firms || [],
+                  open = !!openFirms[g.key],
+                  own = g.key === "case" ? valueCase(c).present : null;
                 return (
-                  <tr key={g.key} className={`source-${g.kind}`}>
-                    <th scope="row">{g.title}</th>
-                    <td className="source-column">
-                      {g.kind === "model" ? "Your model" : "Analyst consensus"}
-                    </td>
-                    <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
-                    <td>
-                      {g.market.marketCap === null
-                        ? "—"
-                        : format(g.market.marketCap)}
-                    </td>
-                    <td>{format(g.market.ev)}</td>
-                    <MultipleCell
-                      g={g}
-                      kind="revenue"
-                      year={mktYear}
-                      value={ratio(g.market.ev, yr.revenue)}
-                    />
-                    <MultipleCell
-                      g={g}
-                      kind="op"
-                      year={mktYear}
-                      value={ratio(g.market.ev, yr.opIncome)}
-                    />
-                    <MultipleCell
-                      g={g}
-                      kind="ebitda"
-                      year={mktYear}
-                      value={ratio(g.market.ev, yr.ebitda)}
-                    />
-                    <MultipleCell
-                      g={g}
-                      kind="pe"
-                      year={mktYear}
-                      value={pe(yr.eps)}
-                    />
-                  </tr>
+                  <React.Fragment key={g.key}>
+                    <tr className={`source-${g.kind}`}>
+                      <th scope="row">
+                        {firms.length ? (
+                          <button
+                            type="button"
+                            className="firm-toggle"
+                            aria-expanded={open}
+                            onClick={() =>
+                              setOpenFirms((o) => ({
+                                ...o,
+                                [g.key]: !o[g.key],
+                              }))
+                            }
+                            title={`${open ? "Hide" : "Show"} each firm’s rating and target`}
+                          >
+                            {open ? (
+                              <CaretDown size={13} />
+                            ) : (
+                              <CaretRight size={13} />
+                            )}{" "}
+                            {g.title}
+                          </button>
+                        ) : (
+                          g.title
+                        )}
+                      </th>
+                      <td className="source-column">
+                        {g.kind === "model"
+                          ? "Your estimates"
+                          : "Analyst estimates"}
+                      </td>
+                      <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
+                      <td>
+                        {g.market.marketCap === null
+                          ? "—"
+                          : big(g.market.marketCap)}
+                      </td>
+                      <td>{big(g.market.ev)}</td>
+                      <MultipleCell
+                        g={g}
+                        kind="revenue"
+                        year={mktYear}
+                        value={ratio(g.market.ev, yr.revenue)}
+                      />
+                      <MultipleCell
+                        g={g}
+                        kind="op"
+                        year={mktYear}
+                        value={ratio(g.market.ev, yr.opIncome)}
+                      />
+                      <MultipleCell
+                        g={g}
+                        kind="ebitda"
+                        year={mktYear}
+                        value={ratio(g.market.ev, yr.ebitda)}
+                      />
+                      <MultipleCell
+                        g={g}
+                        kind="pe"
+                        year={mktYear}
+                        value={pe(yr.eps)}
+                      />
+                      <td className="target-cell">
+                        {an?.target ? (
+                          <>
+                            {format(an.target.mean, "price")}
+                            <small>
+                              {an.target.n} analyst
+                              {an.target.n === 1 ? "" : "s"}
+                            </small>
+                            {an.target.low != null &&
+                              an.target.high !== an.target.low && (
+                                <small>
+                                  {format(an.target.low, "price")}–
+                                  {an.target.high.toFixed(2)}
+                                </small>
+                              )}
+                          </>
+                        ) : own != null ? (
+                          <>
+                            {format(own, "price")}
+                            <small>yours</small>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                    {open &&
+                      firms.map((f) => (
+                        <tr key={`${g.key}-${f.firm}`} className="firm-row">
+                          <th scope="row">{f.firm}</th>
+                          <td className="source-column">{f.rating || "—"}</td>
+                          <td colSpan={7} className="firm-detail">
+                            {f.action &&
+                            f.prior &&
+                            f.target &&
+                            f.prior !== f.target
+                              ? `${f.action === "Lowers" ? "Lowered" : "Raised"} target from ${format(f.prior, "price")}`
+                              : f.action === "Announces" ||
+                                  f.action === "Initiates"
+                                ? "Started coverage"
+                                : "Kept target"}{" "}
+                            · {shortDate(f.date)}
+                            {isStale(f.date) && (
+                              <span className="stale-tag">over a year old</span>
+                            )}
+                          </td>
+                          <td className="target-cell">
+                            {f.target ? format(f.target, "price") : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                  </React.Fragment>
                 );
               })}
             </tbody>
           ))}
         </table>
       </TableScroll>
+      <p className="table-note peers-market-note">
+        Price, market cap and EV are today’s market values, so a company’s
+        analyst and model rows share them. Only the forecast each multiple
+        divides by differs. Click a company to see each firm’s rating and
+        target.
+      </p>
       {editing && !readOnly && (
         <TableScroll>
           <table className="model-table peers-capital">
@@ -3414,6 +3571,7 @@ export function App({
   accountBar,
   onOpenCommunity,
   marketQuote,
+  liveAnalysts,
   readOnly = false,
   initialActive,
   onActiveCaseChange,
@@ -3968,7 +4126,7 @@ export function App({
             marketQuote={marketQuote}
             onUsePreviousClose={usePreviousClose}
           />
-          <Peers c={c} results={results} />
+          <Peers c={c} results={results} live={liveAnalysts} />
           {!readOnly && <FinishSection c={c} publishControl={publishControl} />}
         </main>
       </div>

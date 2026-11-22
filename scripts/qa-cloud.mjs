@@ -116,6 +116,28 @@ function api(b, me) {
   }
   const own = (p) => ({ caseId: p.caseId, visible: p.visible, alias: p.alias, tag: p.tag, notes: p.notes, hideName: p.hideName, hideNotes: p.hideNotes, hideNumbers: p.hideNumbers, publishedAt: p.publishedAt, updatedAt: p.updatedAt });
   if (b.action === "quote") return [200, { quote: { price: 1.31, date: "2026-11-20" } }];
+  if (b.action === "analysts")
+    return [200, { analysts: {
+      fetchedAt: new Date().toISOString(),
+      source: "Yahoo Finance (fixture)",
+      companies: {
+        stim: { price: 1.31, target: { mean: 6, median: 6, low: 5, high: 7, n: 4 },
+          years: { 2026: { revenue: { avg: 162.24, low: 162, high: 162.5, n: 5 }, eps: { avg: -0.29, low: -0.29, high: -0.29, n: 1 } },
+                   2027: { revenue: { avg: 177, low: 175.7, high: 178.6, n: 5 }, eps: { avg: -0.17, low: -0.17, high: -0.17, n: 1 } } },
+          firms: [
+            { firm: "B. Riley Securities", rating: "Buy", target: 6, prior: 5, action: "Raises", date: "2026-11-06" },
+            { firm: "BTIG", rating: "Buy", target: 6, prior: 6, action: "Maintains", date: "2026-09-10" },
+            { firm: "Canaccord Genuity", rating: "Buy", target: 3, prior: 7, action: "Lowers", date: "2026-03-19" },
+            { firm: "Citizens Capital Markets", rating: "Market Outperform", target: 7, prior: 3, action: "Raises", date: "2025-03-05" },
+          ] },
+        bway: { price: 8.48, target: { mean: 19.27, median: 19, low: 18.8, high: 20, n: 3 },
+          years: { 2027: { revenue: { avg: 85.83, low: 80.27, high: 89.27, n: 3 }, eps: { avg: 0.5, low: 0.37, high: 0.75, n: 3 } } },
+          firms: [{ firm: "HC Wainwright & Co.", rating: "Buy", target: 19, prior: 19, action: "Maintains", date: "2026-10-19" }] },
+        lfst: { price: 13.82, target: { mean: 16.8, median: 17, low: 12, high: 20, n: 10 },
+          years: { 2027: { revenue: { avg: 1984.93, low: 1942.06, high: 2014.01, n: 10 }, eps: { avg: 0.449, low: 0.38, high: 0.51, n: 5 } } },
+          firms: [{ firm: "JP Morgan", rating: "Neutral", target: 15, prior: 13, action: "Raises", date: "2026-11-12" }] },
+      },
+    } }];
   if (b.action === "publications" && process.env.FIXTURE_FAIL_PUBLICATIONS) return [500, { error: "Fixture: publications unavailable" }];
   if (b.action === "publications") return [200, { publications: publications.filter((p) => p.ownerId === me.id && caseIn(me, p.caseId)).map(own) }];
   if (b.action === "publish") {

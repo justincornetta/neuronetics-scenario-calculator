@@ -773,7 +773,8 @@ function CloudWorkspace({ session }) {
     [publications, setPublications] = useState(null),
     [pubAttempt, setPubAttempt] = useState(0),
     [marketQuote, setMarketQuote] = useState(null),
-    [shareGate, setShareGate] = useState(false);
+    [shareGate, setShareGate] = useState(false),
+    [liveAnalysts, setLiveAnalysts] = useState(null);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -862,6 +863,17 @@ function CloudWorkspace({ session }) {
       live = false;
     };
   }, [loaded, pubAttempt]);
+  // Analyst consensus for Peers, refreshed by the server once a day.
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    cloudCall("analysts")
+      .then((d) => live && d.analysts && setLiveAnalysts(d.analysts))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
   // Previous trading day's close, used as the default share price.
   useEffect(() => {
     if (!loaded) return;
@@ -1093,6 +1105,7 @@ function CloudWorkspace({ session }) {
           else go("community");
         }}
         marketQuote={marketQuote}
+        liveAnalysts={liveAnalysts}
         publishControl={(c) => (
           <SharePanel
             key={`${c.id}-${known}`}

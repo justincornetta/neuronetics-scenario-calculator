@@ -2598,7 +2598,7 @@ select:disabled {
   margin-left: auto;
 }
 .peers-multiples th:first-child {
-  width: 235px;
+  width: 190px;
 }
 .use-multiple {
   color: var(--accent);
@@ -2706,7 +2706,7 @@ select:disabled {
   padding: 10px 12px;
 }
 .peers-multiples .source-column {
-  width: 130px;
+  width: 112px;
   text-align: left;
   font-size: 12px;
   color: var(--ink-soft);
@@ -3230,4 +3230,61 @@ select:disabled {
 }
 .quote-source .link-button {
   font-size: 11px;
+}
+/* Peers: live analyst ranges, price targets and per-firm rows. */
+.estimate-range,
+.target-cell small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.firm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.firm-toggle:hover {
+  color: var(--accent);
+}
+.peers-multiples tr.firm-row > * {
+  background: var(--surface);
+  font-size: 12px;
+}
+.peers-multiples tr.firm-row th {
+  padding-left: 26px;
+  font-weight: 500;
+}
+.peers-multiples td.firm-detail {
+  text-align: left;
+  color: var(--ink-soft);
+}
+.stale-tag {
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+.peers-market-note {
+  margin: 8px 0 24px;
+}
+.peers-multiples td {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.peers-multiples .target-cell small {
+  white-space: normal;
 }

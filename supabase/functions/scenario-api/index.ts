@@ -4,6 +4,7 @@ import {
   INVITE_DAYS, emailProblem, isInviteCode, normalizeEmail, normalizeUsername, passwordProblem, usernameProblem,
 } from '../../../src/accounts.js';
 import { previousClose, quoteUrl } from '../../../src/quote.js';
+import { ANALYST_MODULES, ANALYST_TICKERS, parseAnalystSummary } from '../../../src/analyst.js';
 import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -12,6 +13,26 @@ const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data)
 const hash = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, '0')).join('');
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
 function check(result: any) { if (result.error) throw new Error(result.error.message); return result.data; }
+// Yahoo's estimates and targets need a session cookie and a crumb token; both
+// are free and unauthenticated. One request per ticker, once a day.
+const UA = { 'User-Agent': 'Mozilla/5.0' };
+async function fetchAnalysts() {
+  const consent = await fetch('https://fc.yahoo.com', { headers: UA, redirect: 'manual', signal: AbortSignal.timeout(8000) });
+  const cookie = consent.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await consent.body?.cancel();
+  if (!cookie) throw new Error('no Yahoo cookie');
+  const crumbRes = await fetch('https://query2.finance.yahoo.com/v1/test/getcrumb', { headers: { ...UA, cookie }, signal: AbortSignal.timeout(8000) });
+  const crumb = (await crumbRes.text()).trim();
+  if (!crumbRes.ok || !crumb || crumb.length > 40) throw new Error('no Yahoo crumb');
+  const companies: Record<string, unknown> = {};
+  for (const [id, ticker] of Object.entries(ANALYST_TICKERS)) {
+    const res = await fetch(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${ticker}?modules=${ANALYST_MODULES}&crumb=${encodeURIComponent(crumb)}`, { headers: { ...UA, cookie }, signal: AbortSignal.timeout(8000) });
+    const parsed = res.ok ? parseAnalystSummary(await res.json()) : null;
+    if (parsed) companies[id] = parsed;
+  }
+  if (!Object.keys(companies).length) throw new Error('no analyst data');
+  return { fetchedAt: new Date().toISOString(), source: 'Yahoo Finance', companies };
+}
 const SHARE_FIRST = 'Share at least one of your models with the community to see other members’ targets.';
 const INVITE_GONE = 'This invite link has expired, been used or been cancelled. Ask for a new one.';
 const USERNAME_TAKEN = { error: 'That username is taken. Try another.', field: 'username' };
@@ -126,6 +147,18 @@ Deno.serve(async (req) => {
         }
       } catch (error) { console.error('quote fetch failed', error instanceof Error ? error.message : 'Unknown error'); }
       return reply({ quote: cached ? { price: cached.price, date: cached.date } : null });
+    }
+    // Analyst consensus for Peers. Cached in app_settings for 20 hours; if
+    // Yahoo fails, the last saved copy (or none) is returned.
+    if (action === 'analysts') {
+      const cached = check(await db.from('app_settings').select('value').eq('key', 'analyst_consensus').maybeSingle())?.value;
+      if (cached && Date.now() - Date.parse(cached.fetchedAt) < 20 * 3600e3) return reply({ analysts: cached });
+      try {
+        const fresh = await fetchAnalysts();
+        check(await db.from('app_settings').upsert({ key: 'analyst_consensus', value: fresh }));
+        return reply({ analysts: fresh });
+      } catch (error) { console.error('analyst fetch failed', error instanceof Error ? error.message : 'Unknown error'); }
+      return reply({ analysts: cached || null });
     }
     if (action === 'publications') {
       const rows = check(await db.from('scenario_publications').select(PUB_COLUMNS).eq('owner_id', uid));
