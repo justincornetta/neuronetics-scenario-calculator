@@ -10,21 +10,20 @@ import {
   communityTable,
 } from "./community.js";
 
+// "Nov 21, 20:38": month, day and 24-hour time, in the viewer's time zone.
 export function whenUpdated(iso) {
-  const then = new Date(iso);
-  const days = Math.floor(
-    (new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) /
-      864e5,
-  );
-  if (days <= 0)
-    return `today, ${then.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days} days ago`;
-  return then.toLocaleDateString([], {
-    day: "numeric",
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const date = d.toLocaleDateString("en-US", {
     month: "short",
-    year: "numeric",
+    day: "2-digit",
   });
+  const time = d.toLocaleTimeString("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return `${date}, ${time}`;
 }
 
 function TagPill({ tag }) {
