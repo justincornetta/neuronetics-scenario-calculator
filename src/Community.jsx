@@ -376,7 +376,7 @@ export function CommunityPage({ onView, onOpenMine }) {
       {hidden && m.key !== "price" ? (
         <span className="hidden-value">Hidden</span>
       ) : (
-        format(r[m.key], m.unit)
+        format(r[m.key], m.unit, m.unit === "eps" ? 2 : undefined)
       )}
     </td>
   );
