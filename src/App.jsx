@@ -3244,19 +3244,6 @@ function Peers({ c, results, live }) {
       <div className="results-heading">
         <h3 className="peer-heading">
           How the market values them today
-          <HelpTip
-            label="How EBITDA is defined here"
-            help={{
-              what: "Every EBITDA in this section is plain EBITDA: GAAP operating income + D&A, worked out the same way for each company.",
-              points: [
-                "Company “adjusted EBITDA” figures are not used: each adds back different items.",
-                "BrainsWay adds back stock comp ($1.8m in Q1–Q3 2026). It reports under IFRS, so some lease cost is depreciation, lifting EBITDA slightly vs US GAAP.",
-                "LifeStance adds back stock comp ($53.1m in Q1–Q3 2026), contingent-consideration losses and cloud-software amortization.",
-                "Neuronetics adds back stock comp, restructuring and debt-extinguishment losses.",
-                "NeuroStar and Greenbrook show no EBITDA: D&A isn’t reported by segment.",
-              ],
-            }}
-          />
         </h3>
         <span className="peer-year-switch">
           <Seg
