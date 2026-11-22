@@ -2705,11 +2705,15 @@ select:disabled {
   font-size: 13px;
   padding: 10px 12px;
 }
-.peers-multiples .source-column {
+.peers-multiples .source-column,
+.peers-table .source-column {
   width: 112px;
   text-align: left;
   font-size: 12px;
   color: var(--ink-soft);
+}
+.peers-table .source-column {
+  width: 150px;
 }
 .peer-heading {
   display: inline-flex;

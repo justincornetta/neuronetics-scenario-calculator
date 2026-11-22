@@ -3136,8 +3136,8 @@ function Peers({ c, results, live }) {
   const consensusGroups = orderedGroups;
   const lines = [
     ["revenue", "Revenue", "money"],
-    ["opIncome", "Operating income", "money"],
     ["ebitda", "EBITDA", "money"],
+    ["opIncome", "Operating income", "money"],
     ["eps", "EPS", "eps"],
   ];
   const cell = (g, y, k, unit) => {
@@ -3153,25 +3153,25 @@ function Peers({ c, results, live }) {
         />
       );
     if (val === null || val === undefined) return "—";
-    const est = liveFor(g.key)?.years?.[y]?.[k === "eps" ? "eps" : "revenue"];
-    const showRange =
-      g.kind === "analyst" &&
-      (k === "revenue" || k === "eps") &&
-      est &&
-      est.low != null &&
-      est.high != null;
-    return (
-      <>
-        {format(val, unit)}
-        {showRange && (
-          <small className="estimate-range">
-            {est.low === est.high
-              ? `${est.n ?? "?"} analyst${est.n === 1 ? "" : "s"}`
-              : `${format(est.low, unit)}–${format(est.high, unit)} · ${est.n} analyst${est.n === 1 ? "" : "s"}`}
-          </small>
-        )}
-      </>
-    );
+    return format(val, unit);
+  };
+  // Source column of the consensus table: how many analysts stand behind
+  // each line (their count can differ by year), or how it was worked out.
+  const lineSource = (g, k) => {
+    if (g.kind === "model") return "Your estimates";
+    if ((k === "opIncome" || k === "ebitda") && g.key !== "stim")
+      return "Estimated from reported results";
+    const ns = [
+      ...new Set(
+        Object.values(liveFor(g.key)?.years || {})
+          .map((e) => e?.[k === "eps" ? "eps" : "revenue"]?.n)
+          .filter((n) => n > 0),
+      ),
+    ].sort((x, y) => x - y);
+    if (!ns.length || k === "opIncome" || k === "ebitda")
+      return "Analyst estimates";
+    const last = ns[ns.length - 1];
+    return `${ns.length > 1 ? `${ns[0]}–${last}` : last} analyst${last === 1 ? "" : "s"}’ estimates`;
   };
   return (
     <section id="peers" className="model-section">
@@ -3516,6 +3516,9 @@ function Peers({ c, results, live }) {
           <thead>
             <tr>
               <th scope="col">7. Peers · $m</th>
+              <th scope="col" className="source-column">
+                Source
+              </th>
               {PEER_YEARS.map((y) => (
                 <th scope="col" key={y}>
                   {peerYearLabel(y)}
@@ -3526,7 +3529,7 @@ function Peers({ c, results, live }) {
           {consensusGroups.map((g) => (
             <tbody key={g.key} className={`source-${g.kind}`}>
               <tr className={`peer-group source-${g.kind}`}>
-                <th scope="rowgroup" colSpan={5}>
+                <th scope="rowgroup" colSpan={6}>
                   <strong>{g.title}</strong>
                   <small>
                     {g.kind === "model" ? "Your model" : "Analyst consensus"} ·{" "}
@@ -3536,14 +3539,8 @@ function Peers({ c, results, live }) {
               </tr>
               {lines.map(([k, label, unit]) => (
                 <tr key={k}>
-                  <th scope="row">
-                    {label}
-                    {(k === "opIncome" || k === "ebitda") &&
-                      g.kind === "analyst" &&
-                      g.key !== "stim" && (
-                        <small>Estimated from reported results</small>
-                      )}
-                  </th>
+                  <th scope="row">{label}</th>
+                  <td className="source-column">{lineSource(g, k)}</td>
                   {PEER_YEARS.map((y) => (
                     <td key={y}>
                       {cell(g, y, k, unit)}
