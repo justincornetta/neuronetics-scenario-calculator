@@ -2851,16 +2851,6 @@ select:disabled {
   align-items: center;
   gap: 8px;
 }
-.finish-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.finish-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
 .private-dot,
 .published-dot {
   width: 8px;

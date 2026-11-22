@@ -835,7 +835,7 @@ function CaseActions({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
     </div>
   );
 }
-function FinishSection({ c, publishControl, onDuplicate, onNewCase }) {
+function FinishSection({ c, publishControl }) {
   return (
     <>
       {publishControl && (
@@ -847,20 +847,6 @@ function FinishSection({ c, publishControl, onDuplicate, onNewCase }) {
           {publishControl(c)}
         </section>
       )}
-      <section id="another" className="model-section finish-section">
-        <SectionTitle
-          title={`${publishControl ? 9 : 8}. Create another model`}
-          subtitle="Optional. Build more cases for different scenarios, such as a bull or bear case. Start from a copy of this one, or from scratch."
-        />
-        <div className="finish-actions">
-          <button onClick={onDuplicate}>
-            <Copy size={17} /> Copy this case
-          </button>
-          <button onClick={onNewCase}>
-            <Plus size={17} /> Start from scratch
-          </button>
-        </div>
-      </section>
     </>
   );
 }
@@ -1258,11 +1244,6 @@ const setupSteps = [
     "share",
     "Share with the community or keep private",
     "Select share with community if you would like to share with the community. Choose how much you share.",
-  ],
-  [
-    "another",
-    "Create another model (optional)",
-    "Option to create multiple models for different scenarios; build from scratch or create from a copy",
   ],
 ];
 // Scroll to a control and point at it for a few seconds: a ring around it and
@@ -3496,10 +3477,9 @@ export function App({
     ["shares", "Shares & EPS"],
     ["valuation", "Valuation"],
     ["peers", "Peers"],
-    ...(readOnly
-      ? []
-      : [publishControl ? ["share", "Share"] : null, ["another", "More cases"]]
-    ).filter(Boolean),
+    ...(readOnly ? [] : [publishControl ? ["share", "Share"] : null]).filter(
+      Boolean,
+    ),
   ];
   const navKey = navItems.map(([id]) => id).join(",");
   // Highlight the last section whose top has scrolled past a line just
@@ -3919,14 +3899,7 @@ export function App({
           <Shares {...commonProps} />
           <Valuation c={c} results={results} update={update} />
           <Peers c={c} results={results} />
-          {!readOnly && (
-            <FinishSection
-              c={c}
-              publishControl={publishControl}
-              onDuplicate={duplicate}
-              onNewCase={startFresh}
-            />
-          )}
+          {!readOnly && <FinishSection c={c} publishControl={publishControl} />}
           <footer>
             Neuronetics scenario workspace{" "}
             <span>Built for thoughtful assumptions.</span>
