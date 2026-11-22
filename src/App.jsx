@@ -3340,7 +3340,9 @@ function Peers({ c, results, live }) {
                       <td className="source-column">
                         {g.kind === "model"
                           ? "Your estimates"
-                          : "Analyst estimates"}
+                          : an?.target?.n
+                            ? `${an.target.n} analyst${an.target.n === 1 ? "" : "s"}’ estimates`
+                            : "Analyst estimates"}
                       </td>
                       <td>{g.price > 0 ? format(g.price, "price") : "—"}</td>
                       <td>
@@ -3375,20 +3377,7 @@ function Peers({ c, results, live }) {
                       />
                       <td className="target-cell">
                         {an?.target ? (
-                          <>
-                            {format(an.target.mean, "price")}
-                            <small>
-                              {an.target.n} analyst
-                              {an.target.n === 1 ? "" : "s"}
-                            </small>
-                            {an.target.low != null &&
-                              an.target.high !== an.target.low && (
-                                <small>
-                                  {format(an.target.low, "price")}–
-                                  {an.target.high.toFixed(2)}
-                                </small>
-                              )}
-                          </>
+                          format(an.target.mean, "price")
                         ) : own != null ? (
                           <>
                             {format(own, "price")}
