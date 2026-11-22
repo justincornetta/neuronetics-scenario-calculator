@@ -2715,11 +2715,6 @@ select:disabled {
 .peers-table .source-column {
   width: 150px;
 }
-.source-with-help {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 4px;
-}
 .peer-heading {
   display: inline-flex;
   align-items: center;

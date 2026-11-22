@@ -2821,17 +2821,6 @@ const shortDate = (d) =>
     day: "numeric",
     year: "numeric",
   });
-// Plain-language note for peer operating income and EBITDA, which have no
-// free analyst forecast and are worked out from each company's results.
-const ESTIMATE_HELP = {
-  what: "Analysts’ forecasts for operating income and EBITDA aren’t available for free, so these are our own estimates built from each company’s reported results.",
-  points: [
-    "FY2025: as the company reported it.",
-    "FY2026E: the first three quarters as reported, plus a fourth quarter assumed to match the third.",
-    "FY2027E and later: left blank. Without an analyst forecast, any figure would be a guess, so the related multiples show — too.",
-    "EBITDA is operating income plus depreciation and amortization, worked out the same way for every company.",
-  ],
-};
 const peerYearLabel = (y) => (y === 2025 ? "FY2025A" : `FY${y}E`);
 function peerMarket(p) {
   const marketCap = p.price > 0 && p.shares > 0 ? p.price * p.shares : null;
@@ -2847,14 +2836,14 @@ const big = (m) =>
   Number.isFinite(m) && Math.abs(m) >= 1000
     ? `${m < 0 ? "−" : ""}$${(Math.abs(m) / 1000).toFixed(2)}bn`
     : format(m);
-// Peers' operating income and EBITDA have no free analyst forecast. FY2026E
-// is mostly reported quarters, but later years would rest on a flat-margin
-// guess, so they are left blank (copies saved before Nov 22 included them).
+// Peers' operating income and EBITDA have no free analyst forecast, so only
+// reported years (FY2025) show; forecast years stay blank rather than hold an
+// estimate of ours (copies saved before Nov 22 included them).
 function withoutForwardEstimates(d) {
   const next = JSON.parse(JSON.stringify(d));
   for (const co of next.companies || [])
     for (const [y, row] of Object.entries(co.years || {}))
-      if (Number(y) > 2026 && row) {
+      if (Number(y) > 2025 && row) {
         row.opIncome = null;
         row.ebitda = null;
       }
@@ -3184,16 +3173,8 @@ function Peers({ c, results, live }) {
   // each line (their count can differ by year), or how it was worked out.
   const lineSource = (g, k) => {
     if (g.kind === "model") return "Your estimates";
-    if ((k === "opIncome" || k === "ebitda") && g.key !== "stim")
-      return (
-        <span className="source-with-help">
-          Estimated from reported results
-          <HelpTip
-            label="Estimated from reported results"
-            help={ESTIMATE_HELP}
-          />
-        </span>
-      );
+    if (k === "opIncome" || k === "ebitda")
+      return "Reported only; no analyst forecast";
     const ns = [
       ...new Set(
         Object.values(liveFor(g.key)?.years || {})
@@ -3201,8 +3182,7 @@ function Peers({ c, results, live }) {
           .filter((n) => n > 0),
       ),
     ].sort((x, y) => x - y);
-    if (!ns.length || k === "opIncome" || k === "ebitda")
-      return "Analyst estimates";
+    if (!ns.length) return "Analyst estimates";
     const last = ns[ns.length - 1];
     return `${ns.length > 1 ? `${ns[0]}–${last}` : last} analyst${last === 1 ? "" : "s"}’ estimates`;
   };

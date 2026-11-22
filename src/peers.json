@@ -1,7 +1,7 @@
 {
   "version": 1,
   "asOf": "2026-11-17",
-  "note": "Seeded Nov 18, 2026 from public sources. Consensus coverage is thin (1–10 analysts) and free sources stop at FY2027 for most lines; FY2028 is left blank where no free figure exists. EPS consensus may be adjusted (non-GAAP) for LifeStance. All figures in $m except per-share values. Operating income and EBITDA for peers are estimated from reported results (no free consensus) for FY2025–FY2026 only; later years are left blank. EBITDA here is plain EBITDA = GAAP operating income + D&A for every company, not company-defined adjusted EBITDA.",
+  "note": "Seeded Nov 18, 2026 from public sources. Consensus coverage is thin (1–10 analysts) and free sources stop at FY2027 for most lines; FY2028 is left blank where no free figure exists. EPS consensus may be adjusted (non-GAAP) for LifeStance. All figures in $m except per-share values. Operating income and EBITDA for peers show reported FY2025 only: there is no free analyst forecast, so forecast years are left blank rather than estimated. EBITDA here is plain EBITDA = GAAP operating income + D&A for every company, not company-defined adjusted EBITDA.",
   "companies": [
     {
       "id": "bway",
@@ -26,9 +26,9 @@
         },
         "2026": {
           "revenue": 69.78,
-          "ebitda": 11.433,
+          "ebitda": null,
           "eps": 0.25,
-          "opIncome": 9.576,
+          "opIncome": null,
           "da": 1.857
         },
         "2027": {
@@ -50,8 +50,8 @@
         "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 3 analysts; EPS 2–3 analysts).",
         "FY2028 revenue: Simply Wall St, single analyst.",
         "FY2025 actuals and Sep 30, 2026 balance sheet: company results releases (6-K).",
-        "Operating income: FY2025 reported; FY2026E = Q1–Q3 2026 reported $7.0m + Q4 at the Q3 run rate ($2.6m); later years are left blank (no forecast to base them on). Estimates, not consensus.",
-        "EBITDA (plain) = operating income + D&A, including depreciation of leased systems: FY2025 D&A $1.54m; FY2026E = Q1–Q3 $1.38m + Q4 at the Q3 run rate ($0.48m); later years are left blank. BrainsWay reports under IFRS, so lease costs sit partly in depreciation, which lifts EBITDA slightly versus US GAAP peers."
+        "Operating income: FY2025 reported; forecast years left blank (no analyst forecast).",
+        "EBITDA (plain) = operating income + D&A, including depreciation of leased systems: FY2025 D&A $1.54m; forecast years left blank. BrainsWay reports under IFRS, so lease costs sit partly in depreciation, which lifts EBITDA slightly versus US GAAP peers."
       ],
       "notes": []
     },
@@ -78,9 +78,9 @@
         },
         "2026": {
           "revenue": 1750,
-          "ebitda": 176.53,
+          "ebitda": null,
           "eps": 0.4,
-          "opIncome": 119.091,
+          "opIncome": null,
           "da": 57.439
         },
         "2027": {
@@ -102,8 +102,8 @@
         "Consensus FY2026–27: Yahoo Finance analysis page, read Nov 18, 2026 (revenue 10 analysts; EPS 4–5 analysts, may be adjusted).",
         "FY2026 adjusted EBITDA: midpoint of raised company guidance ($242–250m), Q3 2026 release, Nov 5, 2026.",
         "Sep 30, 2026 balance sheet: Q3 2026 results (8-K Ex. 99.1).",
-        "Operating income: FY2025 reported ($24.1m); FY2026E = Q1–Q3 2026 reported $86.0m + Q4 at the Q3 run rate ($33.1m); later years are left blank (no forecast to base them on). Estimates, not consensus.",
-        "EBITDA (plain) = operating income + D&A: FY2025 D&A $54.8m; FY2026E = Q1–Q3 $42.5m + Q4 at the Q3 run rate ($14.9m); later years are left blank. Company \"adjusted EBITDA\" ($242–250m FY2026 guidance) also adds back about $70m of stock comp and other items, so it is not comparable."
+        "Operating income: FY2025 reported ($24.1m); forecast years left blank (no analyst forecast).",
+        "EBITDA (plain) = operating income + D&A: FY2025 D&A $54.8m; forecast years left blank. Company \"adjusted EBITDA\" ($242–250m FY2026 guidance) also adds back about $70m of stock comp and other items, so it is not comparable."
       ],
       "notes": []
     }
