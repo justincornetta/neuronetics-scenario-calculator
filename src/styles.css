@@ -280,8 +280,8 @@ select.case-switch:hover {
   display: flex;
   gap: 4px;
 }
-.summary-year .case-picker {
-  margin-top: 2px;
+.summary-year .case-actions {
+  margin-top: 4px;
 }
 .summary-year .case-name-input {
   max-width: 200px;

@@ -168,4 +168,4 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Community targets: Revenue, EBITDA, Operating income, Net income (common), EPS (2 decimals), Implied price; Updated shows MM/DD/YY over HH:MM.
 - (Nov 22) No estimates of ours in the analyst rows: peers' operating income and EBITDA show reported FY2025 only (Source: "Reported only; no analyst forecast"); forecast years stay blank, and so do the peers' EV / op. income and EV / EBITDA multiples (Justin: leave blank rather than insert a number). User-edited peer figures still show.
 - (Nov 22) The market table opens on FY2026E (every multiple filled); FY2027E is one click away.
-- (Nov 22) No separate case row: the summary bar's left cell stacks small (26px) case action icons, then the editable case name with its switcher, then the year picker. The "$ in millions, except per share" line was removed.
+- (Nov 22) No separate case row: the summary bar's left cell stacks the editable case name with its switcher, the year picker, then small (26px) case action icons. The "$ in millions, except per share" line was removed.

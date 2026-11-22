@@ -3896,24 +3896,6 @@ export function App({
       </a>
       <div className="summary-bar">
         <div className="summary-year">
-          {!readOnly && (
-            <>
-              <CaseActions
-                onNew={startFresh}
-                onDuplicate={duplicate}
-                onShare={
-                  publishControl
-                    ? () =>
-                        document
-                          .getElementById("share")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                    : null
-                }
-                onDelete={() => setConfirmDelete(true)}
-                canDelete={cases.length > 1}
-              />
-            </>
-          )}
           <div className="case-picker">
             {readOnly ? (
               <strong className="case-name-text">{c.name}</strong>
@@ -3968,6 +3950,24 @@ export function App({
             ))}
           </ModelSelect>
           {summaryYear === 2025 && <span>Historical reference</span>}
+          {!readOnly && (
+            <>
+              <CaseActions
+                onNew={startFresh}
+                onDuplicate={duplicate}
+                onShare={
+                  publishControl
+                    ? () =>
+                        document
+                          .getElementById("share")
+                          ?.scrollIntoView({ behavior: "smooth" })
+                    : null
+                }
+                onDelete={() => setConfirmDelete(true)}
+                canDelete={cases.length > 1}
+              />
+            </>
+          )}
         </div>
         {[
           [
