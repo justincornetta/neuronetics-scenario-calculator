@@ -10,20 +10,15 @@ import {
   communityTable,
 } from "./community.js";
 
-// "Nov 21, 20:38": month, day and 24-hour time, in the viewer's time zone.
-export function whenUpdated(iso) {
+// "11/21/26" and "20:38": date and 24-hour time in the viewer's time zone,
+// joined by `separator` (a line break in the table, a space in sentences).
+export function whenUpdated(iso, separator = " ") {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "";
-  const date = d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "2-digit",
-  });
-  const time = d.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${date}, ${time}`;
+  const two = (n) => String(n).padStart(2, "0");
+  const date = `${two(d.getMonth() + 1)}/${two(d.getDate())}/${two(d.getFullYear() % 100)}`;
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return `${date}${separator}${time}`;
 }
 
 function TagPill({ tag }) {
@@ -514,7 +509,9 @@ export function CommunityPage({ onView, onOpenMine }) {
                     {COMMUNITY_METRICS.map((m) =>
                       cell(r.metrics, m, !r.snapshot),
                     )}
-                    <td className="updated">{whenUpdated(r.updatedAt)}</td>
+                    <td className="updated">
+                      {whenUpdated(r.updatedAt, "\n")}
+                    </td>
                     <td>
                       {r.snapshot ? (
                         <button
