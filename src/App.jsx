@@ -1265,6 +1265,55 @@ const setupSteps = [
     "Option to create multiple models for different scenarios; build from scratch or create from a copy",
   ],
 ];
+// Scroll to a control and point at it for a few seconds: a ring around it and
+// a bouncing arrow underneath, so instructions show what they refer to.
+function pointTo(selector) {
+  const target = document.querySelector(selector);
+  if (!target) return;
+  document.querySelectorAll(".pointer-arrow").forEach((n) => n.remove());
+  document
+    .querySelectorAll(".pointed")
+    .forEach((n) => n.classList.remove("pointed"));
+  const reduce = window.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  const box = target.getBoundingClientRect();
+  const visible = box.top >= 0 && box.bottom <= window.innerHeight;
+  if (!visible)
+    target.scrollIntoView({
+      block: "center",
+      behavior: reduce ? "auto" : "smooth",
+    });
+  setTimeout(
+    () => {
+      const r = target.getBoundingClientRect();
+      const arrow = document.createElement("div");
+      arrow.className = "pointer-arrow";
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = "↑";
+      arrow.style.left = `${r.left + r.width / 2}px`;
+      arrow.style.top = `${r.bottom + 6}px`;
+      document.body.append(arrow);
+      target.classList.add("pointed");
+      target.focus({ preventScroll: true });
+      const clear = () => {
+        arrow.remove();
+        target.classList.remove("pointed");
+        window.removeEventListener("scroll", clear);
+      };
+      setTimeout(() => window.addEventListener("scroll", clear), 50);
+      setTimeout(clear, 3500);
+    },
+    reduce || visible ? 0 : 450,
+  );
+}
+function PointLink({ to, children }) {
+  return (
+    <button type="button" className="point-link" onClick={() => pointTo(to)}>
+      {children}
+    </button>
+  );
+}
 function SetupGuide() {
   return (
     <section id="setup" className="setup-guide" aria-labelledby="setup-title">
@@ -1297,17 +1346,25 @@ function SetupGuide() {
         <h3>Additional instructions</h3>
         <ul>
           <li>
-            <strong>Naming your model:</strong> click the case name at the top
+            <strong>Naming your model:</strong> click the{" "}
+            <PointLink to=".case-name-input">case name</PointLink> at the top
             and type a new one.
           </li>
           <li>
-            <strong>Creating a new model:</strong> use the + button next to the
-            case name to start from scratch, or the copy button to duplicate
-            this one.
+            <strong>Creating a new model:</strong> use the{" "}
+            <PointLink to='.icon-action[aria-label="New blank case"]'>
+              + button
+            </PointLink>{" "}
+            next to the case name to start from scratch, or the{" "}
+            <PointLink to='.icon-action[aria-label="Duplicate"]'>
+              copy button
+            </PointLink>{" "}
+            to duplicate this one.
           </li>
           <li>
             <strong>Seeing community targets:</strong> select{" "}
-            <strong>Community targets</strong> in the menu on the left.
+            <PointLink to=".community-link">Community targets</PointLink> in the
+            menu on the left.
           </li>
         </ul>
       </div>

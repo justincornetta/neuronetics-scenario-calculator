@@ -3217,3 +3217,43 @@ toggles
   font-size: 14px;
   line-height: 1.6;
 }
+.point-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pointed {
+  box-shadow: 0 0 0 3px var(--accent);
+  border-radius: 6px;
+}
+.pointer-arrow {
+  position: fixed;
+  z-index: 60;
+  transform: translateX(-50%);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+  pointer-events: none;
+  animation: pointer-bounce 0.7s ease-in-out infinite alternate;
+}
+@keyframes pointer-bounce {
+  from {
+    margin-top: 0;
+  }
+  to {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pointer-arrow {
+    animation: none;
+  }
+}
