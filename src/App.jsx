@@ -3242,9 +3242,7 @@ function Peers({ c, results, live }) {
         )}
       </div>
       <div className="results-heading">
-        <h3 className="peer-heading">
-          How the market values them today
-        </h3>
+        <h3 className="peer-heading">How the market values them today</h3>
         <span className="peer-year-switch">
           <Seg
             label="Forecast year for multiples"
@@ -3272,7 +3270,6 @@ function Peers({ c, results, live }) {
                 (h) => (
                   <th scope="col" key={h}>
                     {h}
-                    <small>{peerYearLabel(mktYear)}</small>
                   </th>
                 ),
               )}
