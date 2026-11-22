@@ -387,6 +387,41 @@ function NewPassword({ email, onDone }) {
   );
 }
 
+// Shown when someone opens Community targets before sharing a model.
+function ShareFirstDialog({ onClose, onShare }) {
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal share-first"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-first-title"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <h2 id="share-first-title">Share a model to see community targets</h2>
+        <p>
+          Community targets are open to members who share. Create a model and
+          share at least one with the community to see everyone else’s price
+          targets.
+        </p>
+        <p className="field-hint">
+          You choose how much to show: you can hide your name, your notes, or
+          everything except your target price.
+        </p>
+        <div>
+          <button type="button" onClick={onClose}>
+            Not now
+          </button>
+          <button type="button" className="primary" autoFocus onClick={onShare}>
+            Go to sharing
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PanelShell({ title, onClose, children, headingRef }) {
   return (
     <section className="account-panel" aria-label={title}>
@@ -737,7 +772,8 @@ function CloudWorkspace({ session }) {
     // a case is private when its status is unknown.
     [publications, setPublications] = useState(null),
     [pubAttempt, setPubAttempt] = useState(0),
-    [marketQuote, setMarketQuote] = useState(null);
+    [marketQuote, setMarketQuote] = useState(null),
+    [shareGate, setShareGate] = useState(false);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -1039,37 +1075,62 @@ function CloudWorkspace({ session }) {
     setPubAttempt((n) => n + 1);
   };
   return (
-    <App
-      key={appKey}
-      initialCases={current.current?.cases || loaded.cases}
-      initialActive={activeCase}
-      onActiveCaseChange={setActiveCase}
-      onCasesChange={changed}
-      cloudStatus={status}
-      accountBar={accountBar}
-      onOpenCommunity={() => go("community")}
-      marketQuote={marketQuote}
-      publishControl={(c) => (
-        <SharePanel
-          key={`${c.id}-${known}`}
-          c={c}
-          known={known}
-          failed={publications === "error"}
-          publication={publications?.[c.id]}
-          username={username}
-          saved={saved}
-          onRetry={retryPublications}
-          onChange={(p) =>
-            setPublications((all) => {
-              const next = { ...all };
-              if (p) next[c.id] = p;
-              else delete next[c.id];
-              return next;
-            })
-          }
+    <>
+      <App
+        key={appKey}
+        initialCases={current.current?.cases || loaded.cases}
+        initialActive={activeCase}
+        onActiveCaseChange={setActiveCase}
+        onCasesChange={changed}
+        cloudStatus={status}
+        accountBar={accountBar}
+        onOpenCommunity={() => {
+          // Community targets are for members who have shared a model. If the
+          // check can't be made here, the server decides.
+          const known = publications && publications !== "error";
+          if (known && !Object.values(publications).some((p) => p.visible))
+            setShareGate(true);
+          else go("community");
+        }}
+        marketQuote={marketQuote}
+        publishControl={(c) => (
+          <SharePanel
+            key={`${c.id}-${known}`}
+            c={c}
+            known={known}
+            failed={publications === "error"}
+            publication={publications?.[c.id]}
+            username={username}
+            saved={saved}
+            onRetry={retryPublications}
+            onChange={(p) =>
+              setPublications((all) => {
+                const next = { ...all };
+                if (p) next[c.id] = p;
+                else delete next[c.id];
+                return next;
+              })
+            }
+          />
+        )}
+      />
+      {shareGate && (
+        <ShareFirstDialog
+          onClose={() => setShareGate(false)}
+          onShare={() => {
+            setShareGate(false);
+            // Scroll once the pop-up has closed, so nothing interrupts it.
+            setTimeout(
+              () =>
+                document
+                  .getElementById("share")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+              50,
+            );
+          }}
         />
       )}
-    />
+    </>
   );
 }
 

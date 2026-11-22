@@ -354,6 +354,7 @@ function upgrade(entries) {
 export function CommunityPage({ onView, onOpenMine }) {
   const [entries, setEntries] = useState(null),
     [error, setError] = useState(""),
+    [needsShare, setNeedsShare] = useState(false),
     [year, setYear] = useState(2028),
     [attempt, setAttempt] = useState(0);
   const heading = useRef(null);
@@ -362,7 +363,11 @@ export function CommunityPage({ onView, onOpenMine }) {
     setError("");
     cloudCall("community")
       .then((d) => live && setEntries(upgrade(d.entries)))
-      .catch((e) => live && setError(e.message));
+      .catch((e) => {
+        if (!live) return;
+        setNeedsShare(e.needsShare);
+        setError(e.message);
+      });
     return () => {
       live = false;
     };
@@ -416,7 +421,15 @@ export function CommunityPage({ onView, onOpenMine }) {
           </div>
         </div>
       </header>
-      {error ? (
+      {needsShare ? (
+        <div className="community-empty">
+          <h2>Share a model to see community targets</h2>
+          <p>{error}</p>
+          <button className="primary" onClick={onOpenMine}>
+            Go to my model
+          </button>
+        </div>
+      ) : error ? (
         <div className="cloud-alert" role="alert">
           <strong>Could not load Community.</strong>
           <p>{error}</p>

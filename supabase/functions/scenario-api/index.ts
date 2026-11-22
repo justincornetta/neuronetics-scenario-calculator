@@ -12,6 +12,7 @@ const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data)
 const hash = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, '0')).join('');
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
 function check(result: any) { if (result.error) throw new Error(result.error.message); return result.data; }
+const SHARE_FIRST = 'Share at least one of your models with the community to see other members’ targets.';
 const INVITE_GONE = 'This invite link has expired, been used or been cancelled. Ask for a new one.';
 const USERNAME_TAKEN = { error: 'That username is taken. Try another.', field: 'username' };
 const EMAIL_TAKEN = { error: 'An account already uses that email. Sign in instead, or use “Forgot your password?”.', field: 'email' };
@@ -155,6 +156,12 @@ Deno.serve(async (req) => {
       return reply({ ok: true });
     }
     if (action === 'community') {
+      // Community is for members who share: at least one of their cases must
+      // be shown in Community (any hide options count).
+      const mineShown = check(await db.from('scenario_publications').select('case_id').eq('owner_id', uid).eq('visible', true));
+      const myCases = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).maybeSingle());
+      const myIds = new Set((myCases?.document.cases || []).map((c: any) => c.id));
+      if (!mineShown.some((r: any) => myIds.has(r.case_id))) return reply({ error: SHARE_FIRST, needsShare: true }, 403);
       const people = check(await db.from('app_members').select('user_id,username').eq('active', true));
       const nameOf = Object.fromEntries(people.map((m: any) => [m.user_id, m.username]));
       const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,hide_name,hide_notes,hide_numbers,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));

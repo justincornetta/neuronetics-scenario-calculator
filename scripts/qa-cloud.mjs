@@ -136,6 +136,8 @@ function api(b, me) {
     if (i >= 0) publications.splice(i, 1);
     return [200, { ok: true }];
   }
+  if (b.action === "community" && !publications.some((p) => p.ownerId === me.id && p.visible && caseIn(me, p.caseId)))
+    return [403, { error: "Share at least one of your models with the community to see other members’ targets.", needsShare: true }];
   if (b.action === "community")
     return [200, {
       entries: publications
