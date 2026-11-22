@@ -2294,9 +2294,9 @@ select:disabled {
 .model-table td {
   vertical-align: top;
 }
-/* Every year table matches the baseline: a 235px label column,
-toggles
-   beside inputs {
+/* Every year table matches the baseline: a 235px label column, toggles
+   beside inputs, and value columns sized to their content. */
+.model-table th:first-child {
   width: 235px;
   min-width: 235px;
 }
