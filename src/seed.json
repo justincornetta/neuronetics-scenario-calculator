@@ -158,6 +158,7 @@
     "shareBasis": "fullyDiluted",
     "quote": 2.01,
     "quoteDate": "2026-11-10",
+    "quoteAuto": true,
     "current": {
       "date": "2026-11-30",
       "cash": 33.706,

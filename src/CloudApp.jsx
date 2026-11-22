@@ -9,6 +9,7 @@ import {
 } from "./cloud.js";
 import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
+import { CommunityPage, SharePanel, ViewingBanner } from "./Community.jsx";
 import {
   INVITE_DAYS,
   PASSWORD_MIN,
@@ -25,8 +26,7 @@ const backup = (cases) => ({ version: 1, cases });
 const today = () => new Date().toISOString().slice(0, 10);
 
 function download(data, name = "neuronetics-recovery.json") {
-  const text =
-    typeof data === "string" ? data : JSON.stringify(data, null, 2);
+  const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
   const url = URL.createObjectURL(
     new Blob([text], {
       type: typeof data === "string" ? "text/plain" : "application/json",
@@ -222,7 +222,9 @@ function Join({ code }) {
       clearUrl();
       const { error } = await signIn(result.email, password);
       if (error)
-        setMessage("Your account is ready. Sign in with your email and password.");
+        setMessage(
+          "Your account is ready. Sign in with your email and password.",
+        );
     } catch (err) {
       if (err.field) setErrors({ [err.field]: err.message });
       else setMessage(err.message);
@@ -312,7 +314,9 @@ function ForgotPassword({ onBack, linkError }) {
         </p>
       ) : (
         <>
-          <p>Enter your email and we’ll send you a link to choose a new password.</p>
+          <p>
+            Enter your email and we’ll send you a link to choose a new password.
+          </p>
           <form onSubmit={submit} noValidate>
             <EmailField
               value={email}
@@ -383,6 +387,41 @@ function NewPassword({ email, onDone }) {
   );
 }
 
+// Shown when someone opens Community targets before sharing a model.
+function ShareFirstDialog({ onClose, onShare }) {
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal share-first"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-first-title"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+      >
+        <h2 id="share-first-title">Share a model to see community targets</h2>
+        <p>
+          Community targets are open to members who share. Create a model and
+          share at least one with the community to see everyone else’s price
+          targets.
+        </p>
+        <p className="field-hint">
+          You choose how much to show: you can hide your name, your notes, or
+          everything except your target price.
+        </p>
+        <div>
+          <button type="button" onClick={onClose}>
+            Not now
+          </button>
+          <button type="button" className="primary" autoFocus onClick={onShare}>
+            Go to sharing
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PanelShell({ title, onClose, children, headingRef }) {
   return (
     <section className="account-panel" aria-label={title}>
@@ -390,9 +429,11 @@ function PanelShell({ title, onClose, children, headingRef }) {
         <h2 ref={headingRef} tabIndex={-1}>
           {title}
         </h2>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
+        {onClose && (
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        )}
       </div>
       {children}
     </section>
@@ -405,6 +446,7 @@ function AccountPanel({
   onClose,
   headingRef,
   canSignOut,
+  onInvites,
 }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
@@ -455,6 +497,13 @@ function AccountPanel({
         Signed in as <strong>{username || email}</strong>
         {username && <> · {email}</>}
       </p>
+      {onInvites && (
+        <p>
+          <button type="button" onClick={onInvites}>
+            Invite people
+          </button>
+        </p>
+      )}
       <div className="account-grid">
         <form onSubmit={changePassword} noValidate>
           <h3>Change password</h3>
@@ -715,7 +764,17 @@ function CloudWorkspace({ session }) {
     [saveError, setSaveError] = useState(null),
     [panel, setPanel] = useState(""),
     [recovery, setRecovery] = useState(null),
-    [moveOffer, setMoveOffer] = useState(null);
+    [moveOffer, setMoveOffer] = useState(null),
+    [view, setView] = useState("mine"),
+    [viewing, setViewing] = useState(null),
+    [activeCase, setActiveCase] = useState(undefined),
+    // null until loaded; "error" if it could not be checked. Never assume
+    // a case is private when its status is unknown.
+    [publications, setPublications] = useState(null),
+    [pubAttempt, setPubAttempt] = useState(0),
+    [marketQuote, setMarketQuote] = useState(null),
+    [shareGate, setShareGate] = useState(false),
+    [liveAnalysts, setLiveAnalysts] = useState(null);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -788,9 +847,56 @@ function CloudWorkspace({ session }) {
       live = false;
     };
   }, [uid]);
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    cloudCall("publications")
+      .then(
+        (d) =>
+          live &&
+          setPublications(
+            Object.fromEntries(d.publications.map((p) => [p.caseId, p])),
+          ),
+      )
+      .catch(() => live && setPublications("error"));
+    return () => {
+      live = false;
+    };
+  }, [loaded, pubAttempt]);
+  // Analyst consensus for Peers, refreshed by the server once a day.
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    cloudCall("analysts")
+      .then((d) => live && d.analysts && setLiveAnalysts(d.analysts))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
+  // Previous trading day's close, used as the default share price.
+  useEffect(() => {
+    if (!loaded) return;
+    let live = true;
+    cloudCall("quote")
+      .then((d) => live && d.quote && setMarketQuote(d.quote))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
   const changed = useCallback(
     (cases) => {
       const document = backup(cases);
+      setPublications((all) => {
+        if (!all || all === "error") return all;
+        const ids = new Set(cases.map((c) => c.id));
+        return Object.keys(all).every((id) => ids.has(id))
+          ? all
+          : Object.fromEntries(
+              Object.entries(all).filter(([id]) => ids.has(id)),
+            );
+      });
       current.current = document;
       if (JSON.stringify(document) === lastSaved.current) return;
       writeStorage(
@@ -815,10 +921,14 @@ function CloudWorkspace({ session }) {
   function openPanel(which) {
     panelTrigger.current = document.activeElement;
     setPanel(which);
-    requestAnimationFrame(() => {
-      panelHeading.current?.focus();
-      panelHeading.current?.scrollIntoView({ block: "start" });
-    });
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => panelHeading.current?.focus());
+  }
+  function go(next, entry = null) {
+    setPanel("");
+    setView(next);
+    setViewing(entry);
+    window.scrollTo(0, 0);
   }
   function closePanel() {
     setPanel("");
@@ -838,16 +948,13 @@ function CloudWorkspace({ session }) {
   const accountBar = (
     <>
       <div className="account-bar">
-        <div>
-          <strong>{username || "My scenarios"}</strong>
-          <span>Private to you · saves automatically</span>
-        </div>
+        <h1 className="bar-title">Neuronetics Financial Model</h1>
         <div className="account-actions">
-          {loaded.role === "owner" && (
-            <button onClick={() => openPanel("invites")}>Invites</button>
-          )}
-          <button onClick={() => openPanel("account")}>Account</button>
+          <button className="link-button" onClick={() => openPanel("account")}>
+            Account
+          </button>
           <button
+            className="link-button"
             disabled={!saved}
             title={saved ? undefined : "Waiting for your changes to save"}
             onClick={() => supabase.auth.signOut()}
@@ -901,6 +1008,7 @@ function CloudWorkspace({ session }) {
               `neuronetics-account-backup-${today()}.json`,
             );
             writeStorage(movedKey(uid), "moved");
+            current.current = backup(moveOffer);
             setLoaded({ ...loaded, cases: moveOffer });
             setAppKey((k) => k + 1);
             setMoveOffer(null);
@@ -911,32 +1019,131 @@ function CloudWorkspace({ session }) {
           }}
         />
       )}
-      {panel === "account" && (
-        <AccountPanel
-          username={username}
-          email={session.user.email || ""}
-          onClose={closePanel}
-          headingRef={panelHeading}
-          canSignOut={saved}
+    </>
+  );
+  // Account and Invites are pages of their own; Back returns to where you were.
+  if (panel)
+    return (
+      <>
+        {accountBar}
+        <main className="settings-page" id="main">
+          <button
+            type="button"
+            className="back-link"
+            onClick={() =>
+              panel === "invites" ? setPanel("account") : closePanel()
+            }
+          >
+            ←{" "}
+            {panel === "invites"
+              ? "Back to your account"
+              : view === "mine"
+                ? "Back to my model"
+                : "Back to Community targets"}
+          </button>
+          {panel === "account" ? (
+            <AccountPanel
+              username={username}
+              email={session.user.email || ""}
+              headingRef={panelHeading}
+              canSignOut={saved}
+              onInvites={
+                loaded.role === "owner" ? () => openPanel("invites") : undefined
+              }
+            />
+          ) : (
+            <InvitesPanel headingRef={panelHeading} self={username} />
+          )}
+        </main>
+      </>
+    );
+  if (view === "community")
+    return (
+      <>
+        {accountBar}
+        <CommunityPage
+          onView={(entry) => go("viewing", entry)}
+          onOpenMine={() => go("mine")}
         />
-      )}
-      {panel === "invites" && (
-        <InvitesPanel
-          onClose={closePanel}
-          headingRef={panelHeading}
-          self={username}
+      </>
+    );
+  if (view === "viewing" && viewing)
+    return (
+      <App
+        key={`view-${viewing.id}`}
+        readOnly
+        initialCases={[viewing.snapshot]}
+        accountBar={
+          <>
+            {accountBar}
+            <ViewingBanner entry={viewing} onBack={() => go("community")} />
+          </>
+        }
+      />
+    );
+  const known = !!publications && publications !== "error";
+  const retryPublications = () => {
+    setPublications(null);
+    setPubAttempt((n) => n + 1);
+  };
+  return (
+    <>
+      <App
+        key={appKey}
+        initialCases={current.current?.cases || loaded.cases}
+        initialActive={activeCase}
+        onActiveCaseChange={setActiveCase}
+        onCasesChange={changed}
+        cloudStatus={status}
+        accountBar={accountBar}
+        onOpenCommunity={() => {
+          // Community targets are for members who have shared a model. If the
+          // check can't be made here, the server decides.
+          const known = publications && publications !== "error";
+          if (known && !Object.values(publications).some((p) => p.visible))
+            setShareGate(true);
+          else go("community");
+        }}
+        marketQuote={marketQuote}
+        liveAnalysts={liveAnalysts}
+        publishControl={(c) => (
+          <SharePanel
+            key={`${c.id}-${known}`}
+            c={c}
+            known={known}
+            failed={publications === "error"}
+            publication={publications?.[c.id]}
+            username={username}
+            saved={saved}
+            onRetry={retryPublications}
+            onChange={(p) =>
+              setPublications((all) => {
+                const next = { ...all };
+                if (p) next[c.id] = p;
+                else delete next[c.id];
+                return next;
+              })
+            }
+          />
+        )}
+      />
+      {shareGate && (
+        <ShareFirstDialog
+          onClose={() => setShareGate(false)}
+          onShare={() => {
+            setShareGate(false);
+            // Scroll once the pop-up has closed, so nothing interrupts it.
+            setTimeout(
+              () =>
+                document
+                  .getElementById("share")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+              50,
+            );
+          }}
         />
       )}
     </>
-  );
-  return (
-    <App
-      key={appKey}
-      initialCases={loaded.cases}
-      onCasesChange={changed}
-      cloudStatus={status}
-      accountBar={accountBar}
-    />
   );
 }
 

@@ -1,12 +1,20 @@
 # Neuronetics scenario calculator
 
-A browser-saved scenario workspace based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
+A scenario workspace for Neuronetics (STIM) based on the approved guided layout (option 2). Model NeuroStar and Greenbrook separately, trace their combined earnings, and apply valuation multiples. The existing investment workbook is a read-only source; this app has no spreadsheet write integration.
 
-## Saving while testing
+## Accounts and saving
 
-Open https://neuronetics-scenario-calculator.vercel.app directly; no account or password is needed. Scenarios save in this browser on this device. Use **Download backup** to save all scenarios in a dated JSON file before clearing site data or switching browsers. **Restore backup** reopens that file, adding cases without replacing existing ones. Cloud saving and read-only link sharing are parked. The existing private cloud Base case remains protected and unchanged.
+Open https://neuronetics-scenario-calculator.vercel.app and sign in with your email and password. Accounts are invite-only: the owner creates a single-use invite link (valid 7 days) and sends it personally. Joining asks for an email, a username and a password (8+ characters). The username is your public display name; your email is visible only to you and the owner.
 
-Cloud code is retained behind VITE_ENABLE_CLOUD=true. The default (unset or false) does not load the Supabase client, even when URL/key variables remain configured. Do not re-enable it without the owner's decision.
+Your scenarios save to your account automatically and are private to you unless you publish one (see **Community** below). **Forgot your password?** on the sign-in screen sends a reset link by email. **Download backup** still saves every case in a dated JSON file, and **Restore backup** adds cases from a file without replacing existing ones.
+
+Builds without `VITE_ENABLE_CLOUD=true` (for example a plain local `npm run dev`) run in browser-only mode: no sign-in, and scenarios save in that browser only.
+
+## Community
+
+**Publish to Community** (under the summary numbers) shares the selected case with every member. You choose how your name shows (your username or a different name), an optional Base / Bull / Bear label and an optional note for viewers. A published case is live: members see your saved edits as you make them, and deleting the case unpublishes it. **Publish settings** lets you hide it for a while or unpublish it.
+
+**Community targets** (the button under the section menu) lists shared cases grouped by the name they are shown under, most recently updated first, with a community median row on top. Pick FY2026E, FY2027E or FY2028E to compare revenue, operating income, EPS and implied price (each case's own valuation method). **View** opens the full model read-only: every calculation still expands, but nothing can be edited, downloaded or copied into your own workspace.
 
 ## Run and verify
 
@@ -23,15 +31,14 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 
 ## Using the calculator
 
-1. Follow the six setup steps. Each step links to its section. There are no review checkboxes; older cases and backups keep their saved check flags unused, and those flags never affect results or comparison.
+1. Follow the nine steps under **Steps to build your model**. Each step links to its section. **Additional instructions** below them cover naming a model, creating a new one and seeing Community targets. Older cases and backups keep their saved check flags unused; they never affect results.
 2. Complete the FY2026 starting point by editing Q4. One table shows FY2025 actuals and your FY2026 total. Click the + beside FY2025 or Q4 2026E to expand that year's historical quarters. Each Q4 and FY2026 figure shows its YoY change, each Q4 input has its own $m / % YoY toggle for entering growth from Q4 2025 (where Q4 2025 was positive), and each business ends with a read-only Segment profit (loss) row; only Q4 2026 is editable. Full-year 2026 is fixed Q1–Q3 actuals plus your Q4 estimate. Share inputs are set separately in section 5; they are never added across quarters.
 3. Change each business's FY2027 and FY2028 assumptions in its single table. Enter revenue, costs, SG&A and R&D in $m or % YoY; the $ / % toggle on Cost of revenues switches FY2027–FY2028 between cost and gross-margin inputs. FY2028 compounds from the same case's FY2027 results. Every value shows its YoY change, and each row has an optional note.
 4. Hover or focus a result and click its label or year value. The row opens to show the actual numbers in its calculation. Click again to close it. The year tabs let you inspect the FY2025 historical reference too.
 5. Review combined earnings, taxes and shares, then choose a valuation method and multiple. Distinguish a forward-multiple value today from a future target discounted to today.
-6. Duplicate and name a case, change assumptions, and compare both forecast years. Match valuation settings to isolate operating changes. The profit bridge reconciles the difference in common earnings.
-7. Look for “Saved on this browser” before leaving. Return using the same browser and device. Use Download backup for an independent copy, and Restore backup to reopen that file here or elsewhere. These controls sit just below the summary results with a short saving explanation.
-8. Use “Share read-only” to create a fixed snapshot of the selected case. Anyone with that link can view it, expand calculations and export a copy; they cannot edit your saved scenario. Future edits stay private. Use “Shared links” to revoke access.
-9. The owner can use “Invitations” to generate private access links for other people. Copy and send a link yourself; the app sends no email. Each invited account gets a separate private workspace.
+6. Click the case name at the top to rename it. Icon buttons beside it (labels on hover) are New blank case, Duplicate, Sharing settings and Delete case (with a confirmation and undo); the arrow beside the name switches cases. The side-by-side Compare view was removed on Nov 21, 2026.
+7. Signed-in cases save automatically; a banner appears only if a save fails. Download / Restore backup appear only in browser-only mode.
+8. Section 8 asks Private or Share with Community; sharing lets you hide your name, your row notes, or every number except the target price (enforced by the server). The owner reaches **Invites** through **Account → Invite people** to create single-use invite links. Copy and send a link yourself; the app sends no invite email. Each member has a separate private workspace.
 
 Dollar amounts and shares use millions, except EPS and price. Inputs, results and calculation disclosures display rounded values; calculations preserve full precision internally. Editing an input replaces its full stored value with the entered number.
 
@@ -76,14 +83,14 @@ The 2025 fully diluted reference sums issued shares and disclosed awards without
 
 ## Implementation and status
 
-React + Vite frontend, pure calculations in `src/model.js`, browser-local storage and validated JSON backup import. Cloud accounts, saving and snapshot sharing were deployed and live-tested but are currently disabled in the frontend. See CLOUD-SETUP.md for status and rollout checks. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
+React + Vite frontend, pure calculations in `src/model.js`, account rules in `src/accounts.js`. Signed-in workspaces are stored in Supabase through the `scenario-api` Edge Function, which validates every save with the same model code. Live since November 18, 2026: invite-only email + password accounts, private autosaved workspaces, and password-reset emails sent through Resend from `no-reply@mail.justincornetta.com`. Read-only share links and one-time recovery codes were retired. Community publishing (Phase 3) is built in `src/community.js`, `src/Community.jsx` and migration `20261121120000_community_publishing.sql`; see CLOUD-SETUP.md for its rollout. No live market-price feed or workbook synchronization. Fonts are locally bundled from the approved Personal brand kit. Standard icons use Phosphor.
 
-The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). The verified app and its commit history were pushed to `main` with Justin's explicit approval on November 16, 2026. The quarterly-baseline, guided-setup and P&L-label revisions are on `main`. The production deployment is linked to this private repository. No PR has been opened.
+See [CHECKPOINT.md](CHECKPOINT.md) for the latest status and [CLOUD-SETUP.md](CLOUD-SETUP.md) for rollout steps and live test records.
 
 ## Hosted calculator
 
-Open https://neuronetics-scenario-calculator.vercel.app. Vercel Hobby serves the frontend; Supabase Free project `vnrsnssftgatproudqiv` in the personal organization `boltpnjnoespqrjlbhoz` stores private scenarios. No paid upgrade was enabled. Owner: justin.cornetta@gmail.com. The owner’s one Base case was imported and compared exactly with the fresh local export on November 17, 2026. The original browser copy and private JSON backups remain intact.
+Vercel Hobby serves the frontend from `main`; Supabase Free project `vnrsnssftgatproudqiv` (personal organization) stores accounts and scenarios. No paid upgrade is enabled. Free projects may pause after inactivity, so keep periodic JSON backups. Scenarios are not stored in GitHub or written to the reference workbook.
 
-Live checks passed for invitation authentication, disabled public signup, account isolation, database permissions, save/readback, stale-write conflicts, immutable snapshots, revocation and removed-member denial. Production browser checks passed for sign-in, autosave, reload persistence, public read-only viewing with working calculation disclosures, sign-out and revoked-link handling. Disposable test accounts are inactive and their share links are revoked. The final owner password setup is a user-only handoff; do not enter a password on the owner’s behalf.
+## How changes ship
 
-See [CLOUD-SETUP.md](CLOUD-SETUP.md) for operations and test details. Free projects may pause after inactivity; keep periodic JSON exports. Scenarios are not stored in GitHub or written to the reference workbook.
+The private repository is [justincornetta/neuronetics-scenario-calculator](https://github.com/justincornetta/neuronetics-scenario-calculator). From November 21, 2026, every change goes on its own branch and through a pull request into `main`; nothing is pushed straight to `main`. Merging a pull request deploys the site, so run `npm run verify` before asking for review. Database migrations and `scenario-api` deploys are separate steps listed in the pull request and need the owner's go-ahead.

@@ -27,8 +27,10 @@ function LocalWorkspace() {
     <App
       accountBar={
         <div className="account-bar">
-          <strong>Browser-only workspace</strong>
-          <span>No sign-in needed. Your scenarios stay on this device.</span>
+          <h1 className="bar-title">Neuronetics Financial Model</h1>
+          <span className="bar-note">
+            Browser-only workspace. Your scenarios stay on this device.
+          </span>
         </div>
       }
     />

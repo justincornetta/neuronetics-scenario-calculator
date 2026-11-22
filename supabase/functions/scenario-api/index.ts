@@ -3,6 +3,9 @@ import { parseBackup, newCase } from '../../../src/model.js';
 import {
   INVITE_DAYS, emailProblem, isInviteCode, normalizeEmail, normalizeUsername, passwordProblem, usernameProblem,
 } from '../../../src/accounts.js';
+import { previousClose, quoteUrl } from '../../../src/quote.js';
+import { ANALYST_MODULES, ANALYST_TICKERS, parseAnalystSummary } from '../../../src/analyst.js';
+import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' };
@@ -10,6 +13,27 @@ const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data)
 const hash = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, '0')).join('');
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
 function check(result: any) { if (result.error) throw new Error(result.error.message); return result.data; }
+// Yahoo's estimates and targets need a session cookie and a crumb token; both
+// are free and unauthenticated. One request per ticker, once a day.
+const UA = { 'User-Agent': 'Mozilla/5.0' };
+async function fetchAnalysts() {
+  const consent = await fetch('https://fc.yahoo.com', { headers: UA, redirect: 'manual', signal: AbortSignal.timeout(8000) });
+  const cookie = consent.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  await consent.body?.cancel();
+  if (!cookie) throw new Error('no Yahoo cookie');
+  const crumbRes = await fetch('https://query2.finance.yahoo.com/v1/test/getcrumb', { headers: { ...UA, cookie }, signal: AbortSignal.timeout(8000) });
+  const crumb = (await crumbRes.text()).trim();
+  if (!crumbRes.ok || !crumb || crumb.length > 40) throw new Error('no Yahoo crumb');
+  const companies: Record<string, unknown> = {};
+  for (const [id, ticker] of Object.entries(ANALYST_TICKERS)) {
+    const res = await fetch(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${ticker}?modules=${ANALYST_MODULES}&crumb=${encodeURIComponent(crumb)}`, { headers: { ...UA, cookie }, signal: AbortSignal.timeout(8000) });
+    const parsed = res.ok ? parseAnalystSummary(await res.json()) : null;
+    if (parsed) companies[id] = parsed;
+  }
+  if (!Object.keys(companies).length) throw new Error('no analyst data');
+  return { fetchedAt: new Date().toISOString(), source: 'Yahoo Finance', companies };
+}
+const SHARE_FIRST = 'Share at least one of your models with the community to see other members’ targets.';
 const INVITE_GONE = 'This invite link has expired, been used or been cancelled. Ask for a new one.';
 const USERNAME_TAKEN = { error: 'That username is taken. Try another.', field: 'username' };
 const EMAIL_TAKEN = { error: 'An account already uses that email. Sign in instead, or use “Forgot your password?”.', field: 'email' };
@@ -57,6 +81,23 @@ async function join(body: any) {
   return reply({ email, username });
 }
 
+const PUB_COLUMNS = 'case_id,visible,alias,tag,notes,hide_name,hide_notes,hide_numbers,published_at,updated_at';
+const ownPublication = (r: any) => ({ caseId: r.case_id, visible: r.visible, alias: r.alias || '', tag: r.tag || '', notes: r.notes || '', hideName: !!r.hide_name, hideNotes: !!r.hide_notes, hideNumbers: !!r.hide_numbers, publishedAt: r.published_at, updatedAt: r.updated_at });
+
+const caseHashes = async (cases: any[]) => Object.fromEntries(await Promise.all(cases.map(async (c) => [c.id, await hash(canonical(c))])));
+
+// Published cases are live: Community reads them from the owner's workspace.
+// After a save, record which ones changed (for "updated") and drop deleted
+// ones. The revision guard stops a slower, older save from undoing a newer one.
+async function syncPublished(uid: string, cases: any[], revision: number) {
+  const rows = check(await db.from('scenario_publications').select('case_id,content_hash').eq('owner_id', uid));
+  if (!rows.length) return;
+  const { changed, removed } = refreshPublished(rows.map((r: any) => ({ caseId: r.case_id, hash: r.content_hash })), await caseHashes(cases));
+  const now = new Date().toISOString();
+  for (const c of changed) check(await db.from('scenario_publications').update({ content_hash: c.hash, updated_at: now, workspace_revision: revision }).eq('owner_id', uid).eq('case_id', c.caseId).lt('workspace_revision', revision));
+  if (removed.length) check(await db.from('scenario_publications').delete().eq('owner_id', uid).in('case_id', removed).lt('workspace_revision', revision));
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
@@ -87,7 +128,95 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(body.revision) || body.revision < 1) return reply({ error: 'Invalid revision' }, 400);
       const row = check(await db.from('scenario_workspaces').update({ document: { version: 1, cases }, revision: body.revision + 1, updated_at: new Date().toISOString() }).eq('owner_id', uid).eq('revision', body.revision).select('revision,updated_at').maybeSingle());
       if (!row) return reply({ error: 'Another tab or device saved a newer version. Download your current edits before reloading the saved copy.', conflict: true }, 409);
+      // The save itself succeeded; a failed refresh is retried on the next save.
+      try { await syncPublished(uid, cases, row.revision); } catch (error) { console.error('publication refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
       return reply(row);
+    }
+    // Previous trading day's close for the default share price. Cached in
+    // app_settings and refreshed at most every three hours; if Yahoo fails,
+    // the last cached close (or none) is returned and members can type one.
+    if (action === 'quote') {
+      const cached = check(await db.from('app_settings').select('value').eq('key', 'previous_close').maybeSingle())?.value;
+      if (cached && Date.now() - Date.parse(cached.fetchedAt) < 3 * 3600e3) return reply({ quote: { price: cached.price, date: cached.date } });
+      try {
+        const res = await fetch(quoteUrl(), { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(8000) });
+        const q = res.ok ? previousClose(await res.json()) : null;
+        if (q) {
+          check(await db.from('app_settings').upsert({ key: 'previous_close', value: { ...q, fetchedAt: new Date().toISOString() } }));
+          return reply({ quote: q });
+        }
+      } catch (error) { console.error('quote fetch failed', error instanceof Error ? error.message : 'Unknown error'); }
+      return reply({ quote: cached ? { price: cached.price, date: cached.date } : null });
+    }
+    // Analyst consensus for Peers. Cached in app_settings for 20 hours; if
+    // Yahoo fails, the last saved copy (or none) is returned.
+    if (action === 'analysts') {
+      const cached = check(await db.from('app_settings').select('value').eq('key', 'analyst_consensus').maybeSingle())?.value;
+      if (cached && Date.now() - Date.parse(cached.fetchedAt) < 20 * 3600e3) return reply({ analysts: cached });
+      try {
+        const fresh = await fetchAnalysts();
+        check(await db.from('app_settings').upsert({ key: 'analyst_consensus', value: fresh }));
+        return reply({ analysts: fresh });
+      } catch (error) { console.error('analyst fetch failed', error instanceof Error ? error.message : 'Unknown error'); }
+      return reply({ analysts: cached || null });
+    }
+    if (action === 'publications') {
+      const rows = check(await db.from('scenario_publications').select(PUB_COLUMNS).eq('owner_id', uid));
+      const saved = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).maybeSingle());
+      const ids = new Set((saved?.document.cases || []).map((c: any) => c.id));
+      return reply({ publications: rows.filter((r: any) => ids.has(r.case_id)).map(ownPublication) });
+    }
+    if (action === 'publish') {
+      const settings = normalizePublishSettings(body.settings);
+      const others = check(await db.from('app_members').select('username').neq('user_id', uid));
+      const problem = publishProblem(settings, others.map((m: any) => m.username).filter(Boolean));
+      if (problem) return reply(problem, 400);
+      // Publish what is saved, not what the browser sends.
+      const saved = check(await db.from('scenario_workspaces').select('document,revision').eq('owner_id', uid).single());
+      const snapshot = saved.document.cases.find((c: any) => c.id === body.caseId);
+      if (!snapshot) return reply({ error: 'Save this case first, then publish it.' }, 409);
+      const contentHash = await hash(canonical(snapshot));
+      const existing = check(await db.from('scenario_publications').select('content_hash').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
+      const now = new Date().toISOString();
+      const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, hide_name: settings.hideName, hide_notes: settings.hideNotes, hide_numbers: settings.hideNumbers, content_hash: contentHash, workspace_revision: saved.revision };
+      if (!existing) fields.published_at = now;
+      if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
+      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(PUB_COLUMNS).single());
+      return reply({ publication: ownPublication(row) });
+    }
+    if (action === 'unpublish') {
+      check(await db.from('scenario_publications').delete().eq('owner_id', uid).eq('case_id', String(body.caseId || '')));
+      return reply({ ok: true });
+    }
+    if (action === 'community') {
+      // Community is for members who share: at least one of their cases must
+      // be shown in Community (any hide options count).
+      const mineShown = check(await db.from('scenario_publications').select('case_id').eq('owner_id', uid).eq('visible', true));
+      const myCases = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).maybeSingle());
+      const myIds = new Set((myCases?.document.cases || []).map((c: any) => c.id));
+      if (!mineShown.some((r: any) => myIds.has(r.case_id))) return reply({ error: SHARE_FIRST, needsShare: true }, 403);
+      const people = check(await db.from('app_members').select('user_id,username').eq('active', true));
+      const nameOf = Object.fromEntries(people.map((m: any) => [m.user_id, m.username]));
+      const rows = check(await db.from('scenario_publications').select('id,owner_id,case_id,alias,tag,notes,hide_name,hide_notes,hide_numbers,published_at,updated_at').eq('visible', true).in('owner_id', Object.keys(nameOf)).order('updated_at', { ascending: false }).limit(500));
+      // Read each case from its owner's saved workspace: always current, and a
+      // deleted case is simply not there.
+      const owners = [...new Set(rows.map((r: any) => r.owner_id))];
+      const spaces = owners.length ? check(await db.from('scenario_workspaces').select('owner_id,document').in('owner_id', owners)) : [];
+      const caseOf = new Map<string, any>(spaces.flatMap((w: any) => w.document.cases.map((c: any) => [`${w.owner_id}|${c.id}`, c])));
+      const live = rows.filter((r: any) => caseOf.has(`${r.owner_id}|${r.case_id}`));
+      const entries = await Promise.all(live.map(async (r: any) => {
+        const snapshot = caseOf.get(`${r.owner_id}|${r.case_id}`);
+        const shownAs = r.hide_name ? ANONYMOUS : r.alias || nameOf[r.owner_id] || 'Member';
+        // An opaque key per person and shown name, so an alias is never linked
+        // to a username. Each anonymous case gets its own key, so anonymous
+        // cases can't be tied to each other or to the member.
+        const person = (await hash(r.hide_name ? `anonymous|${r.id}` : `${r.owner_id}|${shownAs}`)).slice(0, 16);
+        const mine = r.owner_id === uid;
+        // Hidden notes and numbers are removed here, before anything is sent.
+        const view = sharedView(snapshot, { hideName: r.hide_name, hideNotes: r.hide_notes, hideNumbers: r.hide_numbers });
+        return { id: r.id, person, shownAs, mine, ...(mine ? { caseId: r.case_id } : {}), name: snapshot.name, tag: r.tag || '', notes: r.notes || '', publishedAt: r.published_at, updatedAt: r.updated_at, ...view };
+      }));
+      return reply({ entries });
     }
 
     if (member.role !== 'owner') return reply({ error: 'Only the owner can manage invites.' }, 403);

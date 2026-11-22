@@ -1,5 +1,20 @@
 # Invite-only cloud setup
 
+## Phase 3 community publishing — backend live November 21, 2026; site change in PR #1
+
+**Status (Nov 21, 2026, ~22:40 UTC, Justin's go-ahead)**
+- Backup: the owner workspace is unchanged since `qa-artifacts/pre-phase2-cloud-backup-2026-11-18.json` (revision 1, document md5 `7770e06bdcc483e85def0b2e992c60db`, re-checked before the change).
+- Migration `community_publishing` applied. Security advisors: only the expected "RLS enabled, no policies" notice for the new service-only table (plus the existing leaked-password notice).
+- `scenario-api` v4 deployed (esbuild bundle, entrypoint `index.js`, `verify_jwt:false`); it answers and refuses unauthenticated calls. The production site still runs the pre-Phase 3 frontend; v4 stays compatible with it.
+- PR #1's Vercel preview uses the same Supabase project, so Community can be tested there before merging. Not yet done: the live checks in step 5 below (no throwaway account was created).
+
+**Rollout (each step needs Justin's go-ahead; backend first, because the current site ignores the new table and actions)**
+1. Fresh private export of the owner workspace to `qa-artifacts/`.
+2. Apply `supabase/migrations/20261121120000_community_publishing.sql` to `vnrsnssftgatproudqiv`; run advisors (expect the usual "RLS enabled, no policies" notice for the service-only table).
+3. Bundle and deploy `scenario-api` the same way as Phase 2 (esbuild, entrypoint `index.js`, `verify_jwt:false`). It now imports `src/community.js`.
+4. Merge the pull request; wait for the Vercel production build.
+5. Live checks with a throwaway member: publish (taken alias refused), community list from both accounts, read-only view, edit → updated copy, hide, unpublish, delete case → unpublished, removed member's cases disappear, REST access to `scenario_publications` denied. Delete the throwaway account, invite and publications.
+
 ## Email + password sign-in — LIVE November 18, 2026 (reset emails via Resend)
 
 **Rollout status (Nov 18, 2026, ~22:50 UTC)**

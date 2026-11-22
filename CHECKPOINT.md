@@ -6,7 +6,22 @@ Current state (November 18, 2026):
 - **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
 - **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
 - **Reset emails** go through Resend from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>` (domain verified; DNS on Vercel). Delivery to an outside address confirmed Nov 18.
-- **Next:** Phase 3 community publishing (community table, Publish, read-only view).
+- **Phase 3 community publishing + UX pass is in PR 1** on branch `claude/project-thread-002ooj` (not merged; production site unchanged). Its backend is live: `scenario_publications` plus the Nov 21 hide options (migration `20261121180000_share_hide_options.sql`) and `scenario-api` v8 (v8 adds the `analysts` action: Yahoo analyst consensus for STIM, BWAY and LFST, cached in `app_settings.analyst_consensus` for 20 hours, falling back to the cache or seeded figures; v7: Community requires at least one shared case; v6 added the `quote` action: previous STIM close from Yahoo's free daily chart, cached in `app_settings.previous_close` for 3 hours).
+- **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`. UX edits are made against a local copy on the live account (`npx vite --mode cloud --port 4179`, gitignored `.env.cloud.local`) and pushed to the PR in one batch.
+- **Next:** Justin reviews the PR preview (try sharing with each hide option), then merge to `main`.
+
+## Last session — November 21, 2026 (evening), UX pass and sharing choices
+
+- UX pass from Justin's review, all on PR 1: Inter font throughout; title in the top bar; case name editable in place with a switcher; icon buttons (new, duplicate, sharing, delete with confirm + undo); Account and Invites as pages; Community targets button replaces the My scenarios / Community switch; eight steps with Additional instructions (links point at the control); one-to-two sentence description under each section; side menu renamed to match and now tracks scrolling correctly. Removed: Compare, backup buttons and save row when signed in, footer, section 9, labels.
+- Sharing (section 8) is on the page: Private or Share with Community, then Hide my name / Hide my notes / Hide my numbers (target price only). Enforced server-side in `sharedView`; anonymous cases get their own grouping key. 50 tests.
+- Live: migration `share_hide_options` applied (3 boolean columns, default false; 0 publications existed), `scenario-api` v5 deployed (esbuild bundle); `publications` and `community` verified 200 from the signed-in local copy.
+- Fix along the way: the Compare-style cleanup had dropped the 235px label-column rule; restored.
+
+## Last session — November 21, 2026, README fix, PR workflow, Phase 3 built
+
+- README rewritten for live accounts (it still described browser-only saving and share links). AGENTS.md records the branch-and-PR workflow.
+- Phase 3: `scenario_publications` table (service-only, migration `20261121120000_community_publishing.sql`), `scenario-api` actions `publications`, `publish`, `unpublish`, `community`, and live refresh on `save`. Shared rules in `src/community.js`; UI in `src/Community.jsx` and `CloudApp.jsx`; App gained `initialActive`, `onActiveCaseChange`, `publishControl`, `readOnlyLabel`.
+- Verify: 47 tests (new community tests; security test covers the new table), lint, build, 4 Sites tests, Deno check, esbuild bundle. Fixture QA (`node scripts/qa-cloud.mjs` now seeds two members with published cases): publish, taken alias refused, label/note, community grouping and median, year switch, read-only view (no editable inputs, no backup buttons), live refresh after an edit, hide, unpublish, deleting a case unpublishes, phone width 390px with no sideways page scroll. Screenshots in project files `phase3-community/`.
 
 ## Last session — November 18, 2026, switch to email + password sign-in (LIVE, including Resend reset emails — see CLOUD-SETUP.md)
 

@@ -440,6 +440,25 @@ export function upgradeDa(c) {
     if (out.forecast[y]) out.forecast[y].da ??= seed.forecast[y].da;
   return out;
 }
+// Today's valuation uses section 5's FY2026E share counts: one set of
+// numbers, edited from either place. Section 5 wins when they differ.
+export function linkShares(c) {
+  if (!c?.base || !c.valuation?.current) return c;
+  const basic = c.base.basic,
+    diluted = Math.max(c.base.diluted, basic);
+  if (
+    c.valuation.current.basic === basic &&
+    c.valuation.current.fullyDiluted === diluted
+  )
+    return c;
+  return {
+    ...c,
+    valuation: {
+      ...c.valuation,
+      current: { ...c.valuation.current, basic, fullyDiluted: diluted },
+    },
+  };
+}
 export function upgradeValuation(c) {
   if (!c || typeof c !== "object" || !c.valuation) return c;
   const v = { ...c.valuation },
@@ -472,7 +491,9 @@ export function upgradeValuation(c) {
     v.target.basic === 77.728311
   )
     v.target = clone(s.target);
-  return { ...c, valuation: v };
+  // Cases from before Nov 21, 2026 follow the previous close by default.
+  v.quoteAuto ??= true;
+  return linkShares({ ...c, valuation: v });
 }
 export function getAt(o, path) {
   return path.split(".").reduce((v, k) => v?.[k], o);

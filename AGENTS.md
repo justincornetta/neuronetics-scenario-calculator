@@ -15,6 +15,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Show read-only FY2025 reference metrics beside editable FY2026 and separate FY2027/FY2028 assumptions. FY2028 compounds from FY2027.
 - The original workbook is strictly read-only. Keep EPS share inputs separate from point-in-time valuation shares; explicitly label the owner-requested FY2026 post-offering scenario convention. Preserve dated provenance and capital-structure limitations.
 - Do not push or deploy before the owner's publishing approval. Keep CHECKPOINT.md current and commit local changes at session end.
+- (Nov 21) Branch-and-PR workflow: never push straight to `main`. Put each change on a branch, run `npm run verify`, and open a pull request for Justin to review and merge (merging deploys the site). List any Supabase migration or `scenario-api` deploy as a rollout step in the PR; those still need Justin's go-ahead.
 
 ## November 16 browser feedback
 
@@ -131,7 +132,7 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - EBITDA everywhere is plain EBITDA = GAAP income (loss) from operations + depreciation & amortization (D&A); stock comp and one-offs stay as costs. Never mix in company "adjusted EBITDA" without labelling it.
 - Neuronetics D&A is a consolidated input: FY2025 and Q1–Q3 2026 actuals from the cash-flow statements (quarterly 2025: 0.911/0.901/0.886/0.767; 2026: 0.745/0.729/0.742 $m); Q4 2026 is set in the baseline; FY2027–FY2028 in the Consolidated table. Baseline and Consolidated show D&A, EBITDA and EBITDA margin with explanations; NeuroStar/Greenbrook show no EBITDA (D&A isn't reported by segment).
-- EBITDA is a Valuation metric (EV-based) and a grid row. Peers show EV / EBITDA using the same plain definition (BrainsWay includes depreciation of leased systems; it reports under IFRS). The market table has a FY2026E / FY2027E switch so it stays narrow. The ⓘ on "How the market values them today" lists how each company's adjusted EBITDA differs.
+- EBITDA is a Valuation metric (EV-based) and a grid row. Peers show EV / EBITDA using the same plain definition (BrainsWay includes depreciation of leased systems; it reports under IFRS). The market table has a FY2026E / FY2027E switch so it stays narrow. (Nov 22: the ⓘ on "How the market values them today" was removed at Justin's request.)
 - (Nov 18) Every table sits in `TableScroll`. Tables that fit freeze their header against the page (under the summary bar). Tables wider than the screen (e.g. expanded quarters) become their own scroll pane capped to the screen height, with the header, first column and baseline group rows frozen inside it and always-visible scrollbars (replaced the earlier sticky proxy scrollbar).
 - (Nov 18) Calculation explanations (baseline and forecast tables) stick to the left of the visible area, so they stay readable when a wide table is scrolled sideways.
 
@@ -148,3 +149,23 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Joining still needs a single-use invite link; the person enters email, username and password. No confirmation email: the invite proves the invitation, so accounts are created with the email confirmed.
 - Forgot your password sends a Supabase Auth reset email through Resend (custom SMTP) from a subdomain of Justin's existing justincornetta.com. The link opens a "Choose a new password" screen, then the workspace. Replies never reveal whether an email has an account.
 - Justin creates the Resend account and pastes the API key into Supabase SMTP settings himself (credentials are never entered by an agent).
+
+## November 21 Phase 3: community publishing
+
+- Two workspace tabs in the account bar: My scenarios and Community. The publish status sits under the save status ("Only you can see this case. Publish to Community" / "Published to Community…" / "Hidden from Community…").
+- Publish dialog: Show in Community (once published), Show my name as (username or a different name, 2–40 characters, never another member's username), optional Base / Bull / Bear label, optional note for viewers (1,000 characters). Publishing uses the saved copy on the server, so it waits for autosave.
+- Published cases are live: Community reads each case from its owner's saved workspace (a deleted case can never stay visible). Each save updates a content hash and the "updated" time, guarded by workspace revision; deleting a case removes its publication row. Row notes are published with the case (the dialog says so).
+- Community table: community median row on top, then groups by shown name (an opaque key per person + name, so an alias is not linked to a username), most recently updated first; nobody is pinned. Year switch FY2026E–FY2028E; columns Revenue, Operating income, EPS, Implied price (each case's own valuation settings; discounted-target cases show N/M for FY2026E like the summary bar), Updated, View.
+- View opens the full calculator read-only with a banner (Back to Community, name, label, author, updated, note). Download/Restore backup are hidden there; no copy-to-workspace.
+
+## November 21–22 UX pass, sharing and live market data (PR 1)
+
+- Inter is the only font. Title in the top bar; case name edited in place with a switcher; icon buttons (new, duplicate, sharing, delete with confirm + undo) with hover labels; Account and Invites are pages; Community targets button in the side menu (members must share at least one model to open it; the server enforces this).
+- Eight steps plus Additional instructions (links point at the control they mean). One-to-two sentence descriptions under each section. Side menu (numbered to match the sections): 1. 2026 baseline, 2. NeuroStar, 3. Greenbrook, 4. Consolidated, 5. Share count, 6. Price target, 7. Peer comparisons, 8. Share. Removed: Compare, footer, sharing labels, backup buttons when signed in.
+- Sharing is section 8: Private or Share with Community, then Hide my name / Hide my notes / Hide my numbers (target price only), enforced server-side.
+- Share price defaults to the previous STIM close (Yahoo, via scenario-api, cached 3 h); typing a price keeps it with a Use previous close link. Today's Valuation shares are section 5's FY2026E counts (edited from either place).
+- Peers: analyst consensus updates daily from Yahoo through scenario-api (`analysts`, cached 20 h, falls back to the last copy): revenue and EPS averages (the consensus table has a Source column with the analyst count per line, e.g. "2–3 analysts' estimates", and EBITDA sits above Operating income), peers' prices, a Price target column (consensus mean only; "yours" = the case's implied price; its Source column just says "Analyst estimates") and clickable analyst rows that open a headed table (Firm, Rating, Last action, Date, Previous target, Price target). Editing peer figures keeps the edits until "Use latest consensus". "Your model" rows are not colour-coded. Market cap / EV of $1bn+ show as $x.xxbn.
+- Community targets: Revenue, EBITDA, Operating income, Net income (common), EPS (2 decimals), Implied price; Updated shows MM/DD/YY over HH:MM.
+- (Nov 22) No estimates of ours in the analyst rows: peers' operating income and EBITDA show reported FY2025 only (Source: "Reported only; no analyst forecast"); forecast years stay blank, and so do the peers' EV / op. income and EV / EBITDA multiples (Justin: leave blank rather than insert a number). User-edited peer figures still show.
+- (Nov 22) The market table opens on FY2026E (every multiple filled); FY2027E is one click away.
+- (Nov 22) No separate case row: the summary bar's left cell stacks the editable case name with its switcher above the year picker, with the case action icons (19px, so the bar keeps its height) in a vertical column to their right (hover labels open to the right). The "$ in millions, except per share" line was removed.

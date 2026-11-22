@@ -20,6 +20,7 @@ import {
   costMethod,
   baselineQuarter,
   updateCostInput,
+  linkShares,
 } from "../src/model.js";
 import quarterly from "../src/quarterly.json" with { type: "json" };
 const near = (a, b, e = 1e-7) =>
@@ -428,12 +429,16 @@ test("post-offering defaults reconcile to the prospectus without the underwriter
   near(r.eps, r.common / s.diluted);
   assert.match(formula(c, calculate(c), "", "diluted", 2026), /103\.48m/);
 });
-test("changing 2026 share counts preserves operating results and separate future and valuation inputs", () => {
+test("changing 2026 share counts preserves operating results and future inputs; today's valuation follows section 5", () => {
   const old = newCase();
   old.base.basic = 76.787;
   old.base.diluted = 76.787;
   const restored = parseBackup(JSON.stringify({ version: 1, cases: [old] }))[0];
-  assert.deepEqual(restored, old);
+  // Today's valuation shares follow section 5's FY2026E counts.
+  assert.equal(restored.valuation.current.basic, 76.787);
+  assert.equal(restored.valuation.current.fullyDiluted, 76.787);
+  assert.deepEqual(restored.base, old.base);
+  assert.deepEqual(restored.forecast, old.forecast);
   const updated = clone(restored);
   updated.base.basic = POST_OFFERING.basic;
   updated.base.diluted = POST_OFFERING.diluted;
@@ -444,7 +449,21 @@ test("changing 2026 share counts preserves operating results and separate future
   assert.notEqual(A[2026].eps, B[2026].eps);
   assert.deepEqual(A[2027], B[2027]);
   assert.deepEqual(A[2028], B[2028]);
-  assert.deepEqual(old.valuation, updated.valuation);
+  assert.deepEqual(old.valuation.target, updated.valuation.target);
+  const relinked = linkShares(updated);
+  assert.equal(relinked.valuation.current.basic, POST_OFFERING.basic);
+  assert.equal(relinked.valuation.current.fullyDiluted, POST_OFFERING.diluted);
+});
+
+test("old cases follow the previous close by default", () => {
+  const c = newCase();
+  delete c.valuation.quoteAuto;
+  const [back] = parseBackup(JSON.stringify({ version: 1, cases: [c] }));
+  assert.equal(back.valuation.quoteAuto, true);
+  const manual = newCase();
+  manual.valuation.quoteAuto = false;
+  const [kept] = parseBackup(JSON.stringify({ version: 1, cases: [manual] }));
+  assert.equal(kept.valuation.quoteAuto, false);
 });
 
 test("metric notes round-trip through backups and old backups gain empty notes", () => {
