@@ -1351,12 +1351,17 @@ function SetupGuide() {
           <li>
             <strong>Seeing community targets:</strong> select{" "}
             <PointLink to=".community-link">Community targets</PointLink> in the
-            menu on the left.
+            menu on the left. You need to share at least one of your models
+            first.
           </li>
           <li>
             <strong>Adding notes:</strong> click the{" "}
             <PointLink to=".note-button">note icon</PointLink> at the end of any
             row to record the rationale behind your numbers.
+          </li>
+          <li>
+            <strong>Saving:</strong> your model saves automatically as you work;
+            there is no save button.
           </li>
         </ul>
       </div>
