@@ -6,9 +6,16 @@ Current state (November 18, 2026):
 - **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
 - **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
 - **Reset emails** go through Resend from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>` (domain verified; DNS on Vercel). Delivery to an outside address confirmed Nov 18.
-- **Phase 3 community publishing is built and in review** on branch `claude/project-thread-002ooj` (pull request, not merged or deployed). Live rollout steps are in CLOUD-SETUP.md.
-- **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`.
-- **Next:** Justin reviews Phase 3 screenshots, then UX fine-tuning (easy to read, use and understand), then the Phase 3 live rollout.
+- **Phase 3 community publishing + UX pass is in PR 1** on branch `claude/project-thread-002ooj` (not merged; production site unchanged). Its backend is live: `scenario_publications` plus the Nov 21 hide options (migration `20261121180000_share_hide_options.sql`) and `scenario-api` v5.
+- **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`. UX edits are made against a local copy on the live account (`npx vite --mode cloud --port 4179`, gitignored `.env.cloud.local`) and pushed to the PR in one batch.
+- **Next:** Justin reviews the PR preview (try sharing with each hide option), then merge to `main`.
+
+## Last session — November 21, 2026 (evening), UX pass and sharing choices
+
+- UX pass from Justin's review, all on PR 1: Inter font throughout; title in the top bar; case name editable in place with a switcher; icon buttons (new, duplicate, sharing, delete with confirm + undo); Account and Invites as pages; Community targets button replaces the My scenarios / Community switch; eight steps with Additional instructions (links point at the control); one-to-two sentence description under each section; side menu renamed to match and now tracks scrolling correctly. Removed: Compare, backup buttons and save row when signed in, footer, section 9, labels.
+- Sharing (section 8) is on the page: Private or Share with Community, then Hide my name / Hide my notes / Hide my numbers (target price only). Enforced server-side in `sharedView`; anonymous cases get their own grouping key. 50 tests.
+- Live: migration `share_hide_options` applied (3 boolean columns, default false; 0 publications existed), `scenario-api` v5 deployed (esbuild bundle); `publications` and `community` verified 200 from the signed-in local copy.
+- Fix along the way: the Compare-style cleanup had dropped the 235px label-column rule; restored.
 
 ## Last session — November 21, 2026, README fix, PR workflow, Phase 3 built
 
