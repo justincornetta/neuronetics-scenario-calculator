@@ -1857,10 +1857,16 @@ footer {
 }
 .account-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  align-items: center;
+  gap: 18px;
   margin-left: auto;
+}
+.settings-page {
+  padding: 24px 30px 48px;
+  max-width: 1020px;
+}
+.settings-page .account-panel {
+  margin: 0;
 }
 .account-actions .link-button {
   min-height: 0;

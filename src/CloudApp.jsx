@@ -394,9 +394,11 @@ function PanelShell({ title, onClose, children, headingRef }) {
         <h2 ref={headingRef} tabIndex={-1}>
           {title}
         </h2>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
+        {onClose && (
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        )}
       </div>
       {children}
     </section>
@@ -859,10 +861,8 @@ function CloudWorkspace({ session }) {
   function openPanel(which) {
     panelTrigger.current = document.activeElement;
     setPanel(which);
-    requestAnimationFrame(() => {
-      panelHeading.current?.focus();
-      panelHeading.current?.scrollIntoView({ block: "start" });
-    });
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => panelHeading.current?.focus());
   }
   function go(next, entry = null) {
     setPanel("");
@@ -959,27 +959,44 @@ function CloudWorkspace({ session }) {
           }}
         />
       )}
-      {panel === "account" && (
-        <AccountPanel
-          username={username}
-          email={session.user.email || ""}
-          onClose={closePanel}
-          headingRef={panelHeading}
-          canSignOut={saved}
-          onInvites={
-            loaded.role === "owner" ? () => setPanel("invites") : undefined
-          }
-        />
-      )}
-      {panel === "invites" && (
-        <InvitesPanel
-          onClose={closePanel}
-          headingRef={panelHeading}
-          self={username}
-        />
-      )}
     </>
   );
+  // Account and Invites are pages of their own; Back returns to where you were.
+  if (panel)
+    return (
+      <>
+        {accountBar}
+        <main className="settings-page" id="main">
+          <button
+            type="button"
+            className="back-link"
+            onClick={() =>
+              panel === "invites" ? setPanel("account") : closePanel()
+            }
+          >
+            ←{" "}
+            {panel === "invites"
+              ? "Back to your account"
+              : view === "mine"
+                ? "Back to my model"
+                : "Back to Community targets"}
+          </button>
+          {panel === "account" ? (
+            <AccountPanel
+              username={username}
+              email={session.user.email || ""}
+              headingRef={panelHeading}
+              canSignOut={saved}
+              onInvites={
+                loaded.role === "owner" ? () => openPanel("invites") : undefined
+              }
+            />
+          ) : (
+            <InvitesPanel headingRef={panelHeading} self={username} />
+          )}
+        </main>
+      </>
+    );
   if (view === "community")
     return (
       <>
