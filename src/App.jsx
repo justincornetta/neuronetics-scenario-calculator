@@ -1243,7 +1243,7 @@ const setupSteps = [
   [
     "share",
     "Share with the community or keep private",
-    "Select share with community if you would like to share with the community. Choose how much you share.",
+    "Decide how much you want to share with the community, or just keep private",
   ],
 ];
 // Scroll to a control and point at it for a few seconds: a ring around it and
