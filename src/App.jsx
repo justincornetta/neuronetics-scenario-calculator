@@ -2821,6 +2821,17 @@ const shortDate = (d) =>
     day: "numeric",
     year: "numeric",
   });
+// Plain-language note for peer operating income and EBITDA, which have no
+// free analyst forecast and are worked out from each company's results.
+const ESTIMATE_HELP = {
+  what: "Analysts’ forecasts for operating income and EBITDA aren’t available for free, so these are our own estimates built from each company’s reported results.",
+  points: [
+    "FY2025: as the company reported it.",
+    "FY2026E: the first three quarters as reported, plus a fourth quarter assumed to match the third.",
+    "FY2027E: FY2026’s profit margin applied to analysts’ FY2027 revenue forecast, so profit grows in line with revenue.",
+    "EBITDA is operating income plus depreciation and amortization, worked out the same way for every company.",
+  ],
+};
 const peerYearLabel = (y) => (y === 2025 ? "FY2025A" : `FY${y}E`);
 function peerMarket(p) {
   const marketCap = p.price > 0 && p.shares > 0 ? p.price * p.shares : null;
@@ -3160,7 +3171,15 @@ function Peers({ c, results, live }) {
   const lineSource = (g, k) => {
     if (g.kind === "model") return "Your estimates";
     if ((k === "opIncome" || k === "ebitda") && g.key !== "stim")
-      return "Estimated from reported results";
+      return (
+        <span className="source-with-help">
+          Estimated from reported results
+          <HelpTip
+            label="Estimated from reported results"
+            help={ESTIMATE_HELP}
+          />
+        </span>
+      );
     const ns = [
       ...new Set(
         Object.values(liveFor(g.key)?.years || {})
