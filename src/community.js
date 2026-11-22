@@ -123,8 +123,8 @@ export function refreshPublished(published, hashes) {
 export const COMMUNITY_YEARS = [2026, 2027, 2028];
 export const COMMUNITY_METRICS = [
   { key: "revenue", label: "Revenue", unit: "money" },
-  { key: "op", label: "Operating income", unit: "money" },
   { key: "ebitda", label: "EBITDA", unit: "money" },
+  { key: "op", label: "Operating income", unit: "money" },
   { key: "net", label: "Net income", unit: "money" },
   { key: "eps", label: "EPS", unit: "eps" },
   { key: "price", label: "Implied price", unit: "price" },
