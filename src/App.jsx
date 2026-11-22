@@ -1352,6 +1352,11 @@ function SetupGuide() {
             <PointLink to=".community-link">Community targets</PointLink> in the
             menu on the left.
           </li>
+          <li>
+            <strong>Adding notes:</strong> click the{" "}
+            <PointLink to=".note-button">note icon</PointLink> at the end of any
+            row to record the rationale behind your numbers.
+          </li>
         </ul>
       </div>
     </section>
