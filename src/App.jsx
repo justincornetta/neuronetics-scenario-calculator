@@ -2828,7 +2828,7 @@ const ESTIMATE_HELP = {
   points: [
     "FY2025: as the company reported it.",
     "FY2026E: the first three quarters as reported, plus a fourth quarter assumed to match the third.",
-    "FY2027E: FY2026’s profit margin applied to analysts’ FY2027 revenue forecast, so profit grows in line with revenue.",
+    "FY2027E and later: left blank. Without an analyst forecast, any figure would be a guess, so the related multiples show — too.",
     "EBITDA is operating income plus depreciation and amortization, worked out the same way for every company.",
   ],
 };
@@ -2847,6 +2847,19 @@ const big = (m) =>
   Number.isFinite(m) && Math.abs(m) >= 1000
     ? `${m < 0 ? "−" : ""}$${(Math.abs(m) / 1000).toFixed(2)}bn`
     : format(m);
+// Peers' operating income and EBITDA have no free analyst forecast. FY2026E
+// is mostly reported quarters, but later years would rest on a flat-margin
+// guess, so they are left blank (copies saved before Nov 22 included them).
+function withoutForwardEstimates(d) {
+  const next = JSON.parse(JSON.stringify(d));
+  for (const co of next.companies || [])
+    for (const [y, row] of Object.entries(co.years || {}))
+      if (Number(y) > 2026 && row) {
+        row.opIncome = null;
+        row.ebitda = null;
+      }
+  return next;
+}
 function Peers({ c, results, live }) {
   const readOnly = useContext(ReadOnlyContext);
   const [stored, setData] = useState(readPeers);
@@ -2856,7 +2869,8 @@ function Peers({ c, results, live }) {
   // The server's daily analyst update lays over the seeded figures unless
   // the user has edited them (then theirs stay until "Use latest consensus").
   const useLive = !!live && !stored.manual;
-  const data = useLive ? applyLiveConsensus(stored, live) : stored;
+  const shown = stored.manual ? stored : withoutForwardEstimates(stored);
+  const data = useLive ? applyLiveConsensus(shown, live) : shown;
   const liveDay = useLive && data.live ? data.live : null;
   const liveFor = (key) => (useLive ? live.companies?.[key] : null);
   useEffect(() => {
