@@ -4,7 +4,7 @@ A scenario workspace for Neuronetics (STIM) based on the approved guided layout 
 
 ## Accounts and saving
 
-Open https://neuronetics-scenario-calculator.vercel.app and sign in with your email and password. Accounts are invite-only: the owner creates a single-use invite link (valid 7 days) and sends it personally. Joining asks for an email, a username and a password (8+ characters). The username is your public display name; your email is visible only to you and the owner.
+Open https://neuronetics-scenario-calculator.vercel.app and sign in with your email and password. Anyone can create an account from the sign-in page (Create one): it asks for an email, a username and a password (8+ characters) and signs you in straight away. The username is your public display name; your email is visible only to you and the owner.
 
 Your scenarios save to your account automatically and are private to you unless you publish one (see **Community** below). **Forgot your password?** on the sign-in screen sends a reset link by email. **Download backup** still saves every case in a dated JSON file, and **Restore backup** adds cases from a file without replacing existing ones.
 
@@ -38,7 +38,7 @@ The verified local preview is http://127.0.0.1:4178/. `verify` runs lint, financ
 5. Review combined earnings, taxes and shares, then choose a valuation method and multiple. Distinguish a forward-multiple value today from a future target discounted to today.
 6. Click the case name at the top to rename it. Icon buttons beside it (labels on hover) are New blank case, Duplicate, Sharing settings and Delete case (with a confirmation and undo); the arrow beside the name switches cases. The side-by-side Compare view was removed on Nov 21, 2026.
 7. Signed-in cases save automatically; a banner appears only if a save fails. Download / Restore backup appear only in browser-only mode.
-8. Section 8 asks Private or Share with Community; sharing lets you hide your name, your row notes, or every number except the target price (enforced by the server). The owner reaches **Invites** through **Account → Invite people** to create single-use invite links. Copy and send a link yourself; the app sends no invite email. Each member has a separate private workspace.
+8. Section 8 asks Private or Share with Community; sharing lets you hide your name, your row notes, or every number except the target price (enforced by the server). The owner can remove or restore a member's access under **Account → Manage members**. Each member has a separate private workspace.
 
 Dollar amounts and shares use millions, except EPS and price. Inputs, results and calculation disclosures display rounded values; calculations preserve full precision internally. Editing an input replaces its full stored value with the entered number.
 

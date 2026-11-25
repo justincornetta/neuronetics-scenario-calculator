@@ -102,6 +102,18 @@ function api(b, me) {
     Object.assign(inv, { usedAt: new Date().toISOString(), usedBy: accounts.get(id).username });
     return [200, { email: accounts.get(id).email, username: accounts.get(id).username }];
   }
+  if (b.action === "signup") {
+    const emailIssue = emailProblem(b.email);
+    if (emailIssue) return [400, { error: emailIssue, field: "email" }];
+    const nameIssue = usernameProblem(b.username);
+    if (nameIssue) return [400, { error: nameIssue, field: "username" }];
+    const problem = passwordProblem(b.password);
+    if (problem) return [400, { error: problem }];
+    if (byName(b.username)) return [409, { error: "That username is taken. Try another.", field: "username" }];
+    if (byEmail(b.email)) return [409, { error: "An account already uses that email. Sign in instead, or use “Forgot your password?”.", field: "email" }];
+    const id = addAccount(normalizeEmail(b.email), normalizeUsername(b.username), b.password);
+    return [200, { email: accounts.get(id).email, username: accounts.get(id).username }];
+  }
   if (!me) return [401, { error: "Please sign in." }];
   if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
   if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username }];

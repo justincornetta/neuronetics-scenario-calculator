@@ -38,6 +38,34 @@ const INVITE_GONE = 'This invite link has expired, been used or been cancelled. 
 const USERNAME_TAKEN = { error: 'That username is taken. Try another.', field: 'username' };
 const EMAIL_TAKEN = { error: 'An account already uses that email. Sign in instead, or use “Forgot your password?”.', field: 'email' };
 
+// Open sign-up (Nov 25): anyone can create an account with an email, a public
+// username and a password, and is signed in straight away (no confirmation
+// email, by Justin's choice). A global cap slows down bulk sign-ups.
+const SIGNUPS_PER_HOUR = 30;
+async function signup(body: any) {
+  const email = normalizeEmail(body.email);
+  const username = normalizeUsername(body.username);
+  const emailIssue = emailProblem(email);
+  if (emailIssue) return reply({ error: emailIssue, field: 'email' }, 400);
+  const nameIssue = usernameProblem(username);
+  if (nameIssue) return reply({ error: nameIssue, field: 'username' }, 400);
+  const problem = passwordProblem(body.password);
+  if (problem) return reply({ error: problem }, 400);
+  const recent = await db.from('app_members').select('user_id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 36e5).toISOString());
+  check(recent);
+  if ((recent.count || 0) >= SIGNUPS_PER_HOUR) return reply({ error: 'A lot of accounts were created in the last hour. Try again later.' }, 429);
+  if (check(await db.from('app_members').select('user_id').eq('username', username).maybeSingle())) return reply(USERNAME_TAKEN, 409);
+  if (check(await db.from('app_members').select('user_id').eq('email', email).maybeSingle())) return reply(EMAIL_TAKEN, 409);
+  const { data, error } = await db.auth.admin.createUser({ email, password: body.password, email_confirm: true });
+  if (error || !data.user) return reply(EMAIL_TAKEN, 409);
+  const inserted = await db.from('app_members').insert({ user_id: data.user.id, username, email, role: 'member' });
+  if (inserted.error) {
+    await db.auth.admin.deleteUser(data.user.id);
+    return reply(USERNAME_TAKEN, 409);
+  }
+  return reply({ email, username });
+}
+
 // Joining needs a valid single-use invite code; the account is created with the
 // email already confirmed, because the invite link is the proof of invitation.
 async function join(body: any) {
@@ -104,9 +132,11 @@ Deno.serve(async (req) => {
   try {
     const text = await req.text(); if (text.length > 2000000) return reply({ error: 'Request is too large' }, 413);
     const body = JSON.parse(text); const action = body.action;
-    // The only unauthenticated operation is joining with a single-use invite
-    // code. Password resets go through Supabase Auth's own email flow.
+    // The only unauthenticated operations are signing up and joining with an
+    // older single-use invite code. Password resets go through Supabase Auth's
+    // own email flow.
     if (action === 'join') return await join(body);
+    if (action === 'signup') return await signup(body);
 
     const bearer = req.headers.get('Authorization')?.replace(/^Bearer /i, '');
     if (!bearer) return reply({ error: 'Please sign in.' }, 401);

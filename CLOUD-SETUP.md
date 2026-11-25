@@ -1,4 +1,6 @@
-# Invite-only cloud setup
+# Cloud setup
+
+> Nov 25, 2026: sign-up is open. Anyone can create an account from the sign-in page (`scenario-api` action `signup`, capped at 30 new accounts an hour, no confirmation email). Older invite links still open the sign-up form. The invite notes below are kept for history.
 
 ## Phase 3 community publishing — backend live November 21, 2026; site change in PR #1
 

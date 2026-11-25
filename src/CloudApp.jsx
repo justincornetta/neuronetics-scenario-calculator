@@ -11,10 +11,8 @@ import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
 import { CommunityPage, SharePanel, ViewingBanner } from "./Community.jsx";
 import {
-  INVITE_DAYS,
   PASSWORD_MIN,
   emailProblem,
-  isInviteCode,
   normalizeEmail,
   passwordProblem,
   usernameProblem,
@@ -144,7 +142,7 @@ function checkPasswords(password, confirm) {
   );
 }
 
-function SignIn({ onForgot }) {
+function SignIn({ onForgot, onCreate }) {
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [message, setMessage] = useState(""),
@@ -185,14 +183,17 @@ function SignIn({ onForgot }) {
           Forgot your password?
         </button>
       </p>
-      <p className="table-note">
-        Invite only. To join, ask the owner for an invite link.
+      <p className="account-switch">
+        Don’t have an account?{" "}
+        <button type="button" className="link-button" onClick={onCreate}>
+          Create one
+        </button>
       </p>
     </Card>
   );
 }
 
-function Join({ code }) {
+function CreateAccount({ onSignIn }) {
   const [email, setEmail] = useState(""),
     [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
@@ -213,8 +214,7 @@ function Join({ code }) {
     if (found.email || found.username || issue) return;
     setBusy(true);
     try {
-      const result = await cloudCall("join", {
-        code,
+      const result = await cloudCall("signup", {
         email,
         username,
         password,
@@ -233,10 +233,10 @@ function Join({ code }) {
     }
   }
   return (
-    <Card title="You’re invited">
+    <Card title="Create your account">
       <p>
-        Create your account. Your scenarios stay private to you, and your email
-        is never shown to other people.
+        Your scenarios stay private to you, and your email is never shown to
+        other people.
       </p>
       <form onSubmit={submit} noValidate>
         <EmailField
@@ -273,6 +273,12 @@ function Join({ code }) {
         </button>
       </form>
       {message && <p role="alert">{message}</p>}
+      <p className="account-switch">
+        Already have an account?{" "}
+        <button type="button" className="link-button" onClick={onSignIn}>
+          Sign in
+        </button>
+      </p>
     </Card>
   );
 }
@@ -446,7 +452,7 @@ function AccountPanel({
   onClose,
   headingRef,
   canSignOut,
-  onInvites,
+  onMembers,
 }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
@@ -493,84 +499,63 @@ function AccountPanel({
   }
   return (
     <PanelShell title="Your account" onClose={onClose} headingRef={headingRef}>
-      <p>
-        Signed in as <strong>{username || email}</strong>
-        {username && <> · {email}</>}
-      </p>
-      {onInvites && (
-        <p>
-          <button type="button" onClick={onInvites}>
-            Invite people
+      <div className="account-who">
+        <strong>{username || email}</strong>
+        {username && <span>{email}</span>}
+        {onMembers && (
+          <button type="button" className="link-button" onClick={onMembers}>
+            Manage members
           </button>
-        </p>
-      )}
-      <div className="account-grid">
-        <form onSubmit={changePassword} noValidate>
-          <h3>Change password</h3>
-          <Field
-            label="Current password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-          />
-          <PasswordPair
-            label="New password"
-            password={password}
-            confirm={confirm}
-            setPassword={setPassword}
-            setConfirm={setConfirm}
-          />
-          <button className="primary" disabled={busy}>
-            Change password
-          </button>
-        </form>
-        <div>
-          <h3>Forgot your password later?</h3>
-          <p>
-            Use “Forgot your password?” on the sign-in page. A reset link goes
-            to {email}.
-          </p>
-          <h3>Sign out</h3>
-          <button
-            type="button"
-            disabled={busy || !canSignOut}
-            onClick={() => supabase.auth.signOut()}
-          >
-            Sign out
-          </button>
-          {!canSignOut && (
-            <p className="table-note">Waiting for your changes to save…</p>
-          )}
-        </div>
+        )}
       </div>
-      {message && <p role="status">{message}</p>}
+      <form className="account-form" onSubmit={changePassword} noValidate>
+        <h3>Change password</h3>
+        <Field
+          label="Current password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
+        <PasswordPair
+          label="New password"
+          password={password}
+          confirm={confirm}
+          setPassword={setPassword}
+          setConfirm={setConfirm}
+        />
+        <button className="primary" disabled={busy}>
+          Change password
+        </button>
+        {message && <p role="status">{message}</p>}
+        <p className="field-hint">
+          Forgot it later? Use “Forgot your password?” on the sign-in page and a
+          reset link goes to {email}.
+        </p>
+      </form>
+      <div className="account-signout">
+        <button
+          type="button"
+          disabled={busy || !canSignOut}
+          onClick={() => supabase.auth.signOut()}
+        >
+          Sign out
+        </button>
+        {!canSignOut && (
+          <p className="table-note">Waiting for your changes to save…</p>
+        )}
+      </div>
     </PanelShell>
   );
 }
 
-function inviteStatus(i) {
-  if (i.usedAt) return `Joined as ${i.usedBy || "a member"}`;
-  if (i.revoked) return "Cancelled";
-  if (new Date(i.expiresAt) <= new Date()) return "Expired";
-  return `Open until ${new Date(i.expiresAt).toLocaleDateString()}`;
-}
-
-function InvitesPanel({ onClose, headingRef, self }) {
-  const [invites, setInvites] = useState([]),
-    [members, setMembers] = useState([]),
-    [label, setLabel] = useState(""),
-    [link, setLink] = useState(null),
+function MembersPanel({ headingRef, self }) {
+  const [members, setMembers] = useState([]),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(true);
   const refresh = useCallback(async () => {
-    const [i, m] = await Promise.all([
-      cloudCall("invites"),
-      cloudCall("members"),
-    ]);
-    setInvites(i.invites);
-    setMembers(m.members);
+    setMembers((await cloudCall("members")).members);
   }, []);
   async function run(fn) {
     setBusy(true);
@@ -593,98 +578,12 @@ function InvitesPanel({ onClose, headingRef, self }) {
     };
   }, [refresh]);
   return (
-    <PanelShell title="Invites" onClose={onClose} headingRef={headingRef}>
-      <p>
-        Create a link and send it yourself. Each link works once and expires
-        after {INVITE_DAYS} days. The person enters their email and picks a
-        username and password.
+    <PanelShell title="Members" headingRef={headingRef}>
+      <p className="field-hint">
+        Anyone can create an account. Remove someone’s access here if you need
+        to; their scenarios are kept.
       </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
-            const result = await cloudCall("invite", { label });
-            setLink({
-              url: `${location.origin}/?join=${result.code}`,
-              label: label.trim(),
-            });
-            setLabel("");
-            await refresh();
-          });
-        }}
-      >
-        <Field
-          label="Who is it for? (optional, only you see this)"
-          maxLength={60}
-          value={label}
-          disabled={busy}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-        <button className="primary" disabled={busy}>
-          Create invite link
-        </button>
-      </form>
-      {link && (
-        <div className="share-link">
-          <label>
-            {link.label ? `Invite link for ${link.label}` : "Invite link"}
-            <input
-              readOnly
-              value={link.url}
-              onFocus={(e) => e.target.select()}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() =>
-              run(async () => {
-                await navigator.clipboard.writeText(link.url);
-                setMessage("Link copied.");
-              })
-            }
-          >
-            Copy link
-          </button>
-        </div>
-      )}
       {message && <p role="status">{message}</p>}
-      <h3>Invite links</h3>
-      {invites.length ? (
-        <ul className="account-list">
-          {invites.map((i) => {
-            const open =
-              !i.usedAt && !i.revoked && new Date(i.expiresAt) > new Date();
-            return (
-              <li key={i.id}>
-                <span>
-                  {i.label || "Invite"}
-                  <small>
-                    {inviteStatus(i)} · created{" "}
-                    {new Date(i.createdAt).toLocaleDateString()}
-                  </small>
-                </span>
-                {open && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await cloudCall("revokeInvite", { id: i.id });
-                        await refresh();
-                      })
-                    }
-                  >
-                    Cancel invite
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="table-note">{busy ? "Loading…" : "No invites yet."}</p>
-      )}
-      <h3>Members</h3>
       <ul className="account-list">
         {members.map((m) => (
           <li key={m.user_id}>
@@ -1031,11 +930,11 @@ function CloudWorkspace({ session }) {
             type="button"
             className="back-link"
             onClick={() =>
-              panel === "invites" ? setPanel("account") : closePanel()
+              panel === "members" ? setPanel("account") : closePanel()
             }
           >
             ←{" "}
-            {panel === "invites"
+            {panel === "members"
               ? "Back to your account"
               : view === "mine"
                 ? "Back to my model"
@@ -1047,12 +946,12 @@ function CloudWorkspace({ session }) {
               email={session.user.email || ""}
               headingRef={panelHeading}
               canSignOut={saved}
-              onInvites={
-                loaded.role === "owner" ? () => openPanel("invites") : undefined
+              onMembers={
+                loaded.role === "owner" ? () => openPanel("members") : undefined
               }
             />
           ) : (
-            <InvitesPanel headingRef={panelHeading} self={username} />
+            <MembersPanel headingRef={panelHeading} self={username} />
           )}
         </main>
       </>
@@ -1151,7 +1050,9 @@ export function CloudApp() {
   const params = new URLSearchParams(location.search),
     joinCode = params.get("join");
   const [session, setSession] = useState(undefined),
-    [screen, setScreen] = useState(resetLinkError ? "forgot" : "signin"),
+    [screen, setScreen] = useState(
+      resetLinkError ? "forgot" : joinCode ? "create" : "signin",
+    ),
     [settingPassword, setSettingPassword] = useState(resetLanding);
   useEffect(() => {
     if (!supabase) return;
@@ -1190,40 +1091,21 @@ export function CloudApp() {
         }}
       />
     );
-  if (joinCode && session)
-    return (
-      <Card title="You’re already signed in">
-        <p>
-          This invite link is for someone new. Sign out first if you meant to
-          create a different account.
-        </p>
-        <button
-          className="primary"
-          onClick={() => {
-            clearUrl();
-            location.reload();
-          }}
-        >
-          Open my scenarios
-        </button>
-      </Card>
-    );
-  if (joinCode)
-    return isInviteCode(joinCode) ? (
-      <Join code={joinCode} />
-    ) : (
-      <Card title="Invite link not recognised">
-        <p>Check you copied the whole link, or ask for a new one.</p>
-      </Card>
-    );
+  // Invite links from before open sign-up just open the sign-up form.
+  if (joinCode) clearUrl();
   if (!session)
     return screen === "forgot" ? (
       <ForgotPassword
         linkError={resetLinkError}
         onBack={() => setScreen("signin")}
       />
+    ) : screen === "create" ? (
+      <CreateAccount onSignIn={() => setScreen("signin")} />
     ) : (
-      <SignIn onForgot={() => setScreen("forgot")} />
+      <SignIn
+        onForgot={() => setScreen("forgot")}
+        onCreate={() => setScreen("create")}
+      />
     );
   return <CloudWorkspace key={session.user.id} session={session} />;
 }

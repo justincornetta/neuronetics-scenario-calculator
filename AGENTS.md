@@ -169,3 +169,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - (Nov 22) No estimates of ours in the analyst rows: peers' operating income and EBITDA show reported FY2025 only (Source: "Reported only; no analyst forecast"); forecast years stay blank, and so do the peers' EV / op. income and EV / EBITDA multiples (Justin: leave blank rather than insert a number). User-edited peer figures still show.
 - (Nov 22) The market table opens on FY2026E (every multiple filled); FY2027E is one click away.
 - (Nov 22) No separate case row: the summary bar's left cell stacks the editable case name with its switcher above the year picker, with the case action icons (19px, so the bar keeps its height) in a vertical column to their right (hover labels open to the right). The "$ in millions, except per share" line was removed.
+
+## November 25 open sign-up and account page
+
+- Sign-up is open (Justin, Nov 25): the sign-in card has "Don't have an account? Create one", which opens Create your account (email, username, password) and signs the person in straight away. No confirmation email (Justin's choice). `scenario-api` `signup` creates the account and caps new accounts at 30 an hour. Old `?join=` links open the same form. Invite links and the Invite people button are gone.
+- The owner keeps a Members page (Account → Manage members) to remove or restore access.
+- The Account page is one centered column (520px): name and email, Change password (with the forgot-password hint under it), then Sign out.
