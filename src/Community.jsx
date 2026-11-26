@@ -105,10 +105,6 @@ export function SharePanel({
   }
   const aliasError = error?.field === "alias" ? error.message : "";
   const shownName = alias.trim();
-  const shownAs = hideName ? "Anonymous member" : shownName || "your name";
-  const sees = hideNumbers
-    ? `Members see your target price for each year, under ${shownAs}. Your assumptions, results and notes stay private.`
-    : `Members can open this case read-only, under ${shownAs}, and expand every calculation${hideNotes ? ". Your row notes stay private" : ", including your row notes"}. It stays live: they see your saved changes. Nobody else can edit it.`;
   return (
     <form
       className="share-panel"
@@ -266,7 +262,6 @@ export function SharePanel({
               {notes.length} / {PUBLISH_NOTES_MAX}
             </small>
           </label>
-          <p className="publish-explainer">{sees}</p>
           {error && !aliasError && (
             <p className="field-error" role="alert">
               {error.message}
