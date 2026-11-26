@@ -148,7 +148,7 @@ function SignIn({ onForgot, onCreate }) {
       );
   }
   return (
-    <Card title="Build your own Neuronetics model.">
+    <Card title="Build your own model">
       <p>
         Make your own forecast and see the models other members have shared.
       </p>
