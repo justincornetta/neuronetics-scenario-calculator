@@ -2042,9 +2042,6 @@ summary::-webkit-details-marker {
   margin: 0;
   align-items: stretch;
 }
-.move-prompt .recovery-actions {
-  margin: 12px 0 0;
-}
 input:disabled,
 select:disabled {
   opacity: 1;

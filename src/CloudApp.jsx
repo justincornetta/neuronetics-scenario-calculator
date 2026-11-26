@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { App, STORAGE } from "./App.jsx";
+import { App } from "./App.jsx";
 import {
   cloudCall,
   cloudConfigured,
@@ -18,9 +18,7 @@ import {
 } from "./accounts.js";
 
 const recoveryKey = (id) => `neuronetics-cloud-recovery-${id}`;
-const movedKey = (id) => `neuronetics-browser-cases-handled-${id}`;
 const backup = (cases) => ({ version: 1, cases });
-const today = () => new Date().toISOString().slice(0, 10);
 
 function download(data, name = "neuronetics-recovery.json") {
   const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
@@ -47,16 +45,6 @@ function writeStorage(key, value) {
     localStorage.setItem(key, value);
   } catch {
     /* optional */
-  }
-}
-function browserCases() {
-  const raw = readStorage(STORAGE);
-  if (!raw) return null;
-  try {
-    const cases = parseBackup(raw);
-    return cases.length ? cases : null;
-  } catch {
-    return null;
   }
 }
 function signIn(email, password) {
@@ -605,45 +593,13 @@ function MembersPanel({ headingRef, self }) {
 
 // Offered once per account and browser: bring the cases this browser saved
 // without an account into the account, replacing what the account holds.
-function MovePrompt({ local, account, onMove, onDismiss }) {
-  const names = (cases) =>
-    cases
-      .map((c) => c.name)
-      .slice(0, 4)
-      .join(", ") + (cases.length > 4 ? `, +${cases.length - 4} more` : "");
-  return (
-    <div className="cloud-alert move-prompt">
-      <strong>
-        This browser has {local.length} case{local.length === 1 ? "" : "s"}{" "}
-        saved without an account.
-      </strong>
-      <p>
-        Move them into your account so they’re saved and available on any
-        device: {names(local)}. They replace what your account holds now (
-        {names(account)}); a backup of those downloads first. The copy in this
-        browser is left as it is.
-      </p>
-      <div className="recovery-actions">
-        <button type="button" className="primary" onClick={onMove}>
-          Download backup and move cases
-        </button>
-        <button type="button" onClick={onDismiss}>
-          Keep my account’s cases
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function CloudWorkspace({ session }) {
   const [loaded, setLoaded] = useState(null),
-    [appKey, setAppKey] = useState(0),
     [loadError, setLoadError] = useState(""),
     [status, setStatus] = useState("Loading your scenarios…"),
     [saveError, setSaveError] = useState(null),
     [panel, setPanel] = useState(""),
     [recovery, setRecovery] = useState(null),
-    [moveOffer, setMoveOffer] = useState(null),
     [view, setView] = useState("mine"),
     [viewing, setViewing] = useState(null),
     [activeCase, setActiveCase] = useState(undefined),
@@ -708,13 +664,6 @@ function CloudWorkspace({ session }) {
             );
           },
         });
-        const browser = browserCases();
-        if (
-          browser &&
-          !readStorage(movedKey(uid)) &&
-          JSON.stringify(browser) !== JSON.stringify(cases)
-        )
-          setMoveOffer(browser);
         setRecovery(local);
         setLoaded({ ...data, cases });
         setStatus("Saved to your account");
@@ -877,27 +826,6 @@ function CloudWorkspace({ session }) {
           </button>
         </div>
       )}
-      {moveOffer && (
-        <MovePrompt
-          local={moveOffer}
-          account={loaded.cases}
-          onMove={() => {
-            download(
-              backup(loaded.cases),
-              `neuronetics-account-backup-${today()}.json`,
-            );
-            writeStorage(movedKey(uid), "moved");
-            current.current = backup(moveOffer);
-            setLoaded({ ...loaded, cases: moveOffer });
-            setAppKey((k) => k + 1);
-            setMoveOffer(null);
-          }}
-          onDismiss={() => {
-            writeStorage(movedKey(uid), "kept");
-            setMoveOffer(null);
-          }}
-        />
-      )}
     </>
   );
   // Account and Invites are pages of their own; Back returns to where you were.
@@ -968,7 +896,6 @@ function CloudWorkspace({ session }) {
   return (
     <>
       <App
-        key={appKey}
         initialCases={current.current?.cases || loaded.cases}
         initialActive={activeCase}
         onActiveCaseChange={setActiveCase}
