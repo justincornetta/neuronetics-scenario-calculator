@@ -40,8 +40,8 @@ const EMAIL_TAKEN = { error: 'An account already uses that email. Sign in instea
 
 // Open sign-up (Nov 25): anyone can create an account with an email and a
 // password, and is signed in straight away (no confirmation email, by Justin's
-// choice). The public username is picked later, the first time the member
-// shares a case under their own name. A global cap slows down bulk sign-ups.
+// choice). There is no username: when sharing, the member types the name to
+// show (or shares anonymously). A global cap slows down bulk sign-ups.
 const SIGNUPS_PER_HOUR = 30;
 async function signup(body: any) {
   const email = normalizeEmail(body.email);
@@ -198,15 +198,9 @@ Deno.serve(async (req) => {
       const others = check(await db.from('app_members').select('username').neq('user_id', uid));
       const problem = publishProblem(settings, others.map((m: any) => m.username).filter(Boolean));
       if (problem) return reply(problem, 400);
-      // A member without a username picks one the first time a case is shown
-      // under their own name (not anonymous, no other name).
-      let username = member.username;
-      if (!username && settings.visible && !settings.hideName && !settings.alias) {
-        username = normalizeUsername(body.username);
-        const nameIssue = body.username ? usernameProblem(username) : 'Choose a username to show on this case.';
-        if (nameIssue) return reply({ error: nameIssue, field: 'username' }, 400);
-        if (check(await db.from('app_members').select('user_id').eq('username', username).maybeSingle())) return reply(USERNAME_TAKEN, 409);
-      }
+      // Members who signed up without a username share under a name they type
+      // (or anonymously).
+      if (!member.username && settings.visible && !settings.hideName && !settings.alias) return reply({ error: 'Enter a name to show on this case.', field: 'alias' }, 400);
       // Publish what is saved, not what the browser sends.
       const saved = check(await db.from('scenario_workspaces').select('document,revision').eq('owner_id', uid).single());
       const snapshot = saved.document.cases.find((c: any) => c.id === body.caseId);
@@ -217,12 +211,8 @@ Deno.serve(async (req) => {
       const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, hide_name: settings.hideName, hide_notes: settings.hideNotes, hide_numbers: settings.hideNumbers, content_hash: contentHash, workspace_revision: saved.revision };
       if (!existing) fields.published_at = now;
       if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
-      if (username && !member.username) {
-        const named = await db.from('app_members').update({ username }).eq('user_id', uid).is('username', null);
-        if (named.error) return reply(USERNAME_TAKEN, 409);
-      }
       const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(PUB_COLUMNS).single());
-      return reply({ publication: ownPublication(row), username });
+      return reply({ publication: ownPublication(row) });
     }
     if (action === 'unpublish') {
       check(await db.from('scenario_publications').delete().eq('owner_id', uid).eq('case_id', String(body.caseId || '')));

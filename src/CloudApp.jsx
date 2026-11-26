@@ -637,8 +637,6 @@ function MovePrompt({ local, account, onMove, onDismiss }) {
 
 function CloudWorkspace({ session }) {
   const [loaded, setLoaded] = useState(null),
-    // Set when a member without a username picks one while sharing.
-    [chosenName, setChosenName] = useState(""),
     [appKey, setAppKey] = useState(0),
     [loadError, setLoadError] = useState(""),
     [status, setStatus] = useState("Loading your scenarios…"),
@@ -824,7 +822,7 @@ function CloudWorkspace({ session }) {
       </Card>
     );
   if (!loaded) return <Card title="Opening your scenarios…" />;
-  const username = loaded.username || chosenName;
+  const username = loaded.username || "";
   const saved = status === "Saved to your account";
   const accountBar = (
     <>
@@ -997,8 +995,7 @@ function CloudWorkspace({ session }) {
             username={username}
             saved={saved}
             onRetry={retryPublications}
-            onChange={(p, name) => {
-              if (name) setChosenName(name);
+            onChange={(p) => {
               setPublications((all) => {
                 const next = { ...all };
                 if (p) next[c.id] = p;
