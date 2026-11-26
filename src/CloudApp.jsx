@@ -497,10 +497,6 @@ function AccountPanel({
           Change password
         </button>
         {message && <p role="status">{message}</p>}
-        <p className="field-hint">
-          Forgot it later? Use “Forgot your password?” on the sign-in page and a
-          reset link goes to {email}.
-        </p>
       </form>
       <div className="account-signout">
         <button
