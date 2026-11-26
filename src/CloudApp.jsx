@@ -90,7 +90,7 @@ function Card({ title, children }) {
   return (
     <main className="account-page">
       <div className="account-card">
-        <span className="eyebrow">NEURONETICS / SCENARIO WORKSPACE</span>
+        <span className="eyebrow">NEURONETICS (STIM) FINANCIAL MODEL</span>
         <h1>{title}</h1>
         {children}
       </div>
@@ -161,8 +161,8 @@ function SignIn({ onForgot, onCreate }) {
       );
   }
   return (
-    <Card title="Your scenarios, saved.">
-      <p>Sign in to open your scenarios on any device.</p>
+    <Card title="Build your own Neuronetics model.">
+      <p>Make your own forecast and see the models other members have shared.</p>
       <form onSubmit={submit}>
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field
@@ -235,8 +235,8 @@ function CreateAccount({ onSignIn }) {
   return (
     <Card title="Create your account">
       <p>
-        Your scenarios stay private to you, and your email is never shown to
-        other people.
+        Make your own forecast and see the models other members have shared.
+        Your email is never shown to other people.
       </p>
       <form onSubmit={submit} noValidate>
         <EmailField
