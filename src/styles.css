@@ -1883,11 +1883,52 @@ summary::-webkit-details-marker {
   margin-left: auto;
 }
 .settings-page {
-  padding: 24px 30px 48px;
-  max-width: 1020px;
+  padding: 32px 30px 48px;
+  max-width: 520px;
+  margin: 0 auto;
 }
 .settings-page .account-panel {
+  margin: 12px 0 0;
+  padding: 28px;
+}
+.account-who {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 0 4px;
+}
+.account-who span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.account-who .link-button {
+  align-self: flex-start;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.account-panel form.account-form {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid #ded5c9;
+  align-items: stretch;
+}
+.account-panel .account-form h3 {
   margin: 0;
+}
+.account-form p {
+  margin: 0;
+}
+.account-signout {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid #ded5c9;
+}
+.account-switch {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--muted);
 }
 .account-actions .link-button {
   min-height: 0;
@@ -2000,9 +2041,6 @@ summary::-webkit-details-marker {
   gap: 14px;
   margin: 0;
   align-items: stretch;
-}
-.move-prompt .recovery-actions {
-  margin: 12px 0 0;
 }
 input:disabled,
 select:disabled {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { App, STORAGE } from "./App.jsx";
+import { App } from "./App.jsx";
 import {
   cloudCall,
   cloudConfigured,
@@ -11,19 +11,14 @@ import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
 import { CommunityPage, SharePanel, ViewingBanner } from "./Community.jsx";
 import {
-  INVITE_DAYS,
   PASSWORD_MIN,
   emailProblem,
-  isInviteCode,
   normalizeEmail,
   passwordProblem,
-  usernameProblem,
 } from "./accounts.js";
 
 const recoveryKey = (id) => `neuronetics-cloud-recovery-${id}`;
-const movedKey = (id) => `neuronetics-browser-cases-handled-${id}`;
 const backup = (cases) => ({ version: 1, cases });
-const today = () => new Date().toISOString().slice(0, 10);
 
 function download(data, name = "neuronetics-recovery.json") {
   const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
@@ -50,16 +45,6 @@ function writeStorage(key, value) {
     localStorage.setItem(key, value);
   } catch {
     /* optional */
-  }
-}
-function browserCases() {
-  const raw = readStorage(STORAGE);
-  if (!raw) return null;
-  try {
-    const cases = parseBackup(raw);
-    return cases.length ? cases : null;
-  } catch {
-    return null;
   }
 }
 function signIn(email, password) {
@@ -92,7 +77,7 @@ function Card({ title, children }) {
   return (
     <main className="account-page">
       <div className="account-card">
-        <span className="eyebrow">NEURONETICS / SCENARIO WORKSPACE</span>
+        <span className="eyebrow">NEURONETICS (STIM) FINANCIAL MODEL</span>
         <h1>{title}</h1>
         {children}
       </div>
@@ -144,7 +129,7 @@ function checkPasswords(password, confirm) {
   );
 }
 
-function SignIn({ onForgot }) {
+function SignIn({ onForgot, onCreate }) {
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [message, setMessage] = useState(""),
@@ -163,8 +148,10 @@ function SignIn({ onForgot }) {
       );
   }
   return (
-    <Card title="Your scenarios, saved.">
-      <p>Sign in to open your scenarios on any device.</p>
+    <Card title="Build your own model">
+      <p>
+        Make your own forecast and see the models other members have shared.
+      </p>
       <form onSubmit={submit}>
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field
@@ -185,38 +172,33 @@ function SignIn({ onForgot }) {
           Forgot your password?
         </button>
       </p>
-      <p className="table-note">
-        Invite only. To join, ask the owner for an invite link.
+      <p className="account-switch">
+        Don’t have an account?{" "}
+        <button type="button" className="link-button" onClick={onCreate}>
+          Create one
+        </button>
       </p>
     </Card>
   );
 }
 
-function Join({ code }) {
+function CreateAccount({ onSignIn }) {
   const [email, setEmail] = useState(""),
-    [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
-    [confirm, setConfirm] = useState(""),
     [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    const found = {
-      email: emailProblem(email),
-      username: usernameProblem(username),
-    };
+    const found = { email: emailProblem(email) };
     setErrors(found);
-    const issue =
-      found.email || found.username ? "" : checkPasswords(password, confirm);
+    const issue = found.email ? "" : passwordProblem(password);
     setMessage(issue);
-    if (found.email || found.username || issue) return;
+    if (found.email || issue) return;
     setBusy(true);
     try {
-      const result = await cloudCall("join", {
-        code,
+      const result = await cloudCall("signup", {
         email,
-        username,
         password,
       });
       clearUrl();
@@ -233,11 +215,7 @@ function Join({ code }) {
     }
   }
   return (
-    <Card title="You’re invited">
-      <p>
-        Create your account. Your scenarios stay private to you, and your email
-        is never shown to other people.
-      </p>
+    <Card title="Create your account">
       <form onSubmit={submit} noValidate>
         <EmailField
           value={email}
@@ -249,30 +227,26 @@ function Join({ code }) {
           }}
         />
         <Field
-          label="Username"
-          autoComplete="nickname"
-          autoCapitalize="none"
-          spellCheck={false}
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          minLength={PASSWORD_MIN}
           required
-          hint="3–24 letters, numbers or underscores. Shown instead of your email."
-          error={errors.username}
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value);
-            setErrors({ ...errors, username: "" });
-          }}
-        />
-        <PasswordPair
-          password={password}
-          confirm={confirm}
-          setPassword={setPassword}
-          setConfirm={setConfirm}
+          hint={`At least ${PASSWORD_MIN} characters. Anything goes.`}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
         />
         <button className="primary" disabled={busy}>
           {busy ? "Creating your account…" : "Create account"}
         </button>
       </form>
       {message && <p role="alert">{message}</p>}
+      <p className="account-switch">
+        Already have an account?{" "}
+        <button type="button" className="link-button" onClick={onSignIn}>
+          Sign in
+        </button>
+      </p>
     </Card>
   );
 }
@@ -446,7 +420,7 @@ function AccountPanel({
   onClose,
   headingRef,
   canSignOut,
-  onInvites,
+  onMembers,
 }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
@@ -493,84 +467,59 @@ function AccountPanel({
   }
   return (
     <PanelShell title="Your account" onClose={onClose} headingRef={headingRef}>
-      <p>
-        Signed in as <strong>{username || email}</strong>
-        {username && <> · {email}</>}
-      </p>
-      {onInvites && (
-        <p>
-          <button type="button" onClick={onInvites}>
-            Invite people
+      <div className="account-who">
+        <strong>{username || email}</strong>
+        {username && <span>{email}</span>}
+        {onMembers && (
+          <button type="button" className="link-button" onClick={onMembers}>
+            Manage members
           </button>
-        </p>
-      )}
-      <div className="account-grid">
-        <form onSubmit={changePassword} noValidate>
-          <h3>Change password</h3>
-          <Field
-            label="Current password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-          />
-          <PasswordPair
-            label="New password"
-            password={password}
-            confirm={confirm}
-            setPassword={setPassword}
-            setConfirm={setConfirm}
-          />
-          <button className="primary" disabled={busy}>
-            Change password
-          </button>
-        </form>
-        <div>
-          <h3>Forgot your password later?</h3>
-          <p>
-            Use “Forgot your password?” on the sign-in page. A reset link goes
-            to {email}.
-          </p>
-          <h3>Sign out</h3>
-          <button
-            type="button"
-            disabled={busy || !canSignOut}
-            onClick={() => supabase.auth.signOut()}
-          >
-            Sign out
-          </button>
-          {!canSignOut && (
-            <p className="table-note">Waiting for your changes to save…</p>
-          )}
-        </div>
+        )}
       </div>
-      {message && <p role="status">{message}</p>}
+      <form className="account-form" onSubmit={changePassword} noValidate>
+        <h3>Change password</h3>
+        <Field
+          label="Current password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
+        <PasswordPair
+          label="New password"
+          password={password}
+          confirm={confirm}
+          setPassword={setPassword}
+          setConfirm={setConfirm}
+        />
+        <button className="primary" disabled={busy}>
+          Change password
+        </button>
+        {message && <p role="status">{message}</p>}
+      </form>
+      <div className="account-signout">
+        <button
+          type="button"
+          disabled={busy || !canSignOut}
+          onClick={() => supabase.auth.signOut()}
+        >
+          Sign out
+        </button>
+        {!canSignOut && (
+          <p className="table-note">Waiting for your changes to save…</p>
+        )}
+      </div>
     </PanelShell>
   );
 }
 
-function inviteStatus(i) {
-  if (i.usedAt) return `Joined as ${i.usedBy || "a member"}`;
-  if (i.revoked) return "Cancelled";
-  if (new Date(i.expiresAt) <= new Date()) return "Expired";
-  return `Open until ${new Date(i.expiresAt).toLocaleDateString()}`;
-}
-
-function InvitesPanel({ onClose, headingRef, self }) {
-  const [invites, setInvites] = useState([]),
-    [members, setMembers] = useState([]),
-    [label, setLabel] = useState(""),
-    [link, setLink] = useState(null),
+function MembersPanel({ headingRef, self }) {
+  const [members, setMembers] = useState([]),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(true);
   const refresh = useCallback(async () => {
-    const [i, m] = await Promise.all([
-      cloudCall("invites"),
-      cloudCall("members"),
-    ]);
-    setInvites(i.invites);
-    setMembers(m.members);
+    setMembers((await cloudCall("members")).members);
   }, []);
   async function run(fn) {
     setBusy(true);
@@ -593,98 +542,12 @@ function InvitesPanel({ onClose, headingRef, self }) {
     };
   }, [refresh]);
   return (
-    <PanelShell title="Invites" onClose={onClose} headingRef={headingRef}>
-      <p>
-        Create a link and send it yourself. Each link works once and expires
-        after {INVITE_DAYS} days. The person enters their email and picks a
-        username and password.
+    <PanelShell title="Members" headingRef={headingRef}>
+      <p className="field-hint">
+        Anyone can create an account. Remove someone’s access here if you need
+        to; their scenarios are kept.
       </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(async () => {
-            const result = await cloudCall("invite", { label });
-            setLink({
-              url: `${location.origin}/?join=${result.code}`,
-              label: label.trim(),
-            });
-            setLabel("");
-            await refresh();
-          });
-        }}
-      >
-        <Field
-          label="Who is it for? (optional, only you see this)"
-          maxLength={60}
-          value={label}
-          disabled={busy}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-        <button className="primary" disabled={busy}>
-          Create invite link
-        </button>
-      </form>
-      {link && (
-        <div className="share-link">
-          <label>
-            {link.label ? `Invite link for ${link.label}` : "Invite link"}
-            <input
-              readOnly
-              value={link.url}
-              onFocus={(e) => e.target.select()}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() =>
-              run(async () => {
-                await navigator.clipboard.writeText(link.url);
-                setMessage("Link copied.");
-              })
-            }
-          >
-            Copy link
-          </button>
-        </div>
-      )}
       {message && <p role="status">{message}</p>}
-      <h3>Invite links</h3>
-      {invites.length ? (
-        <ul className="account-list">
-          {invites.map((i) => {
-            const open =
-              !i.usedAt && !i.revoked && new Date(i.expiresAt) > new Date();
-            return (
-              <li key={i.id}>
-                <span>
-                  {i.label || "Invite"}
-                  <small>
-                    {inviteStatus(i)} · created{" "}
-                    {new Date(i.createdAt).toLocaleDateString()}
-                  </small>
-                </span>
-                {open && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      run(async () => {
-                        await cloudCall("revokeInvite", { id: i.id });
-                        await refresh();
-                      })
-                    }
-                  >
-                    Cancel invite
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="table-note">{busy ? "Loading…" : "No invites yet."}</p>
-      )}
-      <h3>Members</h3>
       <ul className="account-list">
         {members.map((m) => (
           <li key={m.user_id}>
@@ -726,45 +589,13 @@ function InvitesPanel({ onClose, headingRef, self }) {
 
 // Offered once per account and browser: bring the cases this browser saved
 // without an account into the account, replacing what the account holds.
-function MovePrompt({ local, account, onMove, onDismiss }) {
-  const names = (cases) =>
-    cases
-      .map((c) => c.name)
-      .slice(0, 4)
-      .join(", ") + (cases.length > 4 ? `, +${cases.length - 4} more` : "");
-  return (
-    <div className="cloud-alert move-prompt">
-      <strong>
-        This browser has {local.length} case{local.length === 1 ? "" : "s"}{" "}
-        saved without an account.
-      </strong>
-      <p>
-        Move them into your account so they’re saved and available on any
-        device: {names(local)}. They replace what your account holds now (
-        {names(account)}); a backup of those downloads first. The copy in this
-        browser is left as it is.
-      </p>
-      <div className="recovery-actions">
-        <button type="button" className="primary" onClick={onMove}>
-          Download backup and move cases
-        </button>
-        <button type="button" onClick={onDismiss}>
-          Keep my account’s cases
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function CloudWorkspace({ session }) {
   const [loaded, setLoaded] = useState(null),
-    [appKey, setAppKey] = useState(0),
     [loadError, setLoadError] = useState(""),
     [status, setStatus] = useState("Loading your scenarios…"),
     [saveError, setSaveError] = useState(null),
     [panel, setPanel] = useState(""),
     [recovery, setRecovery] = useState(null),
-    [moveOffer, setMoveOffer] = useState(null),
     [view, setView] = useState("mine"),
     [viewing, setViewing] = useState(null),
     [activeCase, setActiveCase] = useState(undefined),
@@ -829,13 +660,6 @@ function CloudWorkspace({ session }) {
             );
           },
         });
-        const browser = browserCases();
-        if (
-          browser &&
-          !readStorage(movedKey(uid)) &&
-          JSON.stringify(browser) !== JSON.stringify(cases)
-        )
-          setMoveOffer(browser);
         setRecovery(local);
         setLoaded({ ...data, cases });
         setStatus("Saved to your account");
@@ -998,27 +822,6 @@ function CloudWorkspace({ session }) {
           </button>
         </div>
       )}
-      {moveOffer && (
-        <MovePrompt
-          local={moveOffer}
-          account={loaded.cases}
-          onMove={() => {
-            download(
-              backup(loaded.cases),
-              `neuronetics-account-backup-${today()}.json`,
-            );
-            writeStorage(movedKey(uid), "moved");
-            current.current = backup(moveOffer);
-            setLoaded({ ...loaded, cases: moveOffer });
-            setAppKey((k) => k + 1);
-            setMoveOffer(null);
-          }}
-          onDismiss={() => {
-            writeStorage(movedKey(uid), "kept");
-            setMoveOffer(null);
-          }}
-        />
-      )}
     </>
   );
   // Account and Invites are pages of their own; Back returns to where you were.
@@ -1031,11 +834,11 @@ function CloudWorkspace({ session }) {
             type="button"
             className="back-link"
             onClick={() =>
-              panel === "invites" ? setPanel("account") : closePanel()
+              panel === "members" ? setPanel("account") : closePanel()
             }
           >
             ←{" "}
-            {panel === "invites"
+            {panel === "members"
               ? "Back to your account"
               : view === "mine"
                 ? "Back to my model"
@@ -1047,12 +850,12 @@ function CloudWorkspace({ session }) {
               email={session.user.email || ""}
               headingRef={panelHeading}
               canSignOut={saved}
-              onInvites={
-                loaded.role === "owner" ? () => openPanel("invites") : undefined
+              onMembers={
+                loaded.role === "owner" ? () => openPanel("members") : undefined
               }
             />
           ) : (
-            <InvitesPanel headingRef={panelHeading} self={username} />
+            <MembersPanel headingRef={panelHeading} self={username} />
           )}
         </main>
       </>
@@ -1089,7 +892,6 @@ function CloudWorkspace({ session }) {
   return (
     <>
       <App
-        key={appKey}
         initialCases={current.current?.cases || loaded.cases}
         initialActive={activeCase}
         onActiveCaseChange={setActiveCase}
@@ -1116,14 +918,14 @@ function CloudWorkspace({ session }) {
             username={username}
             saved={saved}
             onRetry={retryPublications}
-            onChange={(p) =>
+            onChange={(p) => {
               setPublications((all) => {
                 const next = { ...all };
                 if (p) next[c.id] = p;
                 else delete next[c.id];
                 return next;
-              })
-            }
+              });
+            }}
           />
         )}
       />
@@ -1151,7 +953,9 @@ export function CloudApp() {
   const params = new URLSearchParams(location.search),
     joinCode = params.get("join");
   const [session, setSession] = useState(undefined),
-    [screen, setScreen] = useState(resetLinkError ? "forgot" : "signin"),
+    [screen, setScreen] = useState(
+      resetLinkError ? "forgot" : joinCode ? "create" : "signin",
+    ),
     [settingPassword, setSettingPassword] = useState(resetLanding);
   useEffect(() => {
     if (!supabase) return;
@@ -1190,40 +994,21 @@ export function CloudApp() {
         }}
       />
     );
-  if (joinCode && session)
-    return (
-      <Card title="You’re already signed in">
-        <p>
-          This invite link is for someone new. Sign out first if you meant to
-          create a different account.
-        </p>
-        <button
-          className="primary"
-          onClick={() => {
-            clearUrl();
-            location.reload();
-          }}
-        >
-          Open my scenarios
-        </button>
-      </Card>
-    );
-  if (joinCode)
-    return isInviteCode(joinCode) ? (
-      <Join code={joinCode} />
-    ) : (
-      <Card title="Invite link not recognised">
-        <p>Check you copied the whole link, or ask for a new one.</p>
-      </Card>
-    );
+  // Invite links from before open sign-up just open the sign-up form.
+  if (joinCode) clearUrl();
   if (!session)
     return screen === "forgot" ? (
       <ForgotPassword
         linkError={resetLinkError}
         onBack={() => setScreen("signin")}
       />
+    ) : screen === "create" ? (
+      <CreateAccount onSignIn={() => setScreen("signin")} />
     ) : (
-      <SignIn onForgot={() => setScreen("forgot")} />
+      <SignIn
+        onForgot={() => setScreen("forgot")}
+        onCreate={() => setScreen("create")}
+      />
     );
   return <CloudWorkspace key={session.user.id} session={session} />;
 }

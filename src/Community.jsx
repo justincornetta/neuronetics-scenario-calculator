@@ -65,8 +65,9 @@ export function SharePanel({
   onChange,
 }) {
   const [mode, setMode] = useState(publication?.visible ? "public" : "private"),
-    [useAlias, setUseAlias] = useState(!!publication?.alias),
-    [alias, setAlias] = useState(publication?.alias || ""),
+    // One free-text name. It starts as the member's username (or the name
+    // this case already uses); typing the username itself means no alias.
+    [alias, setAlias] = useState(publication?.alias || username || ""),
     [notes, setNotes] = useState(publication?.notes || ""),
     [hideName, setHideName] = useState(!!publication?.hideName),
     [hideNotes, setHideNotes] = useState(!!publication?.hideNotes),
@@ -103,14 +104,7 @@ export function SharePanel({
     setBusy(false);
   }
   const aliasError = error?.field === "alias" ? error.message : "";
-  const shownAs = hideName
-    ? "Anonymous member"
-    : useAlias
-      ? alias.trim() || "your chosen name"
-      : username;
-  const sees = hideNumbers
-    ? `Members see your target price for each year, under ${shownAs}. Your assumptions, results and notes stay private.`
-    : `Members can open this case read-only, under ${shownAs}, and expand every calculation${hideNotes ? ". Your row notes stay private" : ", including your row notes"}. It stays live: they see your saved changes. Nobody else can edit it.`;
+  const shownName = alias.trim();
   return (
     <form
       className="share-panel"
@@ -122,7 +116,10 @@ export function SharePanel({
               caseId: c.id,
               settings: {
                 visible: true,
-                alias: useAlias && !hideName ? alias : "",
+                alias:
+                  hideName || shownName.toLowerCase() === username
+                    ? ""
+                    : shownName,
                 tag: "",
                 notes,
                 hideName,
@@ -229,7 +226,7 @@ export function SharePanel({
               disabled={hideNumbers}
               onChange={setHideNotes}
               title="Hide my notes"
-              hint="Your row notes stay private. The starter guidance notes still show."
+              hint="Your row notes stay private."
             />
             <Check
               checked={hideNumbers}
@@ -239,46 +236,19 @@ export function SharePanel({
             />
           </fieldset>
           {!hideName && (
-            <fieldset>
-              <legend>Show my name as</legend>
-              <label className="check-row">
-                <input
-                  type="radio"
-                  name="shown-as"
-                  checked={!useAlias}
-                  onChange={() => setUseAlias(false)}
-                />
-                <span>My username ({username})</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="radio"
-                  name="shown-as"
-                  checked={useAlias}
-                  onChange={() => setUseAlias(true)}
-                />
-                <span>A different name</span>
-              </label>
-              {useAlias && (
-                <label className="alias-field">
-                  <span className="sr-only">Name to show</span>
-                  <input
-                    maxLength={ALIAS_MAX}
-                    value={alias}
-                    placeholder="For example, Clinic watcher"
-                    aria-invalid={aliasError ? true : undefined}
-                    onChange={(e) => setAlias(e.target.value)}
-                  />
-                  {aliasError ? (
-                    <small className="field-error">{aliasError}</small>
-                  ) : (
-                    <small className="field-hint">
-                      Cases you share under this name are grouped together.
-                    </small>
-                  )}
-                </label>
+            <label className="share-note">
+              Show my name as
+              <input
+                maxLength={ALIAS_MAX}
+                value={alias}
+                placeholder="For example, Clinic watcher"
+                aria-invalid={aliasError ? true : undefined}
+                onChange={(e) => setAlias(e.target.value)}
+              />
+              {aliasError && (
+                <small className="field-error">{aliasError}</small>
               )}
-            </fieldset>
+            </label>
           )}
           <label className="share-note">
             Note for viewers (optional)
@@ -292,7 +262,6 @@ export function SharePanel({
               {notes.length} / {PUBLISH_NOTES_MAX}
             </small>
           </label>
-          <p className="publish-explainer">{sees}</p>
           {error && !aliasError && (
             <p className="field-error" role="alert">
               {error.message}
@@ -312,9 +281,7 @@ export function SharePanel({
             <button
               className="primary"
               type="submit"
-              disabled={
-                busy || !saved || (useAlias && !hideName && !alias.trim())
-              }
+              disabled={busy || !saved || (!hideName && !shownName)}
             >
               {busy
                 ? "Saving…"

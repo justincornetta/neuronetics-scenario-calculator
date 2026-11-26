@@ -102,6 +102,15 @@ function api(b, me) {
     Object.assign(inv, { usedAt: new Date().toISOString(), usedBy: accounts.get(id).username });
     return [200, { email: accounts.get(id).email, username: accounts.get(id).username }];
   }
+  if (b.action === "signup") {
+    const emailIssue = emailProblem(b.email);
+    if (emailIssue) return [400, { error: emailIssue, field: "email" }];
+    const problem = passwordProblem(b.password);
+    if (problem) return [400, { error: problem }];
+    if (byEmail(b.email)) return [409, { error: "An account already uses that email. Sign in instead, or use “Forgot your password?”.", field: "email" }];
+    const id = addAccount(normalizeEmail(b.email), null, b.password);
+    return [200, { email: accounts.get(id).email }];
+  }
   if (!me) return [401, { error: "Please sign in." }];
   if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
   if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username }];
@@ -144,6 +153,7 @@ function api(b, me) {
     const settings = normalizePublishSettings(b.settings);
     const problem = publishProblem(settings, [...accounts.values()].filter((a) => a.id !== me.id).map((a) => a.username));
     if (problem) return [400, problem];
+    if (!me.username && settings.visible && !settings.hideName && !settings.alias) return [400, { error: "Enter a name to show on this case.", field: "alias" }];
     const snapshot = me.workspace.document.cases.find((c) => c.id === b.caseId);
     if (!snapshot) return [409, { error: "Save this case first, then publish it." }];
     const now = new Date().toISOString();
