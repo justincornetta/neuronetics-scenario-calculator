@@ -4,7 +4,7 @@ A scenario workspace for Neuronetics (STIM) based on the approved guided layout 
 
 ## Accounts and saving
 
-Open https://neuronetics-scenario-calculator.vercel.app and sign in with your email and password. Anyone can create an account from the sign-in page (Create one): it asks for an email, a username and a password (8+ characters) and signs you in straight away. The username is your public display name; your email is visible only to you and the owner.
+Open https://neuronetics-scenario-calculator.vercel.app and sign in with your email and password. Anyone can create an account from the sign-in page (Create one): it asks only for an email and a password (8+ characters) and signs you in straight away. The first time you share a case under your own name, the Share panel asks you to pick a username; that is your public display name. Your email is visible only to you and the owner.
 
 Your scenarios save to your account automatically and are private to you unless you publish one (see **Community** below). **Forgot your password?** on the sign-in screen sends a reset link by email. **Download backup** still saves every case in a dated JSON file, and **Restore backup** adds cases from a file without replacing existing ones.
 

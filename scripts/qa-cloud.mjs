@@ -105,14 +105,11 @@ function api(b, me) {
   if (b.action === "signup") {
     const emailIssue = emailProblem(b.email);
     if (emailIssue) return [400, { error: emailIssue, field: "email" }];
-    const nameIssue = usernameProblem(b.username);
-    if (nameIssue) return [400, { error: nameIssue, field: "username" }];
     const problem = passwordProblem(b.password);
     if (problem) return [400, { error: problem }];
-    if (byName(b.username)) return [409, { error: "That username is taken. Try another.", field: "username" }];
     if (byEmail(b.email)) return [409, { error: "An account already uses that email. Sign in instead, or use “Forgot your password?”.", field: "email" }];
-    const id = addAccount(normalizeEmail(b.email), normalizeUsername(b.username), b.password);
-    return [200, { email: accounts.get(id).email, username: accounts.get(id).username }];
+    const id = addAccount(normalizeEmail(b.email), null, b.password);
+    return [200, { email: accounts.get(id).email }];
   }
   if (!me) return [401, { error: "Please sign in." }];
   if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
@@ -156,6 +153,13 @@ function api(b, me) {
     const settings = normalizePublishSettings(b.settings);
     const problem = publishProblem(settings, [...accounts.values()].filter((a) => a.id !== me.id).map((a) => a.username));
     if (problem) return [400, problem];
+    let username = me.username;
+    if (!username && settings.visible && !settings.hideName && !settings.alias) {
+      username = normalizeUsername(b.username);
+      const nameIssue = b.username ? usernameProblem(username) : "Choose a username to show on this case.";
+      if (nameIssue) return [400, { error: nameIssue, field: "username" }];
+      if (byName(username)) return [409, { error: "That username is taken. Try another.", field: "username" }];
+    }
     const snapshot = me.workspace.document.cases.find((c) => c.id === b.caseId);
     if (!snapshot) return [409, { error: "Save this case first, then publish it." }];
     const now = new Date().toISOString();
@@ -163,7 +167,8 @@ function api(b, me) {
     if (!p) publications.push((p = { id: crypto.randomUUID(), ownerId: me.id, caseId: b.caseId, publishedAt: now, updatedAt: now, hash: hashOf(snapshot) }));
     else if (p.hash !== hashOf(snapshot)) Object.assign(p, { hash: hashOf(snapshot), updatedAt: now });
     Object.assign(p, settings);
-    return [200, { publication: own(p) }];
+    if (username) me.username = username;
+    return [200, { publication: own(p), username }];
   }
   if (b.action === "unpublish") {
     const i = publications.findIndex((p) => p.ownerId === me.id && p.caseId === b.caseId);

@@ -15,7 +15,6 @@ import {
   emailProblem,
   normalizeEmail,
   passwordProblem,
-  usernameProblem,
 } from "./accounts.js";
 
 const recoveryKey = (id) => `neuronetics-cloud-recovery-${id}`;
@@ -162,7 +161,9 @@ function SignIn({ onForgot, onCreate }) {
   }
   return (
     <Card title="Build your own Neuronetics model.">
-      <p>Make your own forecast and see the models other members have shared.</p>
+      <p>
+        Make your own forecast and see the models other members have shared.
+      </p>
       <form onSubmit={submit}>
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field
@@ -195,27 +196,21 @@ function SignIn({ onForgot, onCreate }) {
 
 function CreateAccount({ onSignIn }) {
   const [email, setEmail] = useState(""),
-    [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
     [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    const found = {
-      email: emailProblem(email),
-      username: usernameProblem(username),
-    };
+    const found = { email: emailProblem(email) };
     setErrors(found);
-    const issue =
-      found.email || found.username ? "" : passwordProblem(password);
+    const issue = found.email ? "" : passwordProblem(password);
     setMessage(issue);
-    if (found.email || found.username || issue) return;
+    if (found.email || issue) return;
     setBusy(true);
     try {
       const result = await cloudCall("signup", {
         email,
-        username,
         password,
       });
       clearUrl();
@@ -241,20 +236,6 @@ function CreateAccount({ onSignIn }) {
           onChange={(e) => {
             setEmail(e.target.value);
             setErrors({ ...errors, email: "" });
-          }}
-        />
-        <Field
-          label="Username"
-          autoComplete="nickname"
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          hint="3–24 letters, numbers or underscores. Shown instead of your email."
-          error={errors.username}
-          value={username}
-          onChange={(e) => {
-            setUsername(e.target.value);
-            setErrors({ ...errors, username: "" });
           }}
         />
         <Field
@@ -656,6 +637,8 @@ function MovePrompt({ local, account, onMove, onDismiss }) {
 
 function CloudWorkspace({ session }) {
   const [loaded, setLoaded] = useState(null),
+    // Set when a member without a username picks one while sharing.
+    [chosenName, setChosenName] = useState(""),
     [appKey, setAppKey] = useState(0),
     [loadError, setLoadError] = useState(""),
     [status, setStatus] = useState("Loading your scenarios…"),
@@ -841,7 +824,7 @@ function CloudWorkspace({ session }) {
       </Card>
     );
   if (!loaded) return <Card title="Opening your scenarios…" />;
-  const username = loaded.username || "";
+  const username = loaded.username || chosenName;
   const saved = status === "Saved to your account";
   const accountBar = (
     <>
@@ -1014,14 +997,15 @@ function CloudWorkspace({ session }) {
             username={username}
             saved={saved}
             onRetry={retryPublications}
-            onChange={(p) =>
+            onChange={(p, name) => {
+              if (name) setChosenName(name);
               setPublications((all) => {
                 const next = { ...all };
                 if (p) next[c.id] = p;
                 else delete next[c.id];
                 return next;
-              })
-            }
+              });
+            }}
           />
         )}
       />

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { cloudCall } from "./cloud.js";
 import { format, parseBackup } from "./model.js";
+import { usernameProblem } from "./accounts.js";
 import {
   ALIAS_MAX,
   COMMUNITY_METRICS,
@@ -67,6 +68,7 @@ export function SharePanel({
   const [mode, setMode] = useState(publication?.visible ? "public" : "private"),
     [useAlias, setUseAlias] = useState(!!publication?.alias),
     [alias, setAlias] = useState(publication?.alias || ""),
+    [newName, setNewName] = useState(""),
     [notes, setNotes] = useState(publication?.notes || ""),
     [hideName, setHideName] = useState(!!publication?.hideName),
     [hideNotes, setHideNotes] = useState(!!publication?.hideNotes),
@@ -103,11 +105,15 @@ export function SharePanel({
     setBusy(false);
   }
   const aliasError = error?.field === "alias" ? error.message : "";
+  const nameError = error?.field === "username" ? error.message : "";
+  // Members who signed up without a username pick one the first time they
+  // share under their own name.
+  const needsName = !username && !hideName && !useAlias;
   const shownAs = hideName
     ? "Anonymous member"
     : useAlias
       ? alias.trim() || "your chosen name"
-      : username;
+      : username || newName.trim() || "your username";
   const sees = hideNumbers
     ? `Members see your target price for each year, under ${shownAs}. Your assumptions, results and notes stay private.`
     : `Members can open this case read-only, under ${shownAs}, and expand every calculation${hideNotes ? ". Your row notes stay private" : ", including your row notes"}. It stays live: they see your saved changes. Nobody else can edit it.`;
@@ -116,21 +122,30 @@ export function SharePanel({
       className="share-panel"
       onSubmit={(e) => {
         e.preventDefault();
+        if (needsName && usernameProblem(newName)) {
+          setDone("");
+          setError({ message: usernameProblem(newName), field: "username" });
+          return;
+        }
         run(
           async () => {
-            const { publication: next } = await cloudCall("publish", {
-              caseId: c.id,
-              settings: {
-                visible: true,
-                alias: useAlias && !hideName ? alias : "",
-                tag: "",
-                notes,
-                hideName,
-                hideNotes,
-                hideNumbers,
+            const { publication: next, username: name } = await cloudCall(
+              "publish",
+              {
+                caseId: c.id,
+                ...(needsName ? { username: newName } : {}),
+                settings: {
+                  visible: true,
+                  alias: useAlias && !hideName ? alias : "",
+                  tag: "",
+                  notes,
+                  hideName,
+                  hideNotes,
+                  hideNumbers,
+                },
               },
-            });
-            onChange(next);
+            );
+            onChange(next, name);
           },
           publication ? "Sharing settings saved." : "Shared with Community.",
         );
@@ -248,8 +263,32 @@ export function SharePanel({
                   checked={!useAlias}
                   onChange={() => setUseAlias(false)}
                 />
-                <span>My username ({username})</span>
+                <span>
+                  {username ? `My username (${username})` : "A username"}
+                </span>
               </label>
+              {needsName && (
+                <label className="alias-field">
+                  <span className="sr-only">Choose a username</span>
+                  <input
+                    maxLength={24}
+                    value={newName}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="Choose a username"
+                    aria-invalid={nameError ? true : undefined}
+                    onChange={(e) => setNewName(e.target.value)}
+                  />
+                  {nameError ? (
+                    <small className="field-error">{nameError}</small>
+                  ) : (
+                    <small className="field-hint">
+                      3–24 letters, numbers or underscores. Used on every case
+                      you share under your name, and can’t be changed later.
+                    </small>
+                  )}
+                </label>
+              )}
               <label className="check-row">
                 <input
                   type="radio"
@@ -293,7 +332,7 @@ export function SharePanel({
             </small>
           </label>
           <p className="publish-explainer">{sees}</p>
-          {error && !aliasError && (
+          {error && !aliasError && !nameError && (
             <p className="field-error" role="alert">
               {error.message}
             </p>
@@ -313,7 +352,10 @@ export function SharePanel({
               className="primary"
               type="submit"
               disabled={
-                busy || !saved || (useAlias && !hideName && !alias.trim())
+                busy ||
+                !saved ||
+                (useAlias && !hideName && !alias.trim()) ||
+                (needsName && !newName.trim())
               }
             >
               {busy

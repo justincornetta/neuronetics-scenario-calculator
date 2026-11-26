@@ -173,5 +173,6 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 ## November 25 open sign-up and account page
 
 - Sign-up is open (Justin, Nov 25): the sign-in card has "Don't have an account? Create one", which opens Create your account (email, username, password) and signs the person in straight away. No confirmation email (Justin's choice). `scenario-api` `signup` creates the account and caps new accounts at 30 an hour. Old `?join=` links open the same form. Invite links and the Invite people button are gone.
+- Sign-up asks only for email and password (Justin, Nov 26): no confirm-password field and no intro text on Create your account. A new member has no username until they first share a case under their own name (not anonymous, no other name); the Share panel then shows a username box, and `scenario-api` `publish` takes `username`, checks it and saves it once (it can't be changed later). Sign-in card copy: "NEURONETICS (STIM) FINANCIAL MODEL" / "Build your own Neuronetics model." / "Make your own forecast and see the models other members have shared."
 - The owner keeps a Members page (Account → Manage members) to remove or restore access.
 - The Account page is one centered column (520px): name and email, Change password (with the forgot-password hint under it), then Sign out.

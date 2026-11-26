@@ -38,32 +38,29 @@ const INVITE_GONE = 'This invite link has expired, been used or been cancelled. 
 const USERNAME_TAKEN = { error: 'That username is taken. Try another.', field: 'username' };
 const EMAIL_TAKEN = { error: 'An account already uses that email. Sign in instead, or use “Forgot your password?”.', field: 'email' };
 
-// Open sign-up (Nov 25): anyone can create an account with an email, a public
-// username and a password, and is signed in straight away (no confirmation
-// email, by Justin's choice). A global cap slows down bulk sign-ups.
+// Open sign-up (Nov 25): anyone can create an account with an email and a
+// password, and is signed in straight away (no confirmation email, by Justin's
+// choice). The public username is picked later, the first time the member
+// shares a case under their own name. A global cap slows down bulk sign-ups.
 const SIGNUPS_PER_HOUR = 30;
 async function signup(body: any) {
   const email = normalizeEmail(body.email);
-  const username = normalizeUsername(body.username);
   const emailIssue = emailProblem(email);
   if (emailIssue) return reply({ error: emailIssue, field: 'email' }, 400);
-  const nameIssue = usernameProblem(username);
-  if (nameIssue) return reply({ error: nameIssue, field: 'username' }, 400);
   const problem = passwordProblem(body.password);
   if (problem) return reply({ error: problem }, 400);
   const recent = await db.from('app_members').select('user_id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 36e5).toISOString());
   check(recent);
   if ((recent.count || 0) >= SIGNUPS_PER_HOUR) return reply({ error: 'A lot of accounts were created in the last hour. Try again later.' }, 429);
-  if (check(await db.from('app_members').select('user_id').eq('username', username).maybeSingle())) return reply(USERNAME_TAKEN, 409);
   if (check(await db.from('app_members').select('user_id').eq('email', email).maybeSingle())) return reply(EMAIL_TAKEN, 409);
   const { data, error } = await db.auth.admin.createUser({ email, password: body.password, email_confirm: true });
   if (error || !data.user) return reply(EMAIL_TAKEN, 409);
-  const inserted = await db.from('app_members').insert({ user_id: data.user.id, username, email, role: 'member' });
+  const inserted = await db.from('app_members').insert({ user_id: data.user.id, email, role: 'member' });
   if (inserted.error) {
     await db.auth.admin.deleteUser(data.user.id);
-    return reply(USERNAME_TAKEN, 409);
+    return reply(EMAIL_TAKEN, 409);
   }
-  return reply({ email, username });
+  return reply({ email });
 }
 
 // Joining needs a valid single-use invite code; the account is created with the
@@ -201,6 +198,15 @@ Deno.serve(async (req) => {
       const others = check(await db.from('app_members').select('username').neq('user_id', uid));
       const problem = publishProblem(settings, others.map((m: any) => m.username).filter(Boolean));
       if (problem) return reply(problem, 400);
+      // A member without a username picks one the first time a case is shown
+      // under their own name (not anonymous, no other name).
+      let username = member.username;
+      if (!username && settings.visible && !settings.hideName && !settings.alias) {
+        username = normalizeUsername(body.username);
+        const nameIssue = body.username ? usernameProblem(username) : 'Choose a username to show on this case.';
+        if (nameIssue) return reply({ error: nameIssue, field: 'username' }, 400);
+        if (check(await db.from('app_members').select('user_id').eq('username', username).maybeSingle())) return reply(USERNAME_TAKEN, 409);
+      }
       // Publish what is saved, not what the browser sends.
       const saved = check(await db.from('scenario_workspaces').select('document,revision').eq('owner_id', uid).single());
       const snapshot = saved.document.cases.find((c: any) => c.id === body.caseId);
@@ -211,8 +217,12 @@ Deno.serve(async (req) => {
       const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, hide_name: settings.hideName, hide_notes: settings.hideNotes, hide_numbers: settings.hideNumbers, content_hash: contentHash, workspace_revision: saved.revision };
       if (!existing) fields.published_at = now;
       if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
+      if (username && !member.username) {
+        const named = await db.from('app_members').update({ username }).eq('user_id', uid).is('username', null);
+        if (named.error) return reply(USERNAME_TAKEN, 409);
+      }
       const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(PUB_COLUMNS).single());
-      return reply({ publication: ownPublication(row) });
+      return reply({ publication: ownPublication(row), username });
     }
     if (action === 'unpublish') {
       check(await db.from('scenario_publications').delete().eq('owner_id', uid).eq('case_id', String(body.caseId || '')));
