@@ -244,7 +244,7 @@ export function SharePanel({
               disabled={hideNumbers}
               onChange={setHideNotes}
               title="Hide my notes"
-              hint="Your row notes stay private. The starter guidance notes still show."
+              hint="Your row notes stay private."
             />
             <Check
               checked={hideNumbers}
