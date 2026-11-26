@@ -197,7 +197,6 @@ function CreateAccount({ onSignIn }) {
   const [email, setEmail] = useState(""),
     [username, setUsername] = useState(""),
     [password, setPassword] = useState(""),
-    [confirm, setConfirm] = useState(""),
     [errors, setErrors] = useState({}),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -209,7 +208,7 @@ function CreateAccount({ onSignIn }) {
     };
     setErrors(found);
     const issue =
-      found.email || found.username ? "" : checkPasswords(password, confirm);
+      found.email || found.username ? "" : passwordProblem(password);
     setMessage(issue);
     if (found.email || found.username || issue) return;
     setBusy(true);
@@ -234,10 +233,6 @@ function CreateAccount({ onSignIn }) {
   }
   return (
     <Card title="Create your account">
-      <p>
-        Make your own forecast and see the models other members have shared.
-        Your email is never shown to other people.
-      </p>
       <form onSubmit={submit} noValidate>
         <EmailField
           value={email}
@@ -262,11 +257,15 @@ function CreateAccount({ onSignIn }) {
             setErrors({ ...errors, username: "" });
           }}
         />
-        <PasswordPair
-          password={password}
-          confirm={confirm}
-          setPassword={setPassword}
-          setConfirm={setConfirm}
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          minLength={PASSWORD_MIN}
+          required
+          hint={`At least ${PASSWORD_MIN} characters. Anything goes.`}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
         />
         <button className="primary" disabled={busy}>
           {busy ? "Creating your account…" : "Create account"}
