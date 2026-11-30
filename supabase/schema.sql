@@ -6,6 +6,8 @@ create table public.app_members (
   username text unique check (username ~ '^[a-z0-9_]{3,24}$'),
   role text not null default 'member' check (role in ('owner','member')),
   active boolean not null default true,
+  -- Default on: registered members hear about new Community publications.
+  notify_community_publish boolean not null default true,
   created_at timestamptz not null default now()
 );
 alter table public.app_members enable row level security;
@@ -92,4 +94,17 @@ create index publications_visible on public.scenario_publications(visible, updat
 alter table public.scenario_publications enable row level security;
 revoke all on public.scenario_publications from anon, authenticated;
 
-grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.invites, public.scenario_publications to service_role;
+-- Dedupes Community “new model” emails if the same case is republished soon.
+create table public.community_publish_notices (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.app_members(user_id),
+  case_id text not null check (char_length(case_id) between 1 and 100),
+  publication_id uuid not null,
+  sent_at timestamptz not null default now()
+);
+create index community_publish_notices_recent
+  on public.community_publish_notices(owner_id, case_id, sent_at desc);
+alter table public.community_publish_notices enable row level security;
+revoke all on public.community_publish_notices from anon, authenticated;
+
+grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.invites, public.scenario_publications, public.community_publish_notices to service_role;

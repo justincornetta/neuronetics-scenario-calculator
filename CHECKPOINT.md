@@ -2,7 +2,10 @@
 
 ## Status
 
-Current state (November 18, 2026):
+Current state (November 30, 2026):
+- **Community publication emails** are implemented on a PR branch (`cursor/community-publish-emails-0326`): first Community share of a case emails opted-in members via Resend from `scenario-api`; Account opt-out; migration `20261130220000_community_publish_emails.sql`. Not live until Justin applies the migration, sets `RESEND_API_KEY` + `APP_ORIGIN` on the function, redeploys `scenario-api`, and merges the PR (runbook in CLOUD-SETUP.md).
+
+Prior state (November 18–26, 2026):
 - **Phase 2 sign-in is live** at https://neuronetics-scenario-calculator.vercel.app. Accounts are invite-only (owner's single-use 7-day links). Sign-in is email + password; usernames are public display names. Visitors without an account see only sign-in.
 - **Password reset is by email** (Supabase Auth reset link → "Choose a new password"). One-time recovery codes were tried and retired the same day.
 - **Reset emails** go through Resend from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>` (domain verified; DNS on Vercel). Delivery to an outside address confirmed Nov 18.

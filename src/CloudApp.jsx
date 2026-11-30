@@ -73,6 +73,16 @@ function clearUrl() {
   history.replaceState({}, "", location.pathname + location.hash);
 }
 
+// Deep links from Community publication emails (and Account opt-out).
+const landingSearch =
+  typeof location === "undefined"
+    ? new URLSearchParams()
+    : new URLSearchParams(location.search);
+const landingView =
+  landingSearch.get("view") === "community" ? "community" : "mine";
+const landingPanel =
+  landingSearch.get("panel") === "account" ? "account" : "";
+
 function Card({ title, children }) {
   return (
     <main className="account-page">
@@ -421,12 +431,16 @@ function AccountPanel({
   headingRef,
   canSignOut,
   onMembers,
+  notifyCommunityPublish,
+  onNotifyCommunityPublish,
 }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [message, setMessage] = useState(""),
+    [notifyMessage, setNotifyMessage] = useState(""),
     [busy, setBusy] = useState(false),
+    [notifyBusy, setNotifyBusy] = useState(false),
     [email, setEmail] = useState(sessionEmail);
   // A session issued before the account's email changed still carries the old
   // address, so ask the server for the current one.
@@ -465,6 +479,25 @@ function AccountPanel({
       setBusy(false);
     }
   }
+  async function saveNotifyPreference(next) {
+    setNotifyBusy(true);
+    setNotifyMessage("");
+    try {
+      const result = await cloudCall("notifyPreference", {
+        notifyCommunityPublish: next,
+      });
+      onNotifyCommunityPublish(result.notifyCommunityPublish);
+      setNotifyMessage(
+        result.notifyCommunityPublish
+          ? "You’ll get an email when someone shares a new model."
+          : "Community emails are off.",
+      );
+    } catch (err) {
+      setNotifyMessage(err.message);
+    } finally {
+      setNotifyBusy(false);
+    }
+  }
   return (
     <PanelShell title="Your account" onClose={onClose} headingRef={headingRef}>
       <div className="account-who">
@@ -498,6 +531,24 @@ function AccountPanel({
         </button>
         {message && <p role="status">{message}</p>}
       </form>
+      <div className="account-form account-notify">
+        <h3>Email notifications</h3>
+        <p className="field-hint">
+          When someone shares a new model with Community, we can email you a
+          short note with a link to the Community page. Updates to a model that
+          is already shared do not send another email.
+        </p>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={!!notifyCommunityPublish}
+            disabled={notifyBusy}
+            onChange={(e) => saveNotifyPreference(e.target.checked)}
+          />
+          <span>Email me about new Community models</span>
+        </label>
+        {notifyMessage && <p role="status">{notifyMessage}</p>}
+      </div>
       <div className="account-signout">
         <button
           type="button"
@@ -594,9 +645,9 @@ function CloudWorkspace({ session }) {
     [loadError, setLoadError] = useState(""),
     [status, setStatus] = useState("Loading your scenarios…"),
     [saveError, setSaveError] = useState(null),
-    [panel, setPanel] = useState(""),
+    [panel, setPanel] = useState(landingPanel),
     [recovery, setRecovery] = useState(null),
-    [view, setView] = useState("mine"),
+    [view, setView] = useState(landingView),
     [viewing, setViewing] = useState(null),
     [activeCase, setActiveCase] = useState(undefined),
     // null until loaded; "error" if it could not be checked. Never assume
@@ -605,7 +656,8 @@ function CloudWorkspace({ session }) {
     [pubAttempt, setPubAttempt] = useState(0),
     [marketQuote, setMarketQuote] = useState(null),
     [shareGate, setShareGate] = useState(false),
-    [liveAnalysts, setLiveAnalysts] = useState(null);
+    [liveAnalysts, setLiveAnalysts] = useState(null),
+    [notifyCommunityPublish, setNotifyCommunityPublish] = useState(true);
   const queue = useRef(null),
     current = useRef(null),
     lastSaved = useRef(""),
@@ -613,11 +665,15 @@ function CloudWorkspace({ session }) {
     panelTrigger = useRef(null);
   const uid = session.user.id;
   useEffect(() => {
+    if (landingView !== "mine" || landingPanel) clearUrl();
+  }, []);
+  useEffect(() => {
     let live = true;
     cloudCall("load")
       .then((data) => {
         const cases = parseBackup(JSON.stringify(data.document));
         if (!live) return;
+        setNotifyCommunityPublish(data.notifyCommunityPublish !== false);
         let local = null;
         try {
           const raw = readStorage(recoveryKey(uid));
@@ -850,6 +906,8 @@ function CloudWorkspace({ session }) {
               email={session.user.email || ""}
               headingRef={panelHeading}
               canSignOut={saved}
+              notifyCommunityPublish={notifyCommunityPublish}
+              onNotifyCommunityPublish={setNotifyCommunityPublish}
               onMembers={
                 loaded.role === "owner" ? () => openPanel("members") : undefined
               }

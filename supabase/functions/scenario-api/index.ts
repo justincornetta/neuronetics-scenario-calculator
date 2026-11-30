@@ -6,6 +6,10 @@ import {
 import { previousClose, quoteUrl } from '../../../src/quote.js';
 import { ANALYST_MODULES, ANALYST_TICKERS, parseAnalystSummary } from '../../../src/analyst.js';
 import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from '../../../src/community.js';
+import {
+  NOTIFY_COOLDOWN_MS, NOTIFY_FROM, appUrls, chunk, communityNotifyRecipients, communityPublishEmail,
+  publicPublishNote, shownPublisherName,
+} from '../../../src/notify.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'Referrer-Policy': 'no-referrer' };
@@ -13,6 +17,77 @@ const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data)
 const hash = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, '0')).join('');
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
 function check(result: any) { if (result.error) throw new Error(result.error.message); return result.data; }
+
+// First Community publish of a case → short Resend emails to opted-in members.
+// Never blocks or fails the publish save. Updates of an already-shared case do
+// not email; republishing the same case within 24 hours is skipped.
+async function notifyCommunityPublish(opts: {
+  publisherId: string;
+  username: string | null;
+  caseId: string;
+  publicationId: string;
+  caseName: string;
+  settings: ReturnType<typeof normalizePublishSettings>;
+}) {
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  if (!apiKey) {
+    console.error('community publish email skipped: RESEND_API_KEY is not set');
+    return;
+  }
+  const since = new Date(Date.now() - NOTIFY_COOLDOWN_MS).toISOString();
+  const recent = check(await db.from('community_publish_notices').select('id').eq('owner_id', opts.publisherId).eq('case_id', opts.caseId).gt('sent_at', since).limit(1));
+  if (recent.length) return;
+
+  const members = check(await db.from('app_members').select('user_id,email,active,notify_community_publish').eq('active', true));
+  const recipients = communityNotifyRecipients(members, opts.publisherId);
+  if (!recipients.length) return;
+
+  // Record before calling Resend so a retry storm cannot mail-bomb members.
+  check(await db.from('community_publish_notices').insert({
+    owner_id: opts.publisherId,
+    case_id: opts.caseId,
+    publication_id: opts.publicationId,
+  }));
+
+  const { communityUrl, accountUrl } = appUrls(Deno.env.get('APP_ORIGIN'));
+  const copy = communityPublishEmail({
+    shownAs: shownPublisherName(opts.settings, opts.username),
+    caseName: opts.caseName,
+    tag: opts.settings.tag,
+    notes: publicPublishNote(opts.settings),
+    communityUrl,
+    accountUrl,
+  });
+  const payloads = recipients.map((r) => ({
+    from: NOTIFY_FROM,
+    to: [r.email],
+    subject: copy.subject,
+    html: copy.html,
+    text: copy.text,
+    headers: { 'List-Unsubscribe': `<${accountUrl}>` },
+  }));
+
+  for (const [index, batch] of chunk(payloads).entries()) {
+    try {
+      const res = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': `batch-community-publish/${opts.publicationId}/${index}`,
+        },
+        body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) {
+        const detail = await res.text();
+        console.error('community publish email batch failed', res.status, detail.slice(0, 500));
+      }
+    } catch (error) {
+      console.error('community publish email batch error', error instanceof Error ? error.message : 'Unknown error');
+    }
+  }
+}
 // Yahoo's estimates and targets need a session cookie and a crumb token; both
 // are free and unauthenticated. One request per ticker, once a day.
 const UA = { 'User-Agent': 'Mozilla/5.0' };
@@ -139,7 +214,7 @@ Deno.serve(async (req) => {
     if (!bearer) return reply({ error: 'Please sign in.' }, 401);
     const { data: { user }, error: authError } = await db.auth.getUser(bearer);
     if (authError || !user) return reply({ error: 'Please sign in again.' }, 401);
-    const member = check(await db.from('app_members').select('role,active,username').eq('user_id', user.id).maybeSingle());
+    const member = check(await db.from('app_members').select('role,active,username,notify_community_publish').eq('user_id', user.id).maybeSingle());
     if (!member?.active) return reply({ error: 'This account has not been invited or its access has been removed.' }, 403);
     const uid = user.id;
     if (action === 'load') {
@@ -148,7 +223,12 @@ Deno.serve(async (req) => {
         const result = await db.from('scenario_workspaces').insert({ owner_id: uid, document: { version: 1, cases: [newCase()] } }).select('document,revision,updated_at').single();
         if (result.error?.code === '23505') row = check(await db.from('scenario_workspaces').select('document,revision,updated_at').eq('owner_id', uid).single()); else row = check(result);
       }
-      return reply({ ...row, role: member.role, username: member.username });
+      return reply({ ...row, role: member.role, username: member.username, notifyCommunityPublish: member.notify_community_publish !== false });
+    }
+    if (action === 'notifyPreference') {
+      if (typeof body.notifyCommunityPublish !== 'boolean') return reply({ error: 'Choose whether to receive Community emails.' }, 400);
+      check(await db.from('app_members').update({ notify_community_publish: body.notifyCommunityPublish }).eq('user_id', uid));
+      return reply({ notifyCommunityPublish: body.notifyCommunityPublish });
     }
     if (action === 'save') {
       const cases = parseBackup(JSON.stringify(body.document));
@@ -206,12 +286,34 @@ Deno.serve(async (req) => {
       const snapshot = saved.document.cases.find((c: any) => c.id === body.caseId);
       if (!snapshot) return reply({ error: 'Save this case first, then publish it.' }, 409);
       const contentHash = await hash(canonical(snapshot));
-      const existing = check(await db.from('scenario_publications').select('content_hash').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
+      const existing = check(await db.from('scenario_publications').select('id,content_hash,visible').eq('owner_id', uid).eq('case_id', body.caseId).maybeSingle());
       const now = new Date().toISOString();
       const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, hide_name: settings.hideName, hide_notes: settings.hideNotes, hide_numbers: settings.hideNumbers, content_hash: contentHash, workspace_revision: saved.revision };
       if (!existing) fields.published_at = now;
       if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
-      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(PUB_COLUMNS).single());
+      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select('id,' + PUB_COLUMNS).single());
+      // First time this case is shown in Community (new row, or was hidden).
+      // Emails run after the save reply path: failures never undo the publish.
+      const newlyVisible = settings.visible && (!existing || !existing.visible);
+      if (newlyVisible) {
+        const mail = notifyCommunityPublish({
+          publisherId: uid,
+          username: member.username || null,
+          caseId: body.caseId,
+          publicationId: row.id,
+          caseName: snapshot.name || 'Untitled model',
+          settings,
+        }).catch((error) => {
+          console.error('community publish email failed', error instanceof Error ? error.message : 'Unknown error');
+        });
+        // Keep the isolate alive long enough to finish Resend when the host supports it.
+        try {
+          const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+          runtime?.waitUntil?.(mail);
+        } catch {
+          /* optional */
+        }
+      }
       return reply({ publication: ownPublication(row) });
     }
     if (action === 'unpublish') {

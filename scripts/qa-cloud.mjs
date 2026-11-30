@@ -37,6 +37,7 @@ function addAccount(email, username, password, role = "member") {
     password,
     role,
     active: true,
+    notifyCommunityPublish: true,
     created_at: new Date().toISOString(),
     workspace: { document: { version: 1, cases: [newCase("QA base case")] }, revision: 1, updated_at: new Date().toISOString() },
   });
@@ -113,7 +114,12 @@ function api(b, me) {
   }
   if (!me) return [401, { error: "Please sign in." }];
   if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
-  if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username }];
+  if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username, notifyCommunityPublish: me.notifyCommunityPublish !== false }];
+  if (b.action === "notifyPreference") {
+    if (typeof b.notifyCommunityPublish !== "boolean") return [400, { error: "Choose whether to receive Community emails." }];
+    me.notifyCommunityPublish = b.notifyCommunityPublish;
+    return [200, { notifyCommunityPublish: me.notifyCommunityPublish }];
+  }
   if (b.action === "save") {
     if (b.revision !== me.workspace.revision) return [409, { error: "Another tab or device saved a newer version. Download your current edits before reloading the saved copy.", conflict: true }];
     me.workspace = { document: b.document, revision: b.revision + 1, updated_at: new Date().toISOString() };
