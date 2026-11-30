@@ -58,6 +58,11 @@ import quarterly from "./quarterly.json";
 import peerSeed from "./peers.json";
 import { applyLiveConsensus } from "./analyst.js";
 import { helpFor } from "./metricHelp.js";
+import {
+  FY2026_GUIDANCE,
+  guidanceHelp,
+  guidanceRead,
+} from "./guidance.js";
 const ReadOnlyContext = createContext(false);
 function ModelInput(props) {
   const readOnly = useContext(ReadOnlyContext);
@@ -244,6 +249,112 @@ function helpPoints(help) {
     .split(/(?<=[.;])\s+(?=[A-Z$(])/)
     .map((x) => x.trim())
     .filter(Boolean);
+}
+function GuidanceBar({ year }) {
+  return (
+    <div
+      className="guidance-bar"
+      role="group"
+      aria-label="FY2026 versus company guidance"
+    >
+      <div className="guidance-head">
+        <span>FY2026 vs company guidance</span>
+        <small>Q3 release and call · Nov 4, 2026</small>
+      </div>
+      <div className="guidance-items">
+        {FY2026_GUIDANCE.map((guide) => (
+          <GuidanceItem
+            key={guide.id}
+            guide={guide}
+            read={guidanceRead(guide.get(year), guide)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+function GuidanceItem({ guide, read }) {
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  const id = useId();
+  const help = guidanceHelp(read, guide);
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [pos]);
+  const open = () => {
+    const r = btn.current.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 32);
+    const left = Math.max(16, Math.min(r.left, window.innerWidth - width - 16));
+    const below = window.innerHeight - r.bottom > 220;
+    setPos(
+      below
+        ? { left, width, top: r.bottom + 6 }
+        : { left, width, bottom: window.innerHeight - r.top + 6 },
+    );
+  };
+  return (
+    <>
+      <button
+        ref={btn}
+        type="button"
+        className="guidance-item"
+        aria-label={`${guide.label}, ${read.caseText}, ${read.phrase}. ${help.source}`}
+        aria-describedby={pos ? id : undefined}
+        aria-expanded={!!pos}
+        onMouseEnter={open}
+        onMouseLeave={() => setPos(null)}
+        onClick={() => !pos && open()}
+        onFocus={open}
+        onBlur={() => setPos(null)}
+        onKeyDown={(e) => e.key === "Escape" && setPos(null)}
+      >
+        <span className="guidance-label">{guide.label}</span>
+        <span className="guidance-figure">{read.caseText}</span>
+        <span className="guidance-status">
+          <strong>{read.statusLabel}</strong>
+          <span>
+            {read.status === "nm" ? `vs ${guide.rangeLabel}` : guide.rangeLabel}
+          </span>
+        </span>
+        <span className="guidance-rail" aria-hidden="true">
+          <span className="guidance-band" />
+          {read.mark != null && (
+            <span
+              className="guidance-mark"
+              style={{ left: `${read.mark}%` }}
+            />
+          )}
+        </span>
+      </button>
+      {pos &&
+        createPortal(
+          <span
+            role="tooltip"
+            id={id}
+            className="metric-help-pop"
+            style={{ position: "fixed", ...pos }}
+          >
+            <strong>
+              {guide.label} vs guidance
+            </strong>
+            <HelpBody help={help} />
+          </span>,
+          document.body,
+        )}
+    </>
+  );
 }
 function withTip(help, tip) {
   if (!help) return tip ? { what: tip } : null;
@@ -1479,6 +1590,7 @@ function Baseline({ c, update, results }) {
           </span>
         </summary>
         <div className="baseline-body">
+          <GuidanceBar year={results[2026]} />
           <p className="baseline-scroll-hint">
             Swipe across to edit Q4 and see the full-year total →
           </p>
