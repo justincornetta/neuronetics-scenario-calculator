@@ -2,6 +2,15 @@
 
 > Nov 25, 2026: sign-up is open. Anyone can create an account from the sign-in page (`scenario-api` action `signup`, capped at 30 new accounts an hour, no confirmation email). Older invite links still open the sign-up form. The invite notes below are kept for history.
 
+## "New model shared" emails — November 30, 2026: in a PR, not live
+
+Rollout, in this order (the new function reads a column the migration adds):
+1. Apply migration `20261130120000_new_model_emails.sql` (adds `app_members.notify_new_models`, default on, and the service-only `model_announcements` table; marks every already-shared case as announced).
+2. Justin creates a Resend API key with sending access (Resend → API Keys) and adds it as the Edge Function secret `RESEND_API_KEY` (Supabase → Edge Functions → Secrets). Agents never handle the key. Optional secrets: `SITE_URL` (default https://neuronetics-scenario-calculator.vercel.app) and `EMAIL_FROM` (default `Neuronetics Scenarios <no-reply@mail.justincornetta.com>`, already verified in Resend).
+3. Bundle and deploy `scenario-api` as before (esbuild, entrypoint `index.js`, `verify_jwt:false`). It now imports `src/notify.js`.
+4. Merge the PR (the site's Account toggle and `?model=` links).
+Without `RESEND_API_KEY` the function sends and records nothing, so steps 1 and 3 are safe before the key exists.
+
 ## Phase 3 community publishing — backend live November 21, 2026; site change in PR #1
 
 **Status (Nov 21, 2026, ~22:40 UTC, Justin's go-ahead)**

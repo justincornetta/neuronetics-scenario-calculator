@@ -9,7 +9,12 @@ import {
 } from "./cloud.js";
 import { parseBackup } from "./model.js";
 import { createSaveQueue } from "./save-queue.js";
-import { CommunityPage, SharePanel, ViewingBanner } from "./Community.jsx";
+import {
+  Check,
+  CommunityPage,
+  SharePanel,
+  ViewingBanner,
+} from "./Community.jsx";
 import {
   PASSWORD_MIN,
   emailProblem,
@@ -421,13 +426,17 @@ function AccountPanel({
   headingRef,
   canSignOut,
   onMembers,
+  notifyNewModels,
+  onNotifyChange,
 }) {
   const [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
-    [email, setEmail] = useState(sessionEmail);
+    [email, setEmail] = useState(sessionEmail),
+    [emailBusy, setEmailBusy] = useState(false),
+    [emailMessage, setEmailMessage] = useState("");
   // A session issued before the account's email changed still carries the old
   // address, so ask the server for the current one.
   useEffect(() => {
@@ -465,6 +474,25 @@ function AccountPanel({
       setBusy(false);
     }
   }
+  async function changeEmails(on) {
+    // Show the new choice straight away; put it back if it doesn't save.
+    onNotifyChange(on);
+    setEmailBusy(true);
+    setEmailMessage("");
+    try {
+      await cloudCall("emailSettings", { newModels: on });
+      setEmailMessage(
+        on
+          ? "You’ll get an email when a member shares a new model."
+          : "You won’t get these emails anymore.",
+      );
+    } catch {
+      onNotifyChange(!on);
+      setEmailMessage("Could not change this setting. Try again.");
+    } finally {
+      setEmailBusy(false);
+    }
+  }
   return (
     <PanelShell title="Your account" onClose={onClose} headingRef={headingRef}>
       <div className="account-who">
@@ -498,6 +526,17 @@ function AccountPanel({
         </button>
         {message && <p role="status">{message}</p>}
       </form>
+      <div className="account-emails" id="emails">
+        <h3>Emails</h3>
+        <Check
+          checked={notifyNewModels}
+          disabled={emailBusy}
+          onChange={changeEmails}
+          title="Email me when a member shares a new model"
+          hint="One short email with a link to the model."
+        />
+        {emailMessage && <p role="status">{emailMessage}</p>}
+      </div>
       <div className="account-signout">
         <button
           type="button"
@@ -589,14 +628,36 @@ function MembersPanel({ headingRef, self }) {
 
 // Offered once per account and browser: bring the cases this browser saved
 // without an account into the account, replacing what the account holds.
+// Links in emails: ?model=<id> opens a shared model, ?account opens the
+// Account page (where the emails can be turned off). Read once, then removed
+// from the address so a reload lands on the member's own model.
+function readEmailLink() {
+  const params = new URLSearchParams(location.search);
+  const link = { model: params.get("model"), account: params.has("account") };
+  if (link.model || link.account) {
+    params.delete("model");
+    params.delete("account");
+    const rest = params.toString();
+    history.replaceState(
+      {},
+      "",
+      location.pathname + (rest ? `?${rest}` : "") + location.hash,
+    );
+  }
+  return link;
+}
+
 function CloudWorkspace({ session }) {
+  const [link] = useState(readEmailLink);
   const [loaded, setLoaded] = useState(null),
     [loadError, setLoadError] = useState(""),
     [status, setStatus] = useState("Loading your scenarios…"),
     [saveError, setSaveError] = useState(null),
-    [panel, setPanel] = useState(""),
+    [panel, setPanel] = useState(link.account ? "account" : ""),
     [recovery, setRecovery] = useState(null),
-    [view, setView] = useState("mine"),
+    [view, setView] = useState(link.model ? "community" : "mine"),
+    [openModel, setOpenModel] = useState(link.model),
+    [notifyNewModels, setNotifyNewModels] = useState(true),
     [viewing, setViewing] = useState(null),
     [activeCase, setActiveCase] = useState(undefined),
     // null until loaded; "error" if it could not be checked. Never assume
@@ -661,6 +722,7 @@ function CloudWorkspace({ session }) {
           },
         });
         setRecovery(local);
+        setNotifyNewModels(data.notifyNewModels !== false);
         setLoaded({ ...data, cases });
         setStatus("Saved to your account");
       })
@@ -754,6 +816,8 @@ function CloudWorkspace({ session }) {
     setViewing(entry);
     window.scrollTo(0, 0);
   }
+  const openEntry = useCallback((entry) => go("viewing", entry), []);
+  const clearOpenModel = useCallback(() => setOpenModel(null), []);
   function closePanel() {
     setPanel("");
     requestAnimationFrame(() => panelTrigger.current?.focus());
@@ -853,6 +917,8 @@ function CloudWorkspace({ session }) {
               onMembers={
                 loaded.role === "owner" ? () => openPanel("members") : undefined
               }
+              notifyNewModels={notifyNewModels}
+              onNotifyChange={setNotifyNewModels}
             />
           ) : (
             <MembersPanel headingRef={panelHeading} self={username} />
@@ -865,8 +931,10 @@ function CloudWorkspace({ session }) {
       <>
         {accountBar}
         <CommunityPage
-          onView={(entry) => go("viewing", entry)}
+          onView={openEntry}
           onOpenMine={() => go("mine")}
+          openId={openModel}
+          onOpened={clearOpenModel}
         />
       </>
     );

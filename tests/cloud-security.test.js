@@ -27,6 +27,7 @@ test("database denies anonymous access, cross-account reads, direct writes and i
       "app_settings",
       "invites",
       "scenario_publications",
+      "model_announcements",
     ])
       await assert.rejects(
         db.query(`select * from public.${table}`),
@@ -86,7 +87,11 @@ test("database denies anonymous access, cross-account reads, direct writes and i
       [{ email: "alice@example.com" }],
     );
     // Published cases are read only through scenario-api, which checks membership.
-    for (const table of ["invites", "scenario_publications"]) {
+    for (const table of [
+      "invites",
+      "scenario_publications",
+      "model_announcements",
+    ]) {
       await assert.rejects(
         db.query(`select * from public.${table}`),
         /permission denied/,
@@ -102,7 +107,11 @@ test("database denies anonymous access, cross-account reads, direct writes and i
       ),
       /permission denied/,
     );
-    for (const change of ["username='mallory'", "email='mallory@example.com'"])
+    for (const change of [
+      "username='mallory'",
+      "email='mallory@example.com'",
+      "notify_new_models=false",
+    ])
       await assert.rejects(
         db.query(`update public.app_members set ${change}`),
         /permission denied/,
