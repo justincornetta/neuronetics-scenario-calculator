@@ -11,6 +11,7 @@
 - The email only includes what Community already shows: display name (or “Anonymous member”), case name, optional Base/Bull/Bear label, and the public share note when notes are not hidden. Figures stay on the Community page.
 - Link: `/?view=community` on the live origin (Community page, not a private case share). Opt-out link: `/?panel=account`.
 - Default: **on** for existing and new members (`app_members.notify_community_publish`). Account → “Email me about new Community models” turns it off or on. The publisher is never emailed about their own share.
+- **Recipients include members who have not shared a model yet** (Justin, Nov 30): the email still goes out so they hear about Community activity and are nudged to build one. Opening the Community link may land on the existing in-app “share a model first” gate until they publish something; that gate is unchanged. Do not filter those members out of the mail list.
 - Resend failures are logged and never undo the publish. If `RESEND_API_KEY` is missing, publish still works and email is skipped.
 
 **Env / secrets (Justin pastes; never commit)**
@@ -27,7 +28,7 @@ From address (hard-coded to match Auth SMTP): `Neuronetics Scenarios <no-reply@m
 3. In Supabase → Edge Functions → `scenario-api` secrets: set `RESEND_API_KEY` (paste yourself) and `APP_ORIGIN=https://neuronetics-scenario-calculator.vercel.app`.
 4. Bundle and deploy `scenario-api` the same way as Phase 2/3 (`npx esbuild supabase/functions/scenario-api/index.ts --bundle --format=esm --platform=neutral --external:'npm:*'` → `index.js`, entrypoint `index.js`, `verify_jwt:false`). It now also imports `src/notify.js`.
 5. Merge the pull request; wait for the Vercel production build (Account opt-out + `?view=community` / `?panel=account` deep links).
-6. Live checks with two throwaway members (A publishes, B receives): B gets one email; link opens Community (after B has shared at least one model, as today); Account checkbox turns emails off and a second publish from A does not mail B; updating an already-shared case does not mail; Resend dashboard shows batch sends from `no-reply@mail.justincornetta.com`. Delete throwaways after.
+6. Live checks with two throwaway members (A publishes, B receives): B gets one email even if B has not shared yet (link may show the share-first gate until B publishes); after B shares, Community opens normally; Account checkbox turns emails off and a second publish from A does not mail B; updating an already-shared case does not mail; Resend dashboard shows batch sends from `no-reply@mail.justincornetta.com`. Delete throwaways after.
 
 **Free-plan note:** Resend Free and Supabase Free are enough for a small invite/open-signup group. Watch Resend’s daily send limit if membership grows; this feature does not buy a paid plan.
 

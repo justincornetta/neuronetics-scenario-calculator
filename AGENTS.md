@@ -177,3 +177,8 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Removed (Justin, Nov 26): the "This browser has N cases saved without an account" banner that offered to move pre-account browser cases into an account. Since accounts went live the app never writes that browser copy, so only pre-Nov 18 browser users could ever see it. Any such data stays in that browser's localStorage (`neuronetics-scenarios-v1`) and can be recovered by hand.
 - The owner keeps a Members page (Account → Manage members) to remove or restore access.
 - The Account page is one centered column (520px): name and email, Change password (with the forgot-password hint under it), then Sign out.
+
+## November 30 Community publication emails
+
+- When a case is first shared with Community, opted-in members get a Resend email (from `scenario-api`) with a link to the Community page. Default opt-in; Account can turn emails off. First publish only (not every update); 24-hour republish cooldown per case.
+- (Justin, Nov 30) Members who have not shared a model yet still receive these emails — intentional nudge to build one. The existing Community share-first gate stays the in-app barrier when they open the link; do not filter them out of the recipient list.
