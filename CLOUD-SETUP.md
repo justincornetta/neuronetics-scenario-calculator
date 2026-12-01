@@ -9,6 +9,7 @@ Rollout, in this order (the new function reads a column the migration adds):
 2. Justin creates a Resend API key with sending access (Resend → API Keys) and adds it as the Edge Function secret `RESEND_API_KEY` (Supabase → Edge Functions → Secrets). Agents never handle the key. Optional secrets: `SITE_URL` (default https://neuronetics-scenario-calculator.vercel.app) and `EMAIL_FROM` (default `Neuronetics Scenarios <no-reply@mail.justincornetta.com>`, already verified in Resend).
 3. Bundle and deploy `scenario-api` as before (esbuild, entrypoint `index.js`, `verify_jwt:false`). It now imports `src/notify.js`.
 4. Merge the PR (the site's Account toggle and `?model=` links).
+Test mode: also set the secret `NEW_MODEL_EMAILS_TEST_TO` to your own address. Then only that address gets the email (even when you share the case yourself), and the case is not marked as announced, so members still get it once the secret is removed. Remove the secret to go live for everyone.
 Without `RESEND_API_KEY` the function sends and records nothing, so steps 1 and 3 are safe before the key exists.
 
 ## Phase 3 community publishing — backend live November 21, 2026; site change in PR #1

@@ -143,7 +143,11 @@ async function announceModel(uid: string, member: any, row: any, caseName: strin
   // gets a conflict and sends nothing.
   const claim = await db.from('model_announcements').insert({ owner_id: uid, case_id: row.case_id });
   if (claim.error) return;
-  const people = check(await db.from('app_members').select('email').eq('active', true).eq('notify_new_models', true).neq('user_id', uid));
+  // Test mode: with NEW_MODEL_EMAILS_TEST_TO set (comma-separated addresses),
+  // only those addresses get the email, and the case is not marked announced,
+  // so members still hear about it once the test address is removed.
+  const testTo = (Deno.env.get('NEW_MODEL_EMAILS_TEST_TO') || '').split(',').map((e) => e.trim()).filter(Boolean);
+  const people = testTo.length ? testTo.map((email) => ({ email })) : check(await db.from('app_members').select('email').eq('active', true).eq('notify_new_models', true).neq('user_id', uid));
   const site = Deno.env.get('SITE_URL') || undefined;
   const message = newModelEmail({
     shownAs: row.hide_name ? null : row.alias || member.username || null,
@@ -154,7 +158,8 @@ async function announceModel(uid: string, member: any, row: any, caseName: strin
     const res = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(batch), signal: AbortSignal.timeout(15000) });
     if (res.ok) sent += batch.length; else console.error('new model email failed', res.status, (await res.text()).slice(0, 300));
   }
-  check(await db.from('model_announcements').update({ recipients: sent }).eq('owner_id', uid).eq('case_id', row.case_id));
+  if (testTo.length) check(await db.from('model_announcements').delete().eq('owner_id', uid).eq('case_id', row.case_id));
+  else check(await db.from('model_announcements').update({ recipients: sent }).eq('owner_id', uid).eq('case_id', row.case_id));
 }
 // Let the publish reply go out while the emails are sent.
 function inBackground(work: Promise<unknown>) {
