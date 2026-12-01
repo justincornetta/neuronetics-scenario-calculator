@@ -38,14 +38,29 @@ const oneLine = (s, max) => {
 };
 
 // shownAs is null when the member hid their name.
-export function newModelEmail({ shownAs, caseName, tag, link, settingsLink }) {
+// note is the member's note for viewers, which Community shows on the model.
+export function newModelEmail({
+  shownAs,
+  caseName,
+  tag,
+  note,
+  link,
+  settingsLink,
+}) {
   const who = oneLine(shownAs, 40) || "A member";
   const name = oneLine(caseName, 80) || "Untitled case";
   const label = TAG_LABEL[tag] || "";
   const subject = `New model in Community: ${name}`;
   const lead = `${who} shared a new model with the community: “${name}”${label ? ` (${label})` : ""}.`;
+  // Keep line breaks the member typed; cap the length for an email.
+  const shortNote = String(note || "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  const noteText =
+    shortNote.length > 400 ? `${shortNote.slice(0, 399)}…` : shortNote;
   const text = [
     lead,
+    ...(noteText ? ["", `Their note: ${noteText}`] : []),
     "",
     `See it in Community: ${link}`,
     "",
@@ -56,6 +71,7 @@ export function newModelEmail({ shownAs, caseName, tag, link, settingsLink }) {
 <p style="margin:0 0 6px;font-size:12px;letter-spacing:.06em;color:#747169">NEURONETICS (STIM) FINANCIAL MODEL</p>
 <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">A new model was shared</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.5">${escapeHtml(lead)}</p>
+${noteText ? `<p style="margin:0 0 24px;padding:12px 14px;border-left:3px solid #d8d1c7;font-size:14px;line-height:1.5;white-space:pre-line">${escapeHtml(noteText)}</p>` : ""}
 <p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#8e6214;color:#fffdf9;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:6px">View the model</a></p>
 <p style="margin:0;font-size:12px;line-height:1.5;color:#747169">You get this email because you’re a member of the Neuronetics (STIM) Financial Model. <a href="${escapeHtml(settingsLink)}" style="color:#747169">Turn off these emails</a> on your Account page.</p>
 </div></body></html>`;

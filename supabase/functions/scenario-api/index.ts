@@ -147,7 +147,7 @@ async function announceModel(uid: string, member: any, row: any, caseName: strin
   const site = Deno.env.get('SITE_URL') || undefined;
   const message = newModelEmail({
     shownAs: row.hide_name ? null : row.alias || member.username || null,
-    caseName, tag: row.tag, link: modelLink(row.id, site), settingsLink: accountLink(site),
+    caseName, tag: row.tag, note: row.notes, link: modelLink(row.id, site), settingsLink: accountLink(site),
   });
   let sent = 0;
   for (const batch of emailBatches(people.map((p: any) => p.email), message, Deno.env.get('EMAIL_FROM') || undefined)) {

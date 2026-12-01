@@ -29,6 +29,7 @@ test("new model email names the member, the case and its label", () => {
     shownAs: "Clinic watcher",
     caseName: "Margins stall",
     tag: "bear",
+    note: "SG&A stays <sticky>",
     link: "https://x.test/?model=1",
     settingsLink: "https://x.test/?account=emails",
   });
@@ -40,6 +41,18 @@ test("new model email names the member, the case and its label", () => {
   assert.match(m.text, /See it in Community: https:\/\/x\.test\/\?model=1/);
   assert.match(m.html, /href="https:\/\/x\.test\/\?model=1"/);
   assert.match(m.html, /Turn off these emails/);
+  assert.match(m.text, /Their note: SG&A stays <sticky>/);
+  assert.match(m.html, /SG&amp;A stays &lt;sticky&gt;/);
+  const long = newModelEmail({
+    note: "n".repeat(900),
+    link: "",
+    settingsLink: "",
+  });
+  assert.ok(long.text.includes(`${"n".repeat(399)}…`));
+  assert.doesNotMatch(
+    newModelEmail({ link: "", settingsLink: "" }).text,
+    /Their note/,
+  );
 });
 
 test("a hidden name stays hidden and member text is escaped", () => {

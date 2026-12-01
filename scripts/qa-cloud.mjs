@@ -172,7 +172,7 @@ function api(b, me) {
     // them in an outbox (GET /fixture/outbox).
     if (p.visible && !announced.has(`${me.id}|${p.caseId}`)) {
       announced.add(`${me.id}|${p.caseId}`);
-      const message = newModelEmail({ shownAs: p.hideName ? null : p.alias || me.username, caseName: snapshot.name, tag: p.tag, link: modelLink(p.id, "http://127.0.0.1:4181"), settingsLink: accountLink("http://127.0.0.1:4181") });
+      const message = newModelEmail({ shownAs: p.hideName ? null : p.alias || me.username, caseName: snapshot.name, tag: p.tag, note: p.notes, link: modelLink(p.id, "http://127.0.0.1:4181"), settingsLink: accountLink("http://127.0.0.1:4181") });
       for (const a of accounts.values()) if (a.id !== me.id && a.active && a.notifyNewModels !== false) outbox.push({ to: a.email, ...message });
     }
     return [200, { publication: own(p) }];
