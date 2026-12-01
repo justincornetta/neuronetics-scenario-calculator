@@ -177,3 +177,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Removed (Justin, Nov 26): the "This browser has N cases saved without an account" banner that offered to move pre-account browser cases into an account. Since accounts went live the app never writes that browser copy, so only pre-Nov 18 browser users could ever see it. Any such data stays in that browser's localStorage (`neuronetics-scenarios-v1`) and can be recovered by hand.
 - The owner keeps a Members page (Account → Manage members) to remove or restore access.
 - The Account page is one centered column (520px): name and email, Change password (with the forgot-password hint under it), then Sign out.
+
+## November 30 "new model shared" emails
+
+- Justin (Nov 30): when a member shares a new model with the community, every other member gets a simple email saying a new model was added, linking straight to that model. Link is `/?model=<publication id>`: after sign-in it opens that model read-only (or Community with "That model isn't shared anymore").
+- The email also shows the case label and the member's note for viewers (both already shown in Community). Sent by `scenario-api` `publish` through the Resend batch API from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>`, one email per recipient. Only the first time a case is shown in Community (recorded in `model_announcements`, so Private then Share again never re-sends; cases shared before Nov 30 count as announced). At most 3 announcements per member a day. A hidden name shows as "A member"; no numbers are in the email.
+- Members can turn the emails off on the Account page ("Emails" section, on by default). The email footer links to `/?account=emails`.

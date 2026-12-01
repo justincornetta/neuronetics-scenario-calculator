@@ -10,6 +10,7 @@ import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { newCase } from "../src/model.js";
+import { accountLink, modelLink, newModelEmail } from "../src/notify.js";
 import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from "../src/community.js";
 import { createHash } from "node:crypto";
 import {
@@ -25,6 +26,7 @@ const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
 const accounts = new Map(); // user id -> account
 const invites = [];
 const resetMail = new Map(); // email -> account id of the last reset request
+const announced = new Set(), outbox = [];
 const publications = []; // { id, ownerId, caseId, visible, alias, tag, notes, hash, publishedAt, updatedAt }
 const hashOf = (c) => createHash("sha256").update(canonical(c)).digest("hex");
 const caseIn = (a, id) => a.workspace.document.cases.find((c) => c.id === id);
@@ -113,7 +115,12 @@ function api(b, me) {
   }
   if (!me) return [401, { error: "Please sign in." }];
   if (!me.active) return [403, { error: "This account has not been invited or its access has been removed." }];
-  if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username }];
+  if (b.action === "load") return [200, { ...me.workspace, role: me.role, username: me.username, notifyNewModels: me.notifyNewModels !== false }];
+  if (b.action === "emailSettings") {
+    if (typeof b.newModels !== "boolean") return [400, { error: "Invalid email setting" }];
+    me.notifyNewModels = b.newModels;
+    return [200, { notifyNewModels: b.newModels }];
+  }
   if (b.action === "save") {
     if (b.revision !== me.workspace.revision) return [409, { error: "Another tab or device saved a newer version. Download your current edits before reloading the saved copy.", conflict: true }];
     me.workspace = { document: b.document, revision: b.revision + 1, updated_at: new Date().toISOString() };
@@ -161,6 +168,13 @@ function api(b, me) {
     if (!p) publications.push((p = { id: crypto.randomUUID(), ownerId: me.id, caseId: b.caseId, publishedAt: now, updatedAt: now, hash: hashOf(snapshot) }));
     else if (p.hash !== hashOf(snapshot)) Object.assign(p, { hash: hashOf(snapshot), updatedAt: now });
     Object.assign(p, settings);
+    // A real project emails other members through Resend; the fixture keeps
+    // them in an outbox (GET /fixture/outbox).
+    if (p.visible && !announced.has(`${me.id}|${p.caseId}`)) {
+      announced.add(`${me.id}|${p.caseId}`);
+      const message = newModelEmail({ shownAs: p.hideName ? null : p.alias || me.username, caseName: snapshot.name, tag: p.tag, note: p.notes, link: modelLink(p.id, "http://127.0.0.1:4181"), settingsLink: accountLink("http://127.0.0.1:4181") });
+      for (const a of accounts.values()) if (a.id !== me.id && a.active && a.notifyNewModels !== false) outbox.push({ to: a.email, ...message });
+    }
     return [200, { publication: own(p) }];
   }
   if (b.action === "unpublish") {
@@ -243,7 +257,8 @@ const server = http.createServer(async (req, res) => {
       const s = session(a);
       data = { link: `http://127.0.0.1:4181/#access_token=${s.access_token}&expires_at=${s.expires_at}&expires_in=3600&refresh_token=${s.refresh_token}&token_type=bearer&type=recovery` };
     }
-  } else if (req.url.startsWith("/auth/v1/logout")) data = {};
+  } else if (req.url.startsWith("/fixture/outbox")) data = outbox;
+  else if (req.url.startsWith("/auth/v1/logout")) data = {};
   else if (req.url === "/functions/v1/scenario-api") [status, data] = api(b, caller(req));
   else status = 404;
   res.statusCode = status;

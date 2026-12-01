@@ -5,6 +5,7 @@ import {
 } from '../../../src/accounts.js';
 import { previousClose, quoteUrl } from '../../../src/quote.js';
 import { ANALYST_MODULES, ANALYST_TICKERS, parseAnalystSummary } from '../../../src/analyst.js';
+import { ANNOUNCEMENTS_PER_DAY, accountLink, emailBatches, modelLink, newModelEmail } from '../../../src/notify.js';
 import { ANONYMOUS, canonical, normalizePublishSettings, publishProblem, refreshPublished, sharedView } from '../../../src/community.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -123,6 +124,50 @@ async function syncPublished(uid: string, cases: any[], revision: number) {
   if (removed.length) check(await db.from('scenario_publications').delete().eq('owner_id', uid).in('case_id', removed).lt('workspace_revision', revision));
 }
 
+// "New model shared" emails (Nov 30). The first time a case is shown in
+// Community, every other active member with these emails on gets one email
+// linking straight to it. model_announcements is claimed first, so a case is
+// announced once, ever (sharing again after making it private sends nothing),
+// and a member can announce at most ANNOUNCEMENTS_PER_DAY cases a day.
+// Without RESEND_API_KEY nothing is sent or recorded. Failures are logged and
+// never fail the publish.
+async function announceModel(uid: string, member: any, row: any, caseName: string) {
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  if (!apiKey || !row.visible) return;
+  const done = check(await db.from('model_announcements').select('case_id').eq('owner_id', uid).eq('case_id', row.case_id).maybeSingle());
+  if (done) return;
+  const today = await db.from('model_announcements').select('case_id', { count: 'exact', head: true }).eq('owner_id', uid).gt('sent_at', new Date(Date.now() - 864e5).toISOString());
+  check(today);
+  if ((today.count || 0) >= ANNOUNCEMENTS_PER_DAY) return;
+  // The primary key makes this the claim: a second publish racing this one
+  // gets a conflict and sends nothing.
+  const claim = await db.from('model_announcements').insert({ owner_id: uid, case_id: row.case_id });
+  if (claim.error) return;
+  // Test mode: with NEW_MODEL_EMAILS_TEST_TO set (comma-separated addresses),
+  // only those addresses get the email, and the case is not marked announced,
+  // so members still hear about it once the test address is removed.
+  const testTo = (Deno.env.get('NEW_MODEL_EMAILS_TEST_TO') || '').split(',').map((e) => e.trim()).filter(Boolean);
+  const people = testTo.length ? testTo.map((email) => ({ email })) : check(await db.from('app_members').select('email').eq('active', true).eq('notify_new_models', true).neq('user_id', uid));
+  const site = Deno.env.get('SITE_URL') || undefined;
+  const message = newModelEmail({
+    shownAs: row.hide_name ? null : row.alias || member.username || null,
+    caseName, tag: row.tag, note: row.notes, link: modelLink(row.id, site), settingsLink: accountLink(site),
+  });
+  let sent = 0;
+  for (const batch of emailBatches(people.map((p: any) => p.email), message, Deno.env.get('EMAIL_FROM') || undefined)) {
+    const res = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(batch), signal: AbortSignal.timeout(15000) });
+    if (res.ok) sent += batch.length; else console.error('new model email failed', res.status, (await res.text()).slice(0, 300));
+  }
+  if (testTo.length) check(await db.from('model_announcements').delete().eq('owner_id', uid).eq('case_id', row.case_id));
+  else check(await db.from('model_announcements').update({ recipients: sent }).eq('owner_id', uid).eq('case_id', row.case_id));
+}
+// Let the publish reply go out while the emails are sent.
+function inBackground(work: Promise<unknown>) {
+  const guarded = work.catch((error) => console.error('new model email failed', error instanceof Error ? error.message : 'Unknown error'));
+  const runtime = (globalThis as any).EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(guarded); else return guarded;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (req.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
@@ -139,7 +184,7 @@ Deno.serve(async (req) => {
     if (!bearer) return reply({ error: 'Please sign in.' }, 401);
     const { data: { user }, error: authError } = await db.auth.getUser(bearer);
     if (authError || !user) return reply({ error: 'Please sign in again.' }, 401);
-    const member = check(await db.from('app_members').select('role,active,username').eq('user_id', user.id).maybeSingle());
+    const member = check(await db.from('app_members').select('role,active,username,notify_new_models').eq('user_id', user.id).maybeSingle());
     if (!member?.active) return reply({ error: 'This account has not been invited or its access has been removed.' }, 403);
     const uid = user.id;
     if (action === 'load') {
@@ -148,7 +193,7 @@ Deno.serve(async (req) => {
         const result = await db.from('scenario_workspaces').insert({ owner_id: uid, document: { version: 1, cases: [newCase()] } }).select('document,revision,updated_at').single();
         if (result.error?.code === '23505') row = check(await db.from('scenario_workspaces').select('document,revision,updated_at').eq('owner_id', uid).single()); else row = check(result);
       }
-      return reply({ ...row, role: member.role, username: member.username });
+      return reply({ ...row, role: member.role, username: member.username, notifyNewModels: member.notify_new_models !== false });
     }
     if (action === 'save') {
       const cases = parseBackup(JSON.stringify(body.document));
@@ -187,6 +232,11 @@ Deno.serve(async (req) => {
       } catch (error) { console.error('analyst fetch failed', error instanceof Error ? error.message : 'Unknown error'); }
       return reply({ analysts: cached || null });
     }
+    if (action === 'emailSettings') {
+      if (typeof body.newModels !== 'boolean') return reply({ error: 'Invalid email setting' }, 400);
+      check(await db.from('app_members').update({ notify_new_models: body.newModels }).eq('user_id', uid));
+      return reply({ notifyNewModels: body.newModels });
+    }
     if (action === 'publications') {
       const rows = check(await db.from('scenario_publications').select(PUB_COLUMNS).eq('owner_id', uid));
       const saved = check(await db.from('scenario_workspaces').select('document').eq('owner_id', uid).maybeSingle());
@@ -211,7 +261,8 @@ Deno.serve(async (req) => {
       const fields: any = { owner_id: uid, case_id: body.caseId, visible: settings.visible, alias: settings.alias || null, tag: settings.tag || null, notes: settings.notes || null, hide_name: settings.hideName, hide_notes: settings.hideNotes, hide_numbers: settings.hideNumbers, content_hash: contentHash, workspace_revision: saved.revision };
       if (!existing) fields.published_at = now;
       if (!existing || existing.content_hash !== contentHash) fields.updated_at = now;
-      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(PUB_COLUMNS).single());
+      const row = check(await db.from('scenario_publications').upsert(fields, { onConflict: 'owner_id,case_id' }).select(`id,${PUB_COLUMNS}`).single());
+      await inBackground(announceModel(uid, member, row, snapshot.name));
       return reply({ publication: ownPublication(row) });
     }
     if (action === 'unpublish') {

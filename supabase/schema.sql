@@ -6,6 +6,7 @@ create table public.app_members (
   username text unique check (username ~ '^[a-z0-9_]{3,24}$'),
   role text not null default 'member' check (role in ('owner','member')),
   active boolean not null default true,
+  notify_new_models boolean not null default true, -- "New model shared" emails
   created_at timestamptz not null default now()
 );
 alter table public.app_members enable row level security;
@@ -92,4 +93,16 @@ create index publications_visible on public.scenario_publications(visible, updat
 alter table public.scenario_publications enable row level security;
 revoke all on public.scenario_publications from anon, authenticated;
 
-grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.invites, public.scenario_publications to service_role;
+-- Cases already announced by email, so sharing again never re-sends.
+create table public.model_announcements (
+  owner_id uuid not null references public.app_members(user_id),
+  case_id text not null check (char_length(case_id) between 1 and 100),
+  sent_at timestamptz not null default now(),
+  recipients integer not null default 0 check (recipients >= 0),
+  primary key (owner_id, case_id)
+);
+create index model_announcements_recent on public.model_announcements(owner_id, sent_at desc);
+alter table public.model_announcements enable row level security;
+revoke all on public.model_announcements from anon, authenticated;
+
+grant all on public.app_members, public.scenario_workspaces, public.scenario_shares, public.app_settings, public.invites, public.scenario_publications, public.model_announcements to service_role;
