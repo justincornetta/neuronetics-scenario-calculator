@@ -317,7 +317,7 @@ export function drawModelPdf(jsPDF, fonts, report) {
 }
 
 async function fontData(weight) {
-  const res = await fetch(`/fonts/Inter-${weight}.ttf`);
+  const res = await fetch(`${import.meta.env.BASE_URL}fonts/Inter-${weight}.ttf`);
   if (!res.ok) throw Error("The PDF fonts could not be loaded.");
   let binary = "";
   for (const b of new Uint8Array(await res.arrayBuffer()))

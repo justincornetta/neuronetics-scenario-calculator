@@ -6,6 +6,7 @@ import {
   normalizeEmail,
   normalizeUsername,
   passwordProblem,
+  resetReturnUrl,
   usernameProblem,
 } from "../src/accounts.js";
 
@@ -43,4 +44,13 @@ test("invite codes must be 64 lowercase hex characters", () => {
   assert.equal(isInviteCode("A".repeat(64)), false);
   assert.equal(isInviteCode("a".repeat(63)), false);
   assert.equal(isInviteCode(undefined), false);
+});
+
+test("a password reset returns to the address it was requested from", () => {
+  const at = (url) => resetReturnUrl(new URL(url));
+  const own = "https://neuronetics-scenario-calculator.vercel.app";
+  const site = "https://justincornetta.com/neuronetics-model";
+  assert.equal(at(`${own}/?model=1`), `${own}/`);
+  assert.equal(at(site), site);
+  assert.equal(at(`${site}/?account=emails`), site);
 });

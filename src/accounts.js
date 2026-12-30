@@ -67,3 +67,13 @@ export function passwordProblem(value) {
 export function isInviteCode(value) {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 }
+
+// The app is also shown at justincornetta.com/neuronetics-model. A password
+// reset has to return to the address it was requested from; both are on the
+// Supabase redirect list.
+export const SITE_PATH = "/neuronetics-model";
+export function resetReturnUrl({ origin, pathname }) {
+  const underPath =
+    pathname === SITE_PATH || pathname.startsWith(`${SITE_PATH}/`);
+  return `${origin}${underPath ? SITE_PATH : "/"}`;
+}
