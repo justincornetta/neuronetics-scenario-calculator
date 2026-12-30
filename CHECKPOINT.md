@@ -10,6 +10,11 @@ Current state (November 18, 2026):
 - **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`. UX edits are made against a local copy on the live account (`npx vite --mode cloud --port 4179`, gitignored `.env.cloud.local`) and pushed to the PR in one batch.
 - **Next:** Justin reviews the PR preview (try sharing with each hide option), then merge to `main`.
 
+## Last session — December 30, 2026, PDF download
+
+- Added Download PDF for the open case (see AGENTS.md, December 30). New dependency: `jspdf`. No Supabase migration and no scenario-api deploy.
+- Opened as a pull request for Justin. Not deployed.
+
 ## Last session — November 30, 2026, FY2026 guidance barometer
 
 - Section 1 now shows FY2026 revenue, gross margin and operating expenses against the Nov 4, 2026 company ranges ($160–164m, 49–50%, $92.5–95.5m). The comparison is display-only: it does not change calculations, saved cases or backups. No Supabase migration and no scenario-api deploy. Ex-stock-comp opex ($89–92m) is explained and not scored.

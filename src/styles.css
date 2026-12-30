@@ -495,6 +495,35 @@ select.case-switch:hover {
 .section-nav .community-link:hover {
   background: #74500f;
 }
+/* Download PDF sits in the side menu; on phones it moves beside the case
+   name, because the menu becomes a sideways strip there. */
+.pdf-button {
+  gap: 8px;
+  padding: 11px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.section-nav .pdf-button {
+  margin-top: 6px;
+  justify-content: flex-start;
+}
+.summary-year .pdf-button,
+.narrow-only {
+  display: none;
+}
+@media (max-width: 760px) {
+  .section-nav .pdf-button,
+  .wide-only {
+    display: none;
+  }
+  .summary-year .pdf-button {
+    display: inline-flex;
+    margin-left: auto;
+  }
+  .narrow-only {
+    display: inline;
+  }
+}
 .back-link {
   border: 0;
   background: none;

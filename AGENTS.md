@@ -182,3 +182,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 
 - Section 1 shows a compact “FY2026 vs company guidance” strip above the baseline table. It scores the case’s calculated FY2026 revenue, gross margin and operating expenses against the Nov 4, 2026 Q3 release and call ranges already in `src/seedNotes.js`: revenue $160–164m, gross margin 49–50%, operating expenses $92.5–95.5m. Below / within / above uses the same rounding as the tables. The track’s darker span is the range; the dot is the case. Color stays neutral (a position is not good or bad).
 - The company also said operating expenses of $89–92m excluding stock compensation. The model keeps stock compensation in costs, so that figure is mentioned and not scored. No numeric FY2026 guide for operating income, EPS, EBITDA or cash. The strip does not change calculations, saved cases, backups or comparison, and it shows in read-only community view with no edit controls.
+
+## December 30 PDF download
+
+- Download PDF saves the open case as a PDF (Justin asked for "a PDF of your model"). The button sits under Community targets in the side menu; on phones it sits beside the case name. It is not offered on other members' read-only models.
+- The PDF holds the case's own figures: summary and guidance, sections 1–6 and the notes. Inputs are gold. Peers (analyst data) and sharing settings are left out. Only the selected valuation method is worked through; the implied-price grid is always shown.
+- Figures come from the same helpers as the page (`src/present.js`), are assembled in `src/report.js` and drawn in `src/modelPdf.js`. Add a new model line to both the page and `report.js`. jsPDF loads only on the first click. It needs TTF fonts, so `public/fonts/Inter-*.ttf` are the site's woff2 files converted, with tabular digits.
