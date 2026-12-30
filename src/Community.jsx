@@ -35,7 +35,7 @@ const statusText = (publication) =>
         ? "Shared with Community: your target price only."
         : "Shared with Community. Members see your saved changes as you make them.";
 
-function Check({ checked, onChange, title, hint, disabled }) {
+export function Check({ checked, onChange, title, hint, disabled }) {
   return (
     <label className="check-row">
       <input
@@ -312,8 +312,9 @@ function upgrade(entries) {
   });
 }
 
-export function CommunityPage({ onView, onOpenMine }) {
+export function CommunityPage({ onView, onOpenMine, openId, onOpened }) {
   const [entries, setEntries] = useState(null),
+    [missing, setMissing] = useState(false),
     [error, setError] = useState(""),
     [needsShare, setNeedsShare] = useState(false),
     [year, setYear] = useState(2028),
@@ -334,6 +335,15 @@ export function CommunityPage({ onView, onOpenMine }) {
     };
   }, [attempt]);
   useEffect(() => heading.current?.focus(), []);
+  // Opened from a "new model" email: go straight to that model once Community
+  // has loaded, or say it is no longer shared.
+  useEffect(() => {
+    if (!openId || !entries) return;
+    const entry = entries.find((e) => e.id === openId);
+    onOpened?.();
+    if (entry) onView(entry);
+    else setMissing(true);
+  }, [openId, entries, onView, onOpened]);
   const table = useMemo(
     () => (entries ? communityTable(entries, year) : null),
     [entries, year],
@@ -382,6 +392,12 @@ export function CommunityPage({ onView, onOpenMine }) {
           </div>
         </div>
       </header>
+      {missing && !needsShare && (
+        <p className="cloud-alert" role="status">
+          That model isn’t shared anymore. Here’s everything members are sharing
+          now.
+        </p>
+      )}
       {needsShare ? (
         <div className="community-empty">
           <h2>Share a model to see community targets</h2>

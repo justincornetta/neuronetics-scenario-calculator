@@ -20,6 +20,13 @@ Current state (November 18, 2026):
 - Section 1 now shows FY2026 revenue, gross margin and operating expenses against the Nov 4, 2026 company ranges ($160–164m, 49–50%, $92.5–95.5m). The comparison is display-only: it does not change calculations, saved cases or backups. No Supabase migration and no scenario-api deploy. Ex-stock-comp opex ($89–92m) is explained and not scored.
 - Opened as a pull request for Justin. Not deployed.
 
+## Last session — November 30, 2026, "new model shared" emails (PR, not live)
+
+- When a member first shows a case in Community, `scenario-api` `publish` emails every other active member (with the emails on) through Resend's batch API: "{name} shared a new model with the community: “{case}”" and a View the model button linking to `/?model=<publication id>`. `model_announcements` makes it once per case ever; 3 a day per member; runs after the reply via `EdgeRuntime.waitUntil`; never fails the publish. Helpers in `src/notify.js`.
+- Site: `?model=` opens that model read-only after sign-in (or Community with a "not shared anymore" note); Account page has an Emails section with an on/off checkbox (`emailSettings` action); `?account=emails` opens it.
+- Verify: 62 tests (4 new notify tests; security test covers `model_announcements` and `notify_new_models`), lint, build, Deno check, migration applied over main's schema in PGlite. Fixture QA (`/fixture/outbox`): share sends to the two other members, signed-out link → sign in → model opens, opting out removes a member from the next send, stale link note, phone width 390px.
+- Rollout steps are in CLOUD-SETUP.md; needs Justin's Resend API key as a Supabase secret.
+
 ## Last session — November 21, 2026 (evening), UX pass and sharing choices
 
 - UX pass from Justin's review, all on PR 1: Inter font throughout; title in the top bar; case name editable in place with a switcher; icon buttons (new, duplicate, sharing, delete with confirm + undo); Account and Invites as pages; Community targets button replaces the My scenarios / Community switch; eight steps with Additional instructions (links point at the control); one-to-two sentence description under each section; side menu renamed to match and now tracks scrolling correctly. Removed: Compare, backup buttons and save row when signed in, footer, section 9, labels.
