@@ -10,6 +10,13 @@ Current state (November 18, 2026):
 - **Workflow (Nov 21):** every change goes through a branch and pull request; nothing is pushed straight to `main`. UX edits are made against a local copy on the live account (`npx vite --mode cloud --port 4179`, gitignored `.env.cloud.local`) and pushed to the PR in one batch.
 - **Next:** Justin reviews the PR preview (try sharing with each hide option), then merge to `main`.
 
+## Last session — December 30, 2026, second address
+
+- The model is prepared to also show at `justincornetta.com/neuronetics-model`; the `vercel.app` address keeps working. justincornetta.com is the separate `personal-website` repo, which forwards `/neuronetics-model` and everything under it here.
+- On Vercel, the build loads scripts, styles and fonts from `/neuronetics-model/` (`base` in `vite.config.mjs`), and `vercel.json` maps that back to the real files. Local and Sites builds still use `/`. Load public files through `import.meta.env.BASE_URL`, not `/fonts/...`.
+- Password resets return to the address they were requested from (`resetReturnUrl`). Supabase Auth's redirect list must include `https://justincornetta.com/neuronetics-model`; without it, reset links open the `vercel.app` address.
+- Browsers keep sign-ins per address, so people sign in once at each. New-model emails still link to the `vercel.app` address (`SITE_URL` in `src/notify.js`).
+
 ## Last session — December 30, 2026, PDF download
 
 - Added Download PDF for the open case (see AGENTS.md, December 30). New dependency: `jspdf`. No Supabase migration and no scenario-api deploy.

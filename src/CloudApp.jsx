@@ -20,6 +20,7 @@ import {
   emailProblem,
   normalizeEmail,
   passwordProblem,
+  resetReturnUrl,
 } from "./accounts.js";
 
 const recoveryKey = (id) => `neuronetics-cloud-recovery-${id}`;
@@ -271,7 +272,7 @@ function ForgotPassword({ onBack, linkError }) {
     setMessage("");
     const { error: sendError } = await supabase.auth.resetPasswordForEmail(
       normalizeEmail(email),
-      { redirectTo: `${location.origin}/` },
+      { redirectTo: resetReturnUrl(location) },
     );
     setBusy(false);
     // Same reply whether or not an account uses this email.

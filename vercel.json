@@ -15,6 +15,8 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!assets/|fonts/).*)", "destination": "/index.html" }
+    { "source": "/neuronetics-model/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/neuronetics-model/fonts/:path*", "destination": "/fonts/:path*" },
+    { "source": "/((?!assets/|fonts/|neuronetics-model/assets/|neuronetics-model/fonts/).*)", "destination": "/index.html" }
   ]
 }
