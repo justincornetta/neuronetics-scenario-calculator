@@ -177,3 +177,8 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Removed (Justin, Nov 26): the "This browser has N cases saved without an account" banner that offered to move pre-account browser cases into an account. Since accounts went live the app never writes that browser copy, so only pre-Nov 18 browser users could ever see it. Any such data stays in that browser's localStorage (`neuronetics-scenarios-v1`) and can be recovered by hand.
 - The owner keeps a Members page (Account → Manage members) to remove or restore access.
 - The Account page is one centered column (520px): name and email, Change password (with the forgot-password hint under it), then Sign out.
+
+## November 30 FY2026 guidance barometer
+
+- Section 1 shows a compact “FY2026 vs company guidance” strip above the baseline table. It scores the case’s calculated FY2026 revenue, gross margin and operating expenses against the Nov 4, 2026 Q3 release and call ranges already in `src/seedNotes.js`: revenue $160–164m, gross margin 49–50%, operating expenses $92.5–95.5m. Below / within / above uses the same rounding as the tables. The track’s darker span is the range; the dot is the case. Color stays neutral (a position is not good or bad).
+- The company also said operating expenses of $89–92m excluding stock compensation. The model keeps stock compensation in costs, so that figure is mentioned and not scored. No numeric FY2026 guide for operating income, EPS, EBITDA or cash. The strip does not change calculations, saved cases, backups or comparison, and it shows in read-only community view with no edit controls.
