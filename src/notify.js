@@ -49,7 +49,9 @@ export function newModelEmail({
 }) {
   const who = oneLine(shownAs, 40) || "A member";
   const name = oneLine(caseName, 80) || "Untitled case";
-  const label = TAG_LABEL[tag] || "";
+  const tagLabel = TAG_LABEL[tag] || "";
+  // Skip the tag when the case is already named after it ("Base case" (Base case)).
+  const label = tagLabel && tagLabel.toLowerCase() !== String(name).trim().toLowerCase() ? tagLabel : "";
   const subject = `New model in Community: ${name}`;
   const lead = `${who} shared a new model with the community: “${name}”${label ? ` (${label})` : ""}.`;
   // Keep line breaks the member typed; cap the length for an email.

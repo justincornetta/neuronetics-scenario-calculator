@@ -101,3 +101,11 @@ test("each member gets their own email, in batches of 100, once", () => {
   assert.ok(batches.flat().every((e) => e.to.length === 1));
   assert.deepEqual(emailBatches([], message), []);
 });
+
+test("the tag is left out when the case is named after it", () => {
+  const same = newModelEmail({ shownAs: "Pat", caseName: "Base case", tag: "base", link: "x", settingsLink: "y" });
+  assert.ok(same.text.includes("“Base case”."));
+  assert.ok(!same.text.includes("(Base case)"));
+  const other = newModelEmail({ shownAs: "Pat", caseName: "Q3 plan", tag: "base", link: "x", settingsLink: "y" });
+  assert.ok(other.text.includes("“Q3 plan” (Base case)."));
+});
