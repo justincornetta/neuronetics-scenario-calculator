@@ -164,7 +164,23 @@ export function drawModelPdf(jsPDF, fonts, report) {
       write(l.op || "", x, at + 11);
       style(8.5, weight);
       const label = wrap(l.label, width - 64);
-      doc.text(label, x + 14, at + 11, { lineHeightFactor: 1.2 });
+      if (l.inputText && label.length === 1) {
+        // The user's own number inside a label prints in gold.
+        const [text] = label,
+          from = text.lastIndexOf(l.inputText),
+          to = from + l.inputText.length;
+        let cursor = x + 14;
+        for (const [part, gold] of [
+          [text.slice(0, from), false],
+          [text.slice(from, to), true],
+          [text.slice(to), false],
+        ]) {
+          if (!part) continue;
+          style(8.5, gold ? 600 : 400, gold ? ACCENT : INK);
+          doc.text(part, cursor, at + 11);
+          cursor += doc.getTextWidth(part);
+        }
+      } else doc.text(label, x + 14, at + 11, { lineHeightFactor: 1.2 });
       style(8.5, l.input ? 600 : weight, l.input ? ACCENT : INK);
       write(l.value, x + width, at + 11, "right");
       at += 5.5 + label.length * 10.2;

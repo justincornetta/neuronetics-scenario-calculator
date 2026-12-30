@@ -69,6 +69,20 @@ test("inputs follow the cost method", () => {
   assert.deepEqual(inputs("Cost of revenues"), [false, false, true, true]);
 });
 
+test("every number the user sets in the price steps is marked as an input", () => {
+  const c = newCase("Case");
+  const marked = (mode) => {
+    c.valuation.mode = mode;
+    const { lines } = modelReport(c, now).method.steps;
+    for (const l of lines)
+      if (l.inputText) assert.ok(l.label.includes(l.inputText), l.label);
+    return lines.filter((l) => l.input || l.inputText).length;
+  };
+  assert.equal(marked("sotp"), 7); // 3 multiples, debt, minority, cash, shares
+  assert.equal(marked("today"), 1); // P/E multiple
+  assert.equal(marked("future"), 2); // P/E multiple, required return
+});
+
 test("only notes with text are included", () => {
   const c = newCase("Case");
   c.notes = { "baseline-ns-revenue": "Mine", "forecast-company-eps": "  " };

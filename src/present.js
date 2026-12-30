@@ -85,7 +85,8 @@ export const metricWord = (label) =>
   /^[A-Z]+$/.test(label) ? label : label.toLowerCase();
 export const signedPct = (n) => `${n > 0.05 ? "+" : ""}${format(n, "pct")}`;
 export const fwdYears = [2026, 2027, 2028];
-// Step-by-step lines from a metric to a price (and value today).
+// Step-by-step lines from a metric to a price (and value today). For the PDF,
+// `input` marks an amount the user sets and `inputText` the part of a label.
 export function valuationSteps(r, pick, calc, cap, extra = {}) {
   const metric = VALUATION_METRICS[pick.metric],
     unit = pick.metric === "pe" ? "eps" : "money";
@@ -113,12 +114,24 @@ export function valuationSteps(r, pick, calc, cap, extra = {}) {
     });
     if (pick.base === "ev")
       lines.push(
-        { op: "−", label: "Debt", value: format(cap.debt) },
-        { op: "−", label: "Minority interest", value: format(cap.nci) },
+        { op: "−", label: "Debt", value: format(cap.debt), input: true },
+        {
+          op: "−",
+          label: "Minority interest",
+          value: format(cap.nci),
+          input: true,
+        },
         ...(cap.preferred
-          ? [{ op: "−", label: "Preferred", value: format(cap.preferred) }]
+          ? [
+              {
+                op: "−",
+                label: "Preferred",
+                value: format(cap.preferred),
+                input: true,
+              },
+            ]
           : []),
-        { op: "+", label: "Cash", value: format(cap.cash) },
+        { op: "+", label: "Cash", value: format(cap.cash), input: true },
         {
           op: "=",
           label: "Equity value",
@@ -127,7 +140,12 @@ export function valuationSteps(r, pick, calc, cap, extra = {}) {
         },
       );
     lines.push(
-      { op: "÷", label: "Shares", value: format(calc.shares, "shares") },
+      {
+        op: "÷",
+        label: "Shares",
+        value: format(calc.shares, "shares"),
+        input: true,
+      },
       {
         op: "=",
         label: extra.future ? "Price at target date" : "Price per share",
@@ -141,6 +159,7 @@ export function valuationSteps(r, pick, calc, cap, extra = {}) {
       {
         op: "÷",
         label: `(1 + ${format(extra.rate, "pct")})^${extra.years.toFixed(2)} years`,
+        inputText: format(extra.rate, "pct"),
         value: format(
           Math.pow(1 + extra.rate / 100, extra.years),
           "multiple",
@@ -172,19 +191,31 @@ export function sotpSteps(sotp, pick, cap) {
     ...sotp.parts.map((p, i) => ({
       op: i ? "+" : "",
       label: `${segNames[p.s]} ${SOTP_METRICS[pick[p.s].metric].label.toLowerCase()} ${format(p.amount)} × ${pick[p.s].multiple}`,
+      inputText: `× ${pick[p.s].multiple}`,
       value: format(p.value),
     })),
     {
       op: "−",
       label: `Unallocated G&A ${format(sotp.corporate)} × ${pick.corporateMultiple}`,
+      inputText: `× ${pick.corporateMultiple}`,
       value: format(sotp.corporateValue),
     },
     { op: "=", label: "Enterprise value", value: format(sotp.ev), total: true },
-    { op: "−", label: "Debt", value: format(cap.debt) },
-    { op: "−", label: "Minority interest", value: format(cap.nci) },
-    { op: "+", label: "Cash", value: format(cap.cash) },
+    { op: "−", label: "Debt", value: format(cap.debt), input: true },
+    {
+      op: "−",
+      label: "Minority interest",
+      value: format(cap.nci),
+      input: true,
+    },
+    { op: "+", label: "Cash", value: format(cap.cash), input: true },
     { op: "=", label: "Equity value", value: format(sotp.equity), total: true },
-    { op: "÷", label: "Shares", value: format(sotp.shares, "shares") },
+    {
+      op: "÷",
+      label: "Shares",
+      value: format(sotp.shares, "shares"),
+      input: true,
+    },
     {
       op: "=",
       label: "Price per share",
