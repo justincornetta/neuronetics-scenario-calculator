@@ -13,6 +13,7 @@ import {
   ArrowUpRight,
   Copy,
   DownloadSimple,
+  FilePdf,
   UploadSimple,
   X,
   Check,
@@ -58,11 +59,22 @@ import quarterly from "./quarterly.json";
 import peerSeed from "./peers.json";
 import { applyLiveConsensus } from "./analyst.js";
 import { helpFor } from "./metricHelp.js";
+import { FY2026_GUIDANCE, guidanceHelp, guidanceRead } from "./guidance.js";
 import {
-  FY2026_GUIDANCE,
-  guidanceHelp,
-  guidanceRead,
-} from "./guidance.js";
+  segNames,
+  yearLabel,
+  usesAdjustment,
+  combinedValue,
+  forecastYoy,
+  yoyChange,
+  yoyText,
+  metricWord,
+  signedPct,
+  fwdYears,
+  valuationSteps,
+  sotpSteps,
+} from "./present.js";
+import { downloadModelPdf } from "./modelPdf.js";
 const ReadOnlyContext = createContext(false);
 function ModelInput(props) {
   const readOnly = useContext(ReadOnlyContext);
@@ -80,8 +92,6 @@ function ModelSelect(props) {
   );
 }
 export const STORAGE = "neuronetics-scenarios-v1";
-const segNames = { ns: "NeuroStar", gb: "Greenbrook" };
-const yearLabel = (y) => `FY${y}${y > 2025 ? "E" : ""}`;
 function initial() {
   try {
     const s = localStorage.getItem(STORAGE);
@@ -331,10 +341,7 @@ function GuidanceItem({ guide, read }) {
         <span className="guidance-rail" aria-hidden="true">
           <span className="guidance-band" />
           {read.mark != null && (
-            <span
-              className="guidance-mark"
-              style={{ left: `${read.mark}%` }}
-            />
+            <span className="guidance-mark" style={{ left: `${read.mark}%` }} />
           )}
         </span>
       </button>
@@ -346,9 +353,7 @@ function GuidanceItem({ guide, read }) {
             className="metric-help-pop"
             style={{ position: "fixed", ...pos }}
           >
-            <strong>
-              {guide.label} vs guidance
-            </strong>
+            <strong>{guide.label} vs guidance</strong>
             <HelpBody help={help} />
           </span>,
           document.body,
@@ -367,35 +372,6 @@ function MetricLabel({ text, help }) {
       <HelpTip help={help} label={text} />
     </span>
   );
-}
-// The reconciliation adjustment is a hidden model line: segment costs plus
-// Unallocated G&A already equal reported operating expenses, so it is zero.
-// Show it only if a saved case actually uses it.
-function usesAdjustment(results) {
-  return YEARS.some((y) => Math.abs(results[y]?.adjustment ?? 0) > 1e-9);
-}
-// Combined NeuroStar + Greenbrook figure from a period's segment data.
-function combinedValue(raw, key) {
-  const a = segment(raw.ns),
-    b = segment(raw.gb);
-  const revenue = a.revenue + b.revenue,
-    cogs = a.cogs + b.cogs,
-    gp = revenue - cogs,
-    opex = a.opex + b.opex + (raw.corporate ?? 0) + (raw.adjustment ?? 0),
-    op = gp - opex,
-    da = raw.da ?? 0,
-    ebitda = op + da;
-  return {
-    revenue,
-    cogs,
-    gp,
-    margin: revenue > 0 ? (gp / revenue) * 100 : null,
-    opex,
-    op,
-    opMargin: revenue > 0 ? (op / revenue) * 100 : null,
-    ebitda,
-    ebitdaMargin: revenue > 0 ? (ebitda / revenue) * 100 : null,
-  }[key];
 }
 // A note icon per metric. Click opens a dialog to read or edit the note;
 // filled icons mark rows that already have one.
@@ -594,37 +570,6 @@ function NumberInput({
       )}
     </div>
   );
-}
-// FY2024 reference for FY2025 YoY. Greenbrook was owned only from
-// Dec 9, 2024, so any FY2024 figure that includes it is not comparable.
-function priorValue(scope, key) {
-  if (scope === "gb") return { nm: true };
-  if (scope === "ns") return segment(seed.prior.ns)[key];
-  if (key === "corporate") return seed.prior.corporate;
-  if (key === "da") return seed.prior.da;
-  if (
-    [
-      "revenue",
-      "cogs",
-      "gp",
-      "margin",
-      "ns.opex",
-      "gb.opex",
-      "opex",
-      "op",
-      "opMargin",
-      "ebitda",
-      "ebitdaMargin",
-    ].includes(key)
-  )
-    return { nm: true };
-  return undefined;
-}
-function forecastYoy(scope, key, unit, y, results) {
-  const at = (yr) => getAt(scope ? results[yr][scope] : results[yr], key);
-  const prev = y === 2025 ? priorValue(scope, key) : at(y - 1);
-  if (prev && typeof prev === "object") return prev;
-  return yoyChange(at(y), prev, unit === "pct" ? "margin" : key);
 }
 // Per-browser $m / % YoY entry preference for forecast inputs.
 function useStoredModes(storageKey) {
@@ -948,6 +893,33 @@ function CaseActions({ onNew, onDuplicate, onShare, onDelete, canDelete }) {
     </div>
   );
 }
+// Downloads the open case as a PDF. The PDF code loads on the first click.
+function PdfButton({ c, onProblem }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="pdf-button"
+      aria-busy={busy}
+      onClick={async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          await downloadModelPdf(c);
+        } catch (e) {
+          console.error(e);
+          onProblem(
+            "The PDF could not be created. Check your connection, reload the page and try again.",
+          );
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <FilePdf size={16} /> {busy ? "Preparing PDF…" : "Download PDF"}
+    </button>
+  );
+}
 function FinishSection({ c, publishControl }) {
   return (
     <>
@@ -1224,23 +1196,9 @@ function Formula({ text, resultLabel }) {
   );
 }
 const ENTRY_KEY = "neuronetics-baseline-entry-modes";
-function yoyChange(cur, prev, key) {
-  if (!Number.isFinite(cur) || !Number.isFinite(prev)) return null;
-  if (["margin", "opMargin", "ebitdaMargin"].includes(key))
-    return { pts: cur - prev };
-  if (prev === 0) return cur === 0 ? null : { nm: true };
-  if ((prev < 0 && cur > 0) || (prev > 0 && cur < 0)) return { nm: true };
-  return { pct: ((cur - prev) / Math.abs(prev)) * 100 };
-}
 function YoyNote({ change }) {
   if (!change) return null;
-  const sign = (v) => (v > 0.05 ? "+" : "");
-  const text = change.nm
-    ? "N/M"
-    : change.pts !== undefined
-      ? `${sign(change.pts)}${format(change.pts, "pct").replace("%", "")} pp`
-      : `${sign(change.pct)}${format(change.pct, "pct")}`;
-  return <small className="yoy-note">{text} YoY</small>;
+  return <small className="yoy-note">{yoyText(change)} YoY</small>;
 }
 function EntryToggle({ entry, setEntry, name, from = "the prior year" }) {
   return (
@@ -1470,6 +1428,12 @@ function SetupGuide() {
             <strong>Adding notes:</strong> click the{" "}
             <PointLink to=".note-button">note icon</PointLink> at the end of any
             row to record the rationale behind your numbers.
+          </li>
+          <li>
+            <strong>Downloading your model:</strong> select Download PDF{" "}
+            <span className="wide-only">in the menu on the left</span>
+            <span className="narrow-only">at the top</span> for a copy you can
+            print or send.
           </li>
           <li>
             <strong>Saving:</strong> your model saves automatically as you work;
@@ -2219,84 +2183,8 @@ function Seg({ value, options, onChange, label }) {
   );
 }
 const METRIC_OPTIONS = Object.entries(VALUATION_METRICS);
-// Lower-case a metric name for running text, keeping acronyms (EBITDA, EPS).
-const metricWord = (label) =>
-  /^[A-Z]+$/.test(label) ? label : label.toLowerCase();
-const signedPct = (n) => `${n > 0.05 ? "+" : ""}${format(n, "pct")}`;
 const baseLabel = (pick) =>
   pick.metric === "pe" ? "Price" : pick.base === "ev" ? "EV" : "Market cap";
-const fwdYears = [2026, 2027, 2028];
-// Step-by-step lines from a metric to a price (and value today).
-function valuationSteps(r, pick, calc, cap, extra = {}) {
-  const metric = VALUATION_METRICS[pick.metric],
-    unit = pick.metric === "pe" ? "eps" : "money";
-  const lines = [
-    {
-      label: `${metric.label} · ${yearLabel(pick.year)}`,
-      value: format(calc.amount, unit),
-    },
-    { op: "×", label: "Multiple", value: `${pick.multiple}×` },
-  ];
-  if (calc.reason) return { lines, reason: calc.reason };
-  if (pick.metric === "pe")
-    lines.push({
-      op: "=",
-      label: "Price per share",
-      value: format(calc.price, "price"),
-      total: true,
-    });
-  else {
-    lines.push({
-      op: "=",
-      label: pick.base === "ev" ? "Enterprise value" : "Market cap",
-      value: format(pick.base === "ev" ? calc.ev : calc.equity),
-      total: true,
-    });
-    if (pick.base === "ev")
-      lines.push(
-        { op: "−", label: "Debt", value: format(cap.debt) },
-        { op: "−", label: "Minority interest", value: format(cap.nci) },
-        ...(cap.preferred
-          ? [{ op: "−", label: "Preferred", value: format(cap.preferred) }]
-          : []),
-        { op: "+", label: "Cash", value: format(cap.cash) },
-        {
-          op: "=",
-          label: "Equity value",
-          value: format(calc.equity),
-          total: true,
-        },
-      );
-    lines.push(
-      { op: "÷", label: "Shares", value: format(calc.shares, "shares") },
-      {
-        op: "=",
-        label: extra.future ? "Price at target date" : "Price per share",
-        value: format(calc.price, "price"),
-        total: true,
-      },
-    );
-  }
-  if (extra.future)
-    lines.push(
-      {
-        op: "÷",
-        label: `(1 + ${format(extra.rate, "pct")})^${extra.years.toFixed(2)} years`,
-        value: format(
-          Math.pow(1 + extra.rate / 100, extra.years),
-          "multiple",
-          3,
-        ).replace("$", ""),
-      },
-      {
-        op: "=",
-        label: "Value today",
-        value: format(extra.present, "price"),
-        total: true,
-      },
-    );
-  return { lines };
-}
 function StepTable({ lines }) {
   return (
     <table className="steps-table">
@@ -2410,30 +2298,7 @@ function Valuation({ c, update, results, marketQuote, onUsePreviousClose }) {
   const shareLabel =
     v.shareBasis === "basic" ? "Basic shares" : "Fully diluted shares";
   const sotp = valueSotp(results[v.sotp.year], v.sotp, cap, v.shareBasis);
-  const sotpLines = [
-    ...sotp.parts.map((p, i) => ({
-      op: i ? "+" : "",
-      label: `${segNames[p.s]} ${SOTP_METRICS[v.sotp[p.s].metric].label.toLowerCase()} ${format(p.amount)} × ${v.sotp[p.s].multiple}`,
-      value: format(p.value),
-    })),
-    {
-      op: "−",
-      label: `Unallocated G&A ${format(sotp.corporate)} × ${v.sotp.corporateMultiple}`,
-      value: format(sotp.corporateValue),
-    },
-    { op: "=", label: "Enterprise value", value: format(sotp.ev), total: true },
-    { op: "−", label: "Debt", value: format(cap.debt) },
-    { op: "−", label: "Minority interest", value: format(cap.nci) },
-    { op: "+", label: "Cash", value: format(cap.cash) },
-    { op: "=", label: "Equity value", value: format(sotp.equity), total: true },
-    { op: "÷", label: "Shares", value: format(sotp.shares, "shares") },
-    {
-      op: "=",
-      label: "Price per share",
-      value: format(sotp.price, "price"),
-      total: true,
-    },
-  ];
+  const sotpLines = sotpSteps(sotp, v.sotp, cap);
   return (
     <section id="valuation" className="model-section">
       <SectionTitle
@@ -4080,6 +3945,7 @@ export function App({
                 onDelete={() => setConfirmDelete(true)}
                 canDelete={cases.length > 1}
               />
+              <PdfButton c={c} onProblem={setNotice} />
             </>
           )}
         </div>
@@ -4231,6 +4097,7 @@ export function App({
               <UsersThree size={16} /> Community targets
             </button>
           )}
+          {!readOnly && <PdfButton c={c} onProblem={setNotice} />}
         </nav>
         <main id="main">
           {!readOnly && <SetupGuide />}

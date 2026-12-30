@@ -188,3 +188,9 @@ Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts
 - Justin (Nov 30): when a member shares a new model with the community, every other member gets a simple email saying a new model was added, linking straight to that model. Link is `/?model=<publication id>`: after sign-in it opens that model read-only (or Community with "That model isn't shared anymore").
 - The email also shows the case label and the member's note for viewers (both already shown in Community). Sent by `scenario-api` `publish` through the Resend batch API from `Neuronetics Scenarios <no-reply@mail.justincornetta.com>`, one email per recipient. Only the first time a case is shown in Community (recorded in `model_announcements`, so Private then Share again never re-sends; cases shared before Nov 30 count as announced). At most 3 announcements per member a day. A hidden name shows as "A member"; no numbers are in the email.
 - Members can turn the emails off on the Account page ("Emails" section, on by default). The email footer links to `/?account=emails`.
+
+## December 30 PDF download
+
+- Download PDF saves the open case as a PDF (Justin asked for "a PDF of your model"). The button sits under Community targets in the side menu; on phones it sits beside the case name. It is not offered on other members' read-only models.
+- The PDF holds the case's own figures: summary and guidance, sections 1–6 and the notes. Inputs are gold. Peers (analyst data) and sharing settings are left out. Only the selected valuation method is worked through; the implied-price grid is always shown.
+- Figures come from the same helpers as the page (`src/present.js`), are assembled in `src/report.js` and drawn in `src/modelPdf.js`. Add a new model line to both the page and `report.js`. jsPDF loads only on the first click. It needs TTF fonts, so `public/fonts/Inter-*.ttf` are the site's woff2 files converted, with tabular digits.
